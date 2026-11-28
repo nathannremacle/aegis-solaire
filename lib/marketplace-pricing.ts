@@ -18,6 +18,7 @@ import {
   calculateB2CSolarROI,
   SOLAR_CONSTANTS,
 } from "./solar-assumptions"
+import { resolveLeadBatteryInterest } from "./lead-display-helpers"
 
 // Prix de référence unitaire moyen constaté sur les recharges installateurs (3 crédits = 29,50 € HTVA)
 export const REFERENCE_CREDIT_PRICE_EUR = CREDIT_UNIT_PRICE_EUR
@@ -80,12 +81,11 @@ export function calculateLeadCreditCost(lead: {
   const surface = (lead.surfaceType || "").toLowerCase()
   const horizon = `${lead.timeframe || ""} ${lead.projectTimeline || ""}`.toLowerCase()
   const details = (lead.projectDetails || "").toLowerCase()
-  const metaBattery = lead.qualificationMetadata?.has_battery
   const wantsBattery =
-    metaBattery === true ||
-    metaBattery === "oui" ||
-    details.includes("batterie: oui") ||
-    details.includes("avec batterie")
+    resolveLeadBatteryInterest({
+      qualificationMetadata: lead.qualificationMetadata,
+      projectDetails: lead.projectDetails,
+    }) === "oui"
   const wantsIrve =
     Boolean(lead.wantsIrve) ||
     lead.qualificationMetadata?.wants_irve === true ||
@@ -355,30 +355,12 @@ function parseProjectSignals(lead: {
   }
 
   // 6. Batterie (uniquement "oui" explicite — exclure "hesite" et "non")
-  let hasBattery = false
-  if (lead.hasBattery === true || lead.hasBattery === "oui") {
-    hasBattery = true
-  } else if (
-    meta.hasBattery === "oui" ||
-    meta.hasBattery === true ||
-    meta.batteryInterest === "oui" ||
-    meta.b2c_battery_interest === "oui"
-  ) {
-    hasBattery = true
-  } else if (
-    meta.hasBattery === "non" ||
-    meta.hasBattery === "hesite" ||
-    meta.batteryInterest === "non" ||
-    meta.batteryInterest === "hesite" ||
-    meta.b2c_battery_interest === "non" ||
-    meta.b2c_battery_interest === "hesite"
-  ) {
-    hasBattery = false
-  } else if (detailsText) {
-    hasBattery =
-      /Batterie(?:\s+domestique)?\s*:\s*oui/i.test(detailsText) ||
-      /Intérêt batterie:\s*oui/i.test(detailsText)
-  }
+  const resolvedBattery = resolveLeadBatteryInterest({
+    hasBattery: lead.hasBattery,
+    qualificationMetadata: meta,
+    projectDetails: detailsText,
+  })
+  const hasBattery = resolvedBattery === "oui"
 
   // 7. Véhicule électrique / Borne
   let hasEv = false

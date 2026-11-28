@@ -16,16 +16,16 @@ Utilisez ces prompts dans **ChatGPT Plus (GPT Image)** si vous souhaitez produir
 
 ---
 
-## Prompt 1 — Angle Écart de Prix `1 850 €` (Style Document Réel sur Table — Native High-Trust)
-*Remplace ou complète `v2_ad1_ecart1850_4x5.png` :*
+## Prompt 1 — Angle Écart de Prix `1 325 €` (12 panneaux Tier-1 5,8 kWc · Style Document Réel sur Table)
+*Remplace ou complète `v4_ad1_devis_5300_4x5.png` :*
 
 > **Copier-coller dans ChatGPT Plus :**
 > Photorealistic editorial flat-lay / 35-degree angle photograph in portrait 4:5 aspect ratio. Morning natural sunlight inside a contemporary Belgian Walloon brick house overlooking a residential tiled roof equipped with sleek all-black solar panels through patio windows in soft background bokeh. On a warm solid oak dining table next to a ceramic espresso cup and a dark matte pen, two crisp clean A4 printed solar installation quotes sit angled side by side.
-> On the left white quote sheet, clean printed black header: `"DEVIS A · COMMERCIAL ISOLÉ"`, subtle grey layout lines, and bold crossed-out price in slate grey: `"11 650 €"`.
-> On the right white quote sheet subtly framed by an emerald-green marker highlight, clean printed header: `"DEVIS B · COMPARÉ RESCERT"`, subtle grey layout lines, bold emerald-green price: `"9 800 €"`, and a handwritten neat emerald annotation circled next to it: `"-1 850 € d'écart !"`.
+> On the left white quote sheet, clean printed black header: `"DEVIS A · COMMERCIAL ISOLÉ"`, subheader `"12 panneaux Tier-1 (5,8 kWc) · Sans batterie"`, lines `"12 panneaux Tier-1 + onduleur : 3 900 €"`, `"Pose, structure & contrôle RGIE : 2 350 €"`, `"TVA 6 % (maison > 10 ans) : 375 €"`, and bold crossed-out price in slate grey: `"Total TTC : 6 625 €"`.
+> On the right white quote sheet subtly framed by an emerald-green marker highlight, clean printed header: `"DEVIS B · COMPARÉ RESCERT"`, subheader `"12 panneaux Tier-1 (5,8 kWc) · Sans batterie"`, lines `"12 panneaux Tier-1 + onduleur : 3 150 €"`, `"Pose, structure & contrôle RGIE : 1 850 €"`, `"TVA 6 % (maison > 10 ans) : 300 €"`, bold emerald-green price: `"Total TTC : 5 300 €"`, and a handwritten neat emerald annotation circled next to it: `"-1 325 € d'écart !"`.
 > In the clean upper margin above the documents (on warm softly blurred linen/daylight background), ultra-clean dark slate Swiss editorial typography:
 > Eyebrow: `"WALLONIE · AUDIT SOLAIRE 2026"`
-> Bold headline: `"Même toiture. Mêmes panneaux. Jusqu'à 1 850 € d'écart."`
+> Bold headline: `"Même toiture. 12 panneaux. 1 325 € d'écart."`
 > Small bottom caption bar on subtle frosted white strip: `"Comparez jusqu'à 3 installateurs certifiés RESCERT en 45 s · Aegis Solaire"`.
 > Shot on 35mm lens, shallow depth of field, authentic Belgian lighting, crisp French spelling with exact accents and spaces, zero neon colors, zero fake buttons, zero extra garbled fine print.
 

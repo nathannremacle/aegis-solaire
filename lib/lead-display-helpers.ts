@@ -368,6 +368,108 @@ export function getHouseholdSizeLabel(key?: string | null): string {
   return HOUSEHOLD_SIZE_LABELS[normalized] ?? key.trim().replace(/_/g, " ")
 }
 
+export type LeadBatteryInterest = "oui" | "hesite" | "non"
+
+function normalizeBatteryInterestValue(raw: unknown): LeadBatteryInterest | null {
+  if (raw === true) return "oui"
+  if (raw === false) return "non"
+  if (typeof raw !== "string") return null
+  const norm = raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+  if (!norm) return null
+  if (
+    norm.includes("hesite") ||
+    norm.includes("comparer") ||
+    norm.includes("etudier")
+  ) {
+    return "hesite"
+  }
+  if (
+    norm === "non" ||
+    norm === "no" ||
+    norm === "false" ||
+    norm.includes("panneaux seuls") ||
+    norm.includes("sans batterie")
+  ) {
+    return "non"
+  }
+  if (
+    norm === "oui" ||
+    norm === "yes" ||
+    norm === "true" ||
+    norm.startsWith("oui") ||
+    norm.includes("avec batterie")
+  ) {
+    return "oui"
+  }
+  return null
+}
+
+/**
+ * Résout de manière unifiée l'intérêt d'un lead pour une batterie domestique :
+ * - "oui" : batterie demandée explicitement (déclenche coût/marge batterie + palier B2C Premium)
+ * - "hesite" : option à comparer avec / sans (badge informatif sans gonfler le devis)
+ * - "non" : panneaux seuls
+ */
+export function resolveLeadBatteryInterest(lead: {
+  qualification_metadata?: Record<string, unknown> | null
+  qualificationMetadata?: Record<string, unknown> | null
+  project_details?: string | null
+  projectDetails?: string | null
+  message?: string | null
+  has_battery?: boolean | string | null
+  hasBattery?: boolean | string | null
+  wants_battery?: boolean | string | null
+  b2c_battery_interest?: string | null
+  batteryInterest?: string | null
+} | null | undefined): LeadBatteryInterest | null {
+  if (!lead || typeof lead !== "object") return null
+
+  const meta =
+    (lead.qualification_metadata && typeof lead.qualification_metadata === "object"
+      ? lead.qualification_metadata
+      : lead.qualificationMetadata && typeof lead.qualificationMetadata === "object"
+        ? lead.qualificationMetadata
+        : null) ?? null
+
+  const candidates: unknown[] = [
+    lead.has_battery,
+    lead.hasBattery,
+    lead.wants_battery,
+    lead.b2c_battery_interest,
+    lead.batteryInterest,
+    meta?.b2c_battery_interest,
+    meta?.batteryInterest,
+    meta?.has_battery,
+    meta?.hasBattery,
+    meta?.battery,
+  ]
+
+  for (const val of candidates) {
+    const resolved = normalizeBatteryInterestValue(val)
+    if (resolved) return resolved
+  }
+
+  const textParts = [lead.project_details, lead.projectDetails, lead.message]
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .join(" | ")
+
+  if (textParts) {
+    const match =
+      textParts.match(/Batterie(?:\s+domestique)?\s*:\s*([^|\n]+)/i) ||
+      textParts.match(/Intérêt batterie\s*:\s*([^|\n]+)/i)
+    if (match?.[1]) {
+      const resolvedFromText = normalizeBatteryInterestValue(match[1])
+      if (resolvedFromText) return resolvedFromText
+    }
+  }
+
+  return null
+}
+
 export function getBatteryOptionLabel(key?: string | null): string {
   if (!key || !key.trim()) return "Non précisé"
   const normalized = normalizeDisplayKey(key)
@@ -660,6 +762,7 @@ export interface LeadProjectSpecs {
   contactPreference?: string
   locationDetail?: string
   hasBattery?: boolean
+  batteryInterest?: LeadBatteryInterest
   hasIrve?: boolean
 }
 
@@ -712,7 +815,13 @@ export function sanitizeLeadNotes(details?: string | null, message?: string | nu
     else if (b.id === "contact") specs.contactPreference = b.value
     else if (b.id === "location") specs.locationDetail = b.value
     else if (b.id === "battery") {
-      specs.hasBattery = isAffirmativeSpecValue(b.value, ["non", "panneaux seuls", "no", "false"])
+      const normalizedBattery = normalizeBatteryInterestValue(b.value)
+      if (normalizedBattery) {
+        specs.batteryInterest = normalizedBattery
+        specs.hasBattery = normalizedBattery === "oui"
+      } else {
+        specs.hasBattery = isAffirmativeSpecValue(b.value, ["non", "panneaux seuls", "no", "false", "à comparer", "à étudier"])
+      }
     } else if (b.id === "irve") {
       specs.hasIrve = isAffirmativeSpecValue(b.value, ["non", "no", "false"])
     }

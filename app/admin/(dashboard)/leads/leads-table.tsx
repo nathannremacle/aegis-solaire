@@ -45,6 +45,7 @@ import {
   PauseCircle,
   RotateCcw,
   Loader2,
+  BatteryCharging,
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -56,6 +57,7 @@ import { type CompatiblePartner } from "@/components/admin/leads/dispatch-panel"
 import { isWalloonPostalCode } from "@/lib/admin/lead-risk"
 import { hasBelgianHouseNumber } from "@/lib/leads-validation"
 import { getPhoneVerificationDiagnostic } from "@/lib/lead-verification-display"
+import { resolveLeadBatteryInterest } from "@/lib/lead-display-helpers"
 import { triggerAdminBadgesRefresh } from "@/components/admin/admin-badges-provider"
 import {
   publishLeadAction,
@@ -999,6 +1001,32 @@ export function LeadsTable({
                                   className="inline-flex items-center rounded bg-emerald-500/10 px-1.5 py-0.5 text-[9.5px] font-semibold text-emerald-700 border border-emerald-500/20 shrink-0"
                                 >
                                   Mail ✓
+                                </span>
+                              )
+                            }
+                            return null
+                          })()}
+                          {(() => {
+                            const bat = resolveLeadBatteryInterest(lead)
+                            if (bat === "oui") {
+                              return (
+                                <span
+                                  title="Batterie domestique demandée"
+                                  className="inline-flex items-center gap-0.5 rounded bg-accent-solar/15 px-1.5 py-0.5 text-[9.5px] font-bold text-accent-solar border border-accent-solar/30 shrink-0"
+                                >
+                                  <BatteryCharging className="h-2.5 w-2.5 shrink-0" />
+                                  <span>Batterie</span>
+                                </span>
+                              )
+                            }
+                            if (bat === "hesite") {
+                              return (
+                                <span
+                                  title="Option batterie à comparer (avec / sans)"
+                                  className="inline-flex items-center gap-0.5 rounded bg-secondary px-1.5 py-0.5 text-[9.5px] font-semibold text-muted-foreground border border-border shrink-0"
+                                >
+                                  <BatteryCharging className="h-2.5 w-2.5 shrink-0" />
+                                  <span>Batterie ?</span>
                                 </span>
                               )
                             }

@@ -32,6 +32,7 @@ import {
   getRoofSurfaceLabel,
   getSurfaceTypeLabel,
   getTimeframeLabel,
+  resolveLeadBatteryInterest,
   sanitizeLeadNotes,
 } from "@/lib/lead-display-helpers"
 import { LeadGeoRadarMap } from "./lead-geo-radar-map"
@@ -313,12 +314,11 @@ export function PartnerFocusedLeadView({
     specs.contactPreference || lead.contact_preference || lead.qualification_metadata?.contactPreference
   )
 
-  const hasBattery = Boolean(
-    specs.hasBattery ||
-    lead.wants_battery === true ||
-    lead.qualification_metadata?.battery === true ||
-    financials.includesBattery
-  )
+  const batteryStatus = financials.includesBattery
+    ? "oui"
+    : resolveLeadBatteryInterest(lead) ?? (specs.hasBattery ? "oui" : null)
+  const hasBattery = batteryStatus === "oui"
+  const batteryToStudy = batteryStatus === "hesite"
   const hasIrve = Boolean(
     specs.hasIrve ||
     lead.wants_irve === true ||
@@ -439,12 +439,16 @@ export function PartnerFocusedLeadView({
           },
         ]
         : []),
-    ...(hasBattery || hasIrve
+    ...(hasBattery || batteryToStudy || hasIrve
       ? [
         {
           label: "Équipements souhaités",
           value: [
-            hasBattery ? "Batterie domestique" : null,
+            hasBattery
+              ? "Batterie domestique demandée"
+              : batteryToStudy
+                ? "Batterie à étudier (avec / sans)"
+                : null,
             hasIrve ? "Borne de recharge VE" : null,
           ]
             .filter(Boolean)

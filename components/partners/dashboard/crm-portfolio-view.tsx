@@ -30,6 +30,7 @@ import {
   Compass,
   Sparkles,
   Check,
+  BatteryCharging,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -41,6 +42,7 @@ import {
   getRoofMaterialLabel,
   getTimeframeLabel,
   getOwnershipLabel,
+  resolveLeadBatteryInterest,
 } from "@/lib/lead-display-helpers"
 import { getLeadVerificationSummary } from "@/lib/lead-verification-display"
 import { LeadInspectionDrawer } from "./lead-inspection-drawer"
@@ -1054,6 +1056,9 @@ export function CrmPortfolioView({
               const location = getLeadLocationInfo(item)
               const powerKwc = financials.estimatedPowerKwc
               const marginText = formatRoundedCurrency(financials.estimatedInstallerMargin || 0)
+              const batteryStatus = financials.includesBattery
+                ? "oui"
+                : resolveLeadBatteryInterest(item)
 
               return (
                 <div
@@ -1071,15 +1076,29 @@ export function CrmPortfolioView({
                 >
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="min-w-0 flex-1">
-                      <span
-                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                          isB2B
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-secondary text-foreground border border-border"
-                        }`}
-                      >
-                        {isB2B ? "B2B Débloqué" : "B2C Débloqué"}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                            isB2B
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-secondary text-foreground border border-border"
+                          }`}
+                        >
+                          {isB2B ? "B2B Débloqué" : "B2C Débloqué"}
+                        </span>
+                        {batteryStatus === "oui" && (
+                          <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
+                            <BatteryCharging className="h-3 w-3 shrink-0" />
+                            <span>Batterie</span>
+                          </span>
+                        )}
+                        {batteryStatus === "hesite" && (
+                          <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold bg-secondary text-muted-foreground border border-border">
+                            <BatteryCharging className="h-3 w-3 shrink-0" />
+                            <span>Batterie ?</span>
+                          </span>
+                        )}
+                      </div>
                       <h3 className="font-bold text-sm text-foreground truncate mt-1">
                         {item.company ? `${item.company} — ` : ""}
                         {item.first_name} {item.last_name}
@@ -1196,6 +1215,9 @@ export function CrmPortfolioView({
                   const location = getLeadLocationInfo(item)
                   const powerKwc = financials.estimatedPowerKwc
                   const annualBill = financials.normalizedAnnualBill
+                  const batteryStatus = financials.includesBattery
+                    ? "oui"
+                    : resolveLeadBatteryInterest(item)
 
                   return (
                     <tr
@@ -1243,6 +1265,18 @@ export function CrmPortfolioView({
                             kWc
                           </span>
                         </div>
+                        {batteryStatus === "oui" && (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
+                            <BatteryCharging className="h-2.5 w-2.5 shrink-0" />
+                            <span>Batterie</span>
+                          </span>
+                        )}
+                        {batteryStatus === "hesite" && (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-secondary text-muted-foreground border border-border">
+                            <BatteryCharging className="h-2.5 w-2.5 shrink-0" />
+                            <span>Batterie ?</span>
+                          </span>
+                        )}
                       </td>
 
                       {/* Marge Estimée */}
@@ -1589,6 +1623,9 @@ function CrmPortfolioCard({
 
   const rawRoof = getRoofMaterialLabel(item.roof_material)
   const roofDisplay = rawRoof === "Bac acier / Métallique" ? "Bac acier" : rawRoof
+  const batteryStatus = financials.includesBattery
+    ? "oui"
+    : resolveLeadBatteryInterest(item)
 
   // Trouver l'étape actuelle
   const currentStage =
@@ -1695,6 +1732,22 @@ function CrmPortfolioCard({
                 : `${location.fullTitle} • ${location.provinceLabel}`}
             </span>
           </p>
+
+          {(batteryStatus === "oui" || batteryStatus === "hesite") && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {batteryStatus === "oui" ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
+                  <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
+                  <span>Batterie demandée</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-secondary text-foreground border border-border">
+                  <BatteryCharging className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span>Batterie à étudier</span>
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Ligne 3 : Sélecteur de statut commercial 1-Tap (Défilement fluide) */}
           <div className="flex flex-col gap-1" onClick={(e) => e.stopPropagation()}>

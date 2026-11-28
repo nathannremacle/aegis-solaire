@@ -19,6 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  BatteryCharging,
 } from "lucide-react"
 
 interface ExpressLeadProps {
@@ -37,6 +38,7 @@ interface ExpressLeadProps {
     estimatedContractMin: number
     estimatedContractMax: number
     estimatedMargin: number
+    batteryInterest?: "oui" | "hesite" | "non" | null
     contactPreference: string
     allocationMode: string
     marketplaceStatus: string
@@ -420,6 +422,22 @@ export function ExpressLeadCheckoutClient({
                       </button>
                     ))}
                   </div>
+                )}
+              </div>
+            )}
+
+            {(lead.batteryInterest === "oui" || lead.batteryInterest === "hesite") && (
+              <div className="flex flex-wrap items-center gap-2">
+                {lead.batteryInterest === "oui" ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-accent-solar/15 text-accent-solar border border-accent-solar/30 px-2.5 py-1 text-xs font-bold">
+                    <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
+                    <span>Batterie domestique demandée</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-secondary text-foreground border border-border px-2.5 py-1 text-xs font-semibold">
+                    <BatteryCharging className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span>Option batterie à étudier (avec / sans)</span>
+                  </span>
                 )}
               </div>
             )}

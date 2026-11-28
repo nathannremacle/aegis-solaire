@@ -17,11 +17,14 @@ import type {
   TwilioLookupSnapshot,
 } from "./lead-verification-engine"
 import {
+  getBatteryOptionLabel,
   getOwnershipLabel,
   getRoofMaterialLabel,
   getSurfaceTypeLabel,
   getTimeframeLabel,
   getGrdLabel,
+  resolveLeadBatteryInterest,
+  type LeadBatteryInterest,
 } from "./lead-display-helpers"
 import {
   renderActionBox,
@@ -126,6 +129,7 @@ export type AdminLeadAlertPayload = {
   estimatedPanelCount?: number | null
   autoconsumptionRate?: number | null
   wantsIrve?: boolean
+  batteryInterest?: LeadBatteryInterest | null
   province?: string | null
   postalCode?: string | null
   city?: string | null
@@ -429,7 +433,7 @@ export function buildAdminLeadAlertEmail(payload: AdminLeadAlertPayload): {
   const subject = `${subjectPrefix}[Aegis Solaire] Nouveau dossier : ${companyOrName} · Score ${scoreBadgeText}`
 
   const surfaceFormatted = payload.surfaceArea != null ? `${payload.surfaceArea.toLocaleString("fr-BE")} m²` : "–"
-  const billFormatted = payload.annualBill != null ? `${payload.annualBill.toLocaleString("fr-BE")} € HT / an` : "–"
+  const billFormatted = payload.annualBill != null ? `${payload.annualBill.toLocaleString("fr-BE")} € ${isB2B ? "HT" : "TTC"} / an` : "–"
   const savingsFormatted = payload.estimatedSavings != null ? `${payload.estimatedSavings.toLocaleString("fr-BE")} € / an` : "–"
   const roiFormatted = payload.estimatedROIYears != null ? `${payload.estimatedROIYears} ans` : "–"
   const powerFormatted = payload.estimatedPowerKwc != null ? `${payload.estimatedPowerKwc} kWc` : "–"
@@ -444,6 +448,13 @@ export function buildAdminLeadAlertEmail(payload: AdminLeadAlertPayload): {
   const ownershipLabel = payload.ownershipStatus ? getOwnershipLabel(payload.ownershipStatus) : "–"
   const surfaceTypeLabel = payload.surfaceType ? getSurfaceTypeLabel(payload.surfaceType) : "–"
   const roofMaterialLabel = payload.roofMaterial ? getRoofMaterialLabel(payload.roofMaterial) : "–"
+  const batteryInterest =
+    payload.batteryInterest ??
+    resolveLeadBatteryInterest({
+      message: payload.message,
+      projectDetails: payload.message,
+    })
+  const batteryLabel = batteryInterest ? getBatteryOptionLabel(batteryInterest) : "Non précisé"
   const timeframeLabel = payload.timeframe ? getTimeframeLabel(payload.timeframe) : "–"
   const grdLabel = payload.grd ? getGrdLabel(payload.grd) : "–"
 
@@ -493,6 +504,7 @@ Taux d'autoconsommation : ${autoconsumptionFormatted}
 Retour sur investissement : ${roiFormatted}
 Statut d'occupation : ${ownershipLabel}
 Délai envisagé : ${timeframeLabel}
+Stockage batterie : ${batteryLabel}
 Borne IRVE : ${payload.wantsIrve ? "Oui" : "Non"}
 Formulaire source : ${payload.sourceForm || "simulateur"}
 
@@ -679,6 +691,7 @@ Aegis Solaire · Notification interne`
     { label: "Économies estimées", value: savingsFormatted },
     { label: "ROI & Autoconso", value: `${roiFormatted} · ${autoconsumptionFormatted}` },
     { label: "Statut d'occupation", value: ownershipLabel },
+    { label: "Stockage batterie", value: batteryLabel },
     { label: "Délai & Borne IRVE", value: `${timeframeLabel} · IRVE : ${payload.wantsIrve ? "Oui" : "Non"}` },
     { label: "Source", value: payload.sourceForm || "simulateur" },
   ]
@@ -1138,6 +1151,12 @@ export function buildAdminLeadAlertPayloadFromLeadRow(
         : financials.estimatedPanelCount,
     autoconsumptionRate: leadRow.autoconsumption_rate ?? financials.autoconsumptionRate,
     wantsIrve: Boolean(leadRow.wants_irve) || financials.includesEv,
+    batteryInterest: financials.includesBattery
+      ? "oui"
+      : resolveLeadBatteryInterest({
+          qualificationMetadata: meta,
+          projectDetails,
+        }),
     province: leadRow.province ?? null,
     postalCode: leadRow.postal_code ?? null,
     city: leadRow.city ?? null,

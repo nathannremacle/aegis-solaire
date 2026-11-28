@@ -34,6 +34,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Info,
+  BatteryCharging,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -58,6 +59,7 @@ import {
   getPropertyTypeLabel,
   getRoofSurfaceLabel,
   getConsumptionLabel,
+  resolveLeadBatteryInterest,
 } from "@/lib/lead-display-helpers"
 import { getLeadVerificationSummary } from "@/lib/lead-verification-display"
 import { LeadGeoRadarMap } from "./lead-geo-radar-map"
@@ -323,7 +325,11 @@ export function LeadInspectionDrawer({
   const contactPreferenceDisplay =
     specs.contactPreference || lead.qualification_metadata?.contactPreference || null
 
-  const hasBattery = specs.hasBattery || lead.qualification_metadata?.battery === true
+  const batteryStatus = financials.includesBattery
+    ? "oui"
+    : resolveLeadBatteryInterest(lead) ?? (specs.hasBattery ? "oui" : null)
+  const hasBattery = batteryStatus === "oui"
+  const batteryToStudy = batteryStatus === "hesite"
   const hasIrve = specs.hasIrve || lead.qualification_metadata?.ev_charger === true
 
   const powerKwc = financials.estimatedPowerKwc
@@ -951,12 +957,18 @@ export function LeadInspectionDrawer({
             </div>
 
             {/* Options additionnelles détectées (Batterie / IRVE) */}
-            {(hasBattery || hasIrve) && (
+            {(hasBattery || batteryToStudy || hasIrve) && (
               <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/60">
                 {hasBattery && (
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-solar/10 text-accent-solar border border-accent-solar/20 px-2.5 py-1 text-xs font-semibold">
-                    <Zap className="h-3 w-3" />
-                    Intérêt stockage batterie
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-accent-solar/15 text-accent-solar border border-accent-solar/30 px-2.5 py-1 text-xs font-semibold">
+                    <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
+                    <span>Batterie domestique demandée</span>
+                  </span>
+                )}
+                {batteryToStudy && (
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary text-foreground border border-border px-2.5 py-1 text-xs font-semibold">
+                    <BatteryCharging className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span>Batterie domestique à étudier (avec / sans)</span>
                   </span>
                 )}
                 {hasIrve && (

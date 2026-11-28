@@ -77,7 +77,11 @@ import { hasBelgianHouseNumber } from "@/lib/leads-validation"
 import { buildMapLinks, type AddressCoordinatesPrecision } from "@/lib/address-spw"
 import { calculateLeadScore } from "@/lib/lead-score"
 import { calculateMarketplaceFinancials } from "@/lib/marketplace-pricing"
-import { parseLeadProjectDetails } from "@/lib/lead-display-helpers"
+import {
+  getBatteryOptionLabel,
+  parseLeadProjectDetails,
+  resolveLeadBatteryInterest,
+} from "@/lib/lead-display-helpers"
 import { getPhoneVerificationDiagnostic } from "@/lib/lead-verification-display"
 import { detectLeadRiskFlags } from "@/lib/admin/lead-risk"
 import {
@@ -2370,7 +2374,7 @@ export function LeadDrawer({
               </div>
             </dl>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-border/60 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-border/60 text-xs">
               <div>
                 <span className="text-muted-foreground text-[11px] block">Couverture toiture :</span>
                 <span className="font-semibold text-foreground capitalize">
@@ -2388,6 +2392,33 @@ export function LeadDrawer({
                 <span className="font-mono font-semibold text-foreground">
                   {financials.inverterType} {lead.grd ? `(${lead.grd.toUpperCase()})` : ""}
                 </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground text-[11px] block">Stockage batterie :</span>
+                {(() => {
+                  const bat = financials.includesBattery ? "oui" : resolveLeadBatteryInterest(lead)
+                  if (bat === "oui") {
+                    return (
+                      <span className="inline-flex items-center gap-1 font-semibold text-accent-solar">
+                        <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
+                        <span>{getBatteryOptionLabel("oui")}</span>
+                      </span>
+                    )
+                  }
+                  if (bat === "hesite") {
+                    return (
+                      <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+                        <BatteryCharging className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span>{getBatteryOptionLabel("hesite")}</span>
+                      </span>
+                    )
+                  }
+                  return (
+                    <span className="font-semibold text-muted-foreground">
+                      {bat ? getBatteryOptionLabel(bat) : "Non précisé"}
+                    </span>
+                  )
+                })()}
               </div>
             </div>
 

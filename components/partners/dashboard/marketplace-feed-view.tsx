@@ -74,6 +74,8 @@ import {
   getProjectDriverLabel,
   sanitizeLeadNotes,
   getB2CSlotIndicator,
+  resolveLeadBatteryInterest,
+  type LeadBatteryInterest,
 } from "@/lib/lead-display-helpers"
 import { getLeadVerificationSummary } from "@/lib/lead-verification-display"
 import { LeadInspectionDrawer } from "./lead-inspection-drawer"
@@ -183,13 +185,12 @@ function getOrderedLeadImageItems(lead: any): LeadImageItem[] {
   return [...realPhotos, ...projections]
 }
 
-function getLeadHasBattery(lead: any, financials: { includesBattery?: boolean }): boolean {
-  return Boolean(
-    financials.includesBattery ||
-    lead?.qualification_metadata?.has_battery === true ||
-    lead?.qualification_metadata?.has_battery === "oui" ||
-    lead?.qualification_metadata?.battery === true
-  )
+function getLeadBatteryStatus(
+  lead: any,
+  financials?: { includesBattery?: boolean }
+): LeadBatteryInterest | null {
+  if (financials?.includesBattery) return "oui"
+  return resolveLeadBatteryInterest(lead)
 }
 
 function getTierVisualStyles(tier: LeadPricingTier, isQuoteAudit: boolean) {
@@ -284,6 +285,7 @@ export function MarketplaceFeedView({
     return "ALL"
   })
   const [selectedProvince, setSelectedProvince] = useState<string>("ALL")
+  const [onlyBattery, setOnlyBattery] = useState(false)
   const [sortBy, setSortBy] = useState<MarketplaceSortOption>("recent")
   const [buyingId, setBuyingId] = useState<string | null>(null)
   const [selectedLeadForDrawer, setSelectedLeadForDrawer] = useState<any | null>(null)
@@ -380,14 +382,18 @@ export function MarketplaceFeedView({
   const counts = useMemo(() => {
     let b2b = 0
     let b2c = 0
+    let battery = 0
     leads.forEach((l) => {
       if (l.segment === "B2B") b2b++
       else if (l.segment === "B2C") b2c++
+      const bat = getLeadBatteryStatus(l)
+      if (bat === "oui" || bat === "hesite") battery++
     })
     return {
       all: leads.length,
       b2b,
       b2c,
+      battery,
     }
   }, [leads])
 
@@ -396,6 +402,12 @@ export function MarketplaceFeedView({
     let result = leads.filter((lead) => {
       // Segment
       if (segmentFilter !== "ALL" && lead.segment !== segmentFilter) return false
+
+      // Filtre rapide Batterie
+      if (onlyBattery) {
+        const bat = getLeadBatteryStatus(lead)
+        if (bat !== "oui" && bat !== "hesite") return false
+      }
 
       const location = getLeadLocationInfo(lead)
 
@@ -497,7 +509,7 @@ export function MarketplaceFeedView({
     })
 
     return enriched.map((item) => item.lead)
-  }, [leads, segmentFilter, selectedProvince, searchQuery, sortBy])
+  }, [leads, segmentFilter, onlyBattery, selectedProvince, searchQuery, sortBy])
 
   // KPIs discrets et utiles
   const kpis = useMemo(() => {
@@ -532,15 +544,21 @@ export function MarketplaceFeedView({
   const resetFilters = () => {
     setSearchQuery("")
     setSegmentFilter("ALL")
+    setOnlyBattery(false)
     setSelectedProvince("ALL")
     setSortBy("recent")
   }
 
   const hasActiveFilters =
-    searchQuery !== "" || segmentFilter !== "ALL" || selectedProvince !== "ALL" || sortBy !== "recent"
+    searchQuery !== "" ||
+    segmentFilter !== "ALL" ||
+    onlyBattery ||
+    selectedProvince !== "ALL" ||
+    sortBy !== "recent"
 
   const sheetActiveCount =
     (segmentFilter !== "ALL" ? 1 : 0) +
+    (onlyBattery ? 1 : 0) +
     (selectedProvince !== "ALL" ? 1 : 0) +
     (sortBy !== "recent" ? 1 : 0)
 
@@ -828,6 +846,19 @@ export function MarketplaceFeedView({
 
               <button
                 type="button"
+                onClick={() => setOnlyBattery((prev) => !prev)}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${onlyBattery
+                  ? "border-accent-solar bg-accent-solar/15 text-accent-solar font-bold"
+                  : "border-border bg-card text-foreground hover:bg-secondary"
+                  }`}
+              >
+                <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
+                <span>Batterie</span>
+                <span className="font-mono text-[11px] tabular-nums opacity-80">{counts.battery}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setIsMobileFilterOpen(true)}
                 className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${selectedProvince !== "ALL"
                   ? "border-accent bg-accent/10 text-accent font-bold"
@@ -958,6 +989,27 @@ export function MarketplaceFeedView({
                     triggerClassName="w-full sm:w-auto"
                   />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setOnlyBattery((prev) => !prev)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 sm:py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${onlyBattery
+                    ? "border-accent-solar bg-accent-solar/15 text-accent-solar shadow-2xs"
+                    : "border-border bg-card text-foreground hover:bg-secondary font-semibold"
+                    }`}
+                  title="Filtrer les chantiers avec batterie demandée ou à étudier"
+                >
+                  <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
+                  <span>Batterie</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums ${onlyBattery
+                      ? "bg-accent-solar text-accent-solar-foreground"
+                      : "bg-secondary text-muted-foreground"
+                      }`}
+                  >
+                    {counts.battery}
+                  </span>
+                </button>
               </div>
 
               {/* Recherche textuelle fluide */}
@@ -1223,7 +1275,7 @@ export function MarketplaceFeedView({
                     qualificationMetadata: lead.qualification_metadata,
                   })
 
-                  const hasBattery = getLeadHasBattery(lead, financials)
+                  const batteryStatus = getLeadBatteryStatus(lead, financials)
                   const orderedImages = getOrderedLeadImageItems(lead)
                   const thumbUrl = orderedImages[0]?.url ?? (isB2B ? B2B_SOLAR_IMAGE : B2C_SOLAR_IMAGE)
                   const photoCount = orderedImages.length
@@ -1299,10 +1351,16 @@ export function MarketplaceFeedView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {hasBattery && (
-                          <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold bg-orange-50 text-orange-900 border border-orange-300">
+                        {batteryStatus === "oui" && (
+                          <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
                             <BatteryCharging className="h-3 w-3 shrink-0" />
                             <span>Batterie demandée</span>
+                          </span>
+                        )}
+                        {batteryStatus === "hesite" && (
+                          <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-semibold bg-secondary text-foreground border border-border">
+                            <BatteryCharging className="h-3 w-3 shrink-0 text-muted-foreground" />
+                            <span>Batterie à étudier</span>
                           </span>
                         )}
                         {mobileVerif.phone.compactLabel && (
@@ -1513,7 +1571,7 @@ export function MarketplaceFeedView({
                         qualificationMetadata: lead.qualification_metadata,
                       })
 
-                      const hasBattery = getLeadHasBattery(lead, financials)
+                      const batteryStatus = getLeadBatteryStatus(lead, financials)
                       const orderedImages = getOrderedLeadImageItems(lead)
                       const thumbUrl = orderedImages[0]?.url ?? (isB2B ? B2B_SOLAR_IMAGE : B2C_SOLAR_IMAGE)
                       const photoCount = orderedImages.length
@@ -1591,10 +1649,16 @@ export function MarketplaceFeedView({
                               {location.provinceLabel} · <span suppressHydrationWarning>{freshness.label}</span>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-1">
-                              {hasBattery && (
-                                <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold bg-orange-50 text-orange-900 border border-orange-300">
+                              {batteryStatus === "oui" && (
+                                <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
                                   <BatteryCharging className="h-2.5 w-2.5 shrink-0" />
                                   <span>Batterie</span>
+                                </span>
+                              )}
+                              {batteryStatus === "hesite" && (
+                                <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-secondary text-foreground border border-border">
+                                  <BatteryCharging className="h-2.5 w-2.5 shrink-0 text-muted-foreground" />
+                                  <span>Batterie ?</span>
                                 </span>
                               )}
                               {tableVerif.phone.compactLabel && (
@@ -2399,7 +2463,7 @@ function MarketplaceLeadCard({
     qualificationMetadata: lead.qualification_metadata,
   })
 
-  const hasBattery = getLeadHasBattery(lead, financials)
+  const batteryStatus = getLeadBatteryStatus(lead, financials)
   const orderedImages = getOrderedLeadImageItems(lead)
   const location = getLeadLocationInfo(lead)
   const freshness = getLeadFreshness(
@@ -2500,12 +2564,18 @@ function MarketplaceLeadCard({
           </div>
 
           {/* Ligne 3 : Batterie demandée & Vérifications SMS / E-mail mises en valeur (Lucide, zéro emoji) */}
-          {(hasBattery || verifSummary.phone.compactLabel || verifSummary.email.compactLabel) && (
+          {(batteryStatus === "oui" || batteryStatus === "hesite" || verifSummary.phone.compactLabel || verifSummary.email.compactLabel) && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {hasBattery && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-orange-50 text-orange-900 border border-orange-300 text-xs font-bold whitespace-nowrap">
+              {batteryStatus === "oui" && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent-solar/15 text-accent-solar border border-accent-solar/30 text-xs font-bold whitespace-nowrap">
                   <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
                   <span>Batterie demandée</span>
+                </div>
+              )}
+              {batteryStatus === "hesite" && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary text-foreground border border-border text-xs font-semibold whitespace-nowrap">
+                  <BatteryCharging className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span>Batterie à étudier</span>
                 </div>
               )}
               {verifSummary.phone.tier === "verified" && verifSummary.phone.compactLabel && (

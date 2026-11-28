@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/admin"
 import { verifyExpressBuyToken } from "@/lib/express-buy-token"
 import { getLeadPricingTierMeta, calculateMarketplaceFinancials } from "@/lib/marketplace-pricing"
 import { getProvinceDisplayLabel } from "@/lib/belgium-regions"
+import { resolveLeadBatteryInterest } from "@/lib/lead-display-helpers"
 import { getLeadImageItems } from "@/lib/lead-images"
 import { ExpressLeadCheckoutClient } from "@/components/partners/express-lead-checkout-client"
 
@@ -42,7 +43,7 @@ export default async function ExpressLeadPage({
   const { data: lead, error } = await supabase
     .from("leads")
     .select(
-      "id, segment, marketplace_status, credit_cost, max_slots, province, city, postal_code, surface_type, surface_area, annual_electricity_bill, estimated_power_kwc, roof_material, timeframe, project_timeline, last_name, contact_preference, allocation_mode, qualification_metadata"
+      "id, segment, marketplace_status, credit_cost, max_slots, province, city, postal_code, surface_type, surface_area, annual_electricity_bill, estimated_power_kwc, roof_material, timeframe, project_timeline, last_name, contact_preference, allocation_mode, project_details, message, qualification_metadata"
     )
     .eq("id", leadId)
     .maybeSingle()
@@ -106,8 +107,12 @@ export default async function ExpressLeadPage({
     annualBill: lead.annual_electricity_bill,
     creditCost: tierMeta.credits,
     timeframe: lead.timeframe || lead.project_timeline,
+    projectDetails: lead.project_details ?? lead.message,
     qualificationMetadata: (lead.qualification_metadata as Record<string, unknown>) || null,
   })
+  const batteryInterest = fin.includesBattery
+    ? "oui"
+    : resolveLeadBatteryInterest(lead)
 
   const imageItems = getLeadImageItems(lead).map((item) => ({
     url: item.url,
@@ -131,6 +136,7 @@ export default async function ExpressLeadPage({
         estimatedContractMin: fin.estimatedContractValueRange.min,
         estimatedContractMax: fin.estimatedContractValueRange.max,
         estimatedMargin: fin.estimatedInstallerMargin,
+        batteryInterest,
         contactPreference: lead.contact_preference || "written_first",
         allocationMode: lead.allocation_mode || "shared_3",
         marketplaceStatus: lead.marketplace_status || "available",

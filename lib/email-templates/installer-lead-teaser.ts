@@ -563,7 +563,11 @@ export function renderInstallerLeadTeaserEmail(data: InstallerLeadTeaserData): {
   }
 
   const extraOptions: string[] = []
-  if (specs.hasBattery || data.financials.includesBattery) extraOptions.push("Batterie domestique")
+  if (specs.hasBattery || data.financials.includesBattery || specs.batteryInterest === "oui") {
+    extraOptions.push("Batterie domestique")
+  } else if (specs.batteryInterest === "hesite") {
+    extraOptions.push("Batterie à étudier (avec / sans)")
+  }
   if (specs.hasIrve || data.financials.includesEv) extraOptions.push("Borne de recharge VE")
   if (extraOptions.length > 0) {
     specRows.push({

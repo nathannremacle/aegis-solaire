@@ -96,8 +96,13 @@ test("Contrat B2C Landing (devis-landing-client.tsx) : 100% des clés sont mapp�
   }
 
   for (const id of extractPropValues(extractArrayBlock(src, "ROOF_SURFACES"), "id")) {
-    assert.ok(Object.hasOwn(helpers.ROOF_SURFACE_LABELS, id), `ROOF_SURFACE_LABELS doit contenir "${id}"`)
+    assert.ok(Object.hasOwn(helpers.ROOF_SURFACE_LABELS, id), `ROOF_SURFACES_LABELS doit contenir "${id}"`)
     assertHumanReadableLabel(helpers.getRoofSurfaceLabel(id), id, "ROOF_SURFACES")
+  }
+
+  for (const id of extractPropValues(extractArrayBlock(src, "BATTERY_OPTIONS"), "id")) {
+    assert.ok(Object.hasOwn(helpers.BATTERY_OPTION_LABELS, id), `BATTERY_OPTION_LABELS doit contenir "${id}"`)
+    assertHumanReadableLabel(helpers.getBatteryOptionLabel(id), id, "BATTERY_OPTIONS")
   }
 })
 
@@ -276,8 +281,10 @@ test("Pricing / Dimensionnement (marketplace-pricing.ts) : résultats identiques
   const pricing = loadTs("lib/marketplace-pricing.ts", {
     "./credit-pricing": loadTs("lib/credit-pricing.ts"),
     "./solar-assumptions": solar,
+    "./lead-display-helpers": helpers,
     "@/lib/credit-pricing": loadTs("lib/credit-pricing.ts"),
     "@/lib/solar-assumptions": solar,
+    "@/lib/lead-display-helpers": helpers,
   })
 
   const rawDetails = "Consommation annuelle: gt_6000 | Type de bien: maison_4f | Statut: proprietaire | Couverture: plat | Surface toiture: large"
@@ -331,4 +338,93 @@ test("Garde-fou amont formulaires & API : les producteurs appellent les helpers 
     "utf8"
   )
   assert.ok(apiLeadsSrc.includes("canonicalizeProjectDetailsText("))
+})
+
+test("Batterie domestique (oui / hesite / non) : détection unifiée, pricing & non-inflation sur hesite", () => {
+  const solar = loadTs("lib/solar-assumptions.ts")
+  const pricing = loadTs("lib/marketplace-pricing.ts", {
+    "./credit-pricing": loadTs("lib/credit-pricing.ts"),
+    "./solar-assumptions": solar,
+    "./lead-display-helpers": helpers,
+    "@/lib/credit-pricing": loadTs("lib/credit-pricing.ts"),
+    "@/lib/solar-assumptions": solar,
+    "@/lib/lead-display-helpers": helpers,
+  })
+
+  // 1. Cas "oui" -> hasBattery = true, includesBattery = true, palier 4 crédits
+  assert.equal(
+    helpers.resolveLeadBatteryInterest({
+      qualification_metadata: { b2c_battery_interest: "oui", has_battery: true },
+    }),
+    "oui"
+  )
+  const sanitizedOui = helpers.sanitizeLeadNotes(
+    "Batterie: Oui, avec batterie | Précisions: Toit sud",
+    null
+  )
+  assert.equal(sanitizedOui.specs.batteryInterest, "oui")
+  assert.equal(sanitizedOui.specs.hasBattery, true)
+
+  const finOui = pricing.calculateMarketplaceFinancials({
+    segment: "B2C",
+    surfaceArea: 42,
+    surfaceType: "toiture",
+    roofMaterial: "tuiles",
+    annualBill: 1480,
+    qualificationMetadata: { b2c_battery_interest: "oui", has_battery: true },
+  })
+  assert.equal(finOui.includesBattery, true)
+  assert.equal(
+    pricing.calculateLeadCreditCost({
+      segment: "B2C",
+      surfaceArea: 42,
+      annualBill: 1480,
+      qualificationMetadata: { b2c_battery_interest: "oui", has_battery: true },
+    }),
+    4
+  )
+
+  // 2. Cas "hesite" -> batteryInterest = "hesite", hasBattery = false, includesBattery = false, pas d'inflation du coût
+  assert.equal(
+    helpers.resolveLeadBatteryInterest({
+      qualification_metadata: { b2c_battery_interest: "hesite", has_battery: false },
+    }),
+    "hesite"
+  )
+  const sanitizedHesite = helpers.sanitizeLeadNotes(
+    "Batterie: À comparer (avec / sans)",
+    null
+  )
+  assert.equal(sanitizedHesite.specs.batteryInterest, "hesite")
+  assert.equal(sanitizedHesite.specs.hasBattery, false)
+
+  const finHesite = pricing.calculateMarketplaceFinancials({
+    segment: "B2C",
+    surfaceArea: 42,
+    surfaceType: "toiture",
+    roofMaterial: "tuiles",
+    annualBill: 1480,
+    qualificationMetadata: { b2c_battery_interest: "hesite", has_battery: false },
+  })
+  assert.equal(finHesite.includesBattery, false)
+  assert.equal(
+    pricing.calculateLeadCreditCost({
+      segment: "B2C",
+      surfaceArea: 42,
+      annualBill: 1480,
+      qualificationMetadata: { b2c_battery_interest: "hesite", has_battery: false },
+    }),
+    3
+  )
+
+  // 3. Cas "non" -> batteryInterest = "non", hasBattery = false
+  assert.equal(
+    helpers.resolveLeadBatteryInterest({
+      project_details: "Batterie: Panneaux seuls",
+    }),
+    "non"
+  )
+  const sanitizedNon = helpers.sanitizeLeadNotes("Batterie: Panneaux seuls", null)
+  assert.equal(sanitizedNon.specs.batteryInterest, "non")
+  assert.equal(sanitizedNon.specs.hasBattery, false)
 })
