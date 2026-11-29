@@ -46,9 +46,13 @@ function fmtPct(n) {
   return `${Number(n || 0).toFixed(2)} %`
 }
 
-function classifyAdVerdict({ status, spend, linkCtr, linkCpc, lpv, linkClicks, leads }) {
+function classifyAdVerdict({ adName, status, spend, linkCtr, linkCpc, lpv, linkClicks, leads }) {
   const isPaused = String(status || "").startsWith("PAUSED")
   const lpvRate = linkClicks > 0 ? (lpv / linkClicks) * 100 : 0
+  const isV4 = /^V4_/i.test(String(adName || ""))
+  if (isV4 && ((spend >= 35 && leads < 2 && linkCtr < 0.8) || (spend >= 40 && leads === 0))) {
+    return "[ALERTE KILL V4] Seuil critique atteint (35-40+ EUR sans performance suffisante)"
+  }
   if (spend < 5) {
     return isPaused ? "PAUSE (donnees insuffisantes)" : "PHASE TEST (< 5 EUR)"
   }
@@ -107,7 +111,7 @@ async function runMetaAudit() {
     return
   }
 
-  const [campaign, adsetsRes, adsMeta, insightsAd, insightsPlacement, insightsDaily] = await Promise.all([
+  const [campaign, adsetsRes, adsMeta, insightsAd, insightsToday, insightsLast3d, insightsPlacement, insightsDaily] = await Promise.all([
     fetchMetaJson(CAMPAIGN_ID, { fields: "name,status,objective,daily_budget" }),
     fetchMetaJson(`${CAMPAIGN_ID}/adsets`, {
       fields: "id,name,status,effective_status,optimization_goal,daily_min_spend_target,daily_spend_cap,targeting",
@@ -119,6 +123,20 @@ async function runMetaAudit() {
       date_preset: "maximum",
       fields:
         "ad_id,ad_name,adset_id,impressions,reach,frequency,cpm,spend,clicks,ctr,cpc,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,actions",
+      limit: 50,
+    }),
+    fetchMetaJson(`${AD_ACCOUNT_ID}/insights`, {
+      level: "ad",
+      date_preset: "today",
+      fields:
+        "ad_id,ad_name,impressions,spend,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,actions",
+      limit: 50,
+    }),
+    fetchMetaJson(`${AD_ACCOUNT_ID}/insights`, {
+      level: "ad",
+      date_preset: "last_3d",
+      fields:
+        "ad_id,ad_name,impressions,spend,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,actions",
       limit: 50,
     }),
     fetchMetaJson(`${CAMPAIGN_ID}/insights`, {
@@ -196,7 +214,7 @@ async function runMetaAudit() {
     totalLeads += leads
 
     const lpvRate = linkClicks > 0 ? (lpv / linkClicks) * 100 : 0
-    const verdict = classifyAdVerdict({ status, spend, linkCtr, linkCpc, lpv, linkClicks, leads })
+    const verdict = classifyAdVerdict({ adName: row.ad_name, status, spend, linkCtr, linkCpc, lpv, linkClicks, leads })
 
     console.log(`   * ${row.ad_name} (${row.ad_id}) [${status}]`)
     console.log(
@@ -220,7 +238,7 @@ async function runMetaAudit() {
   }
 
   const metaV2AdsSpend = (insightsAd?.data || [])
-    .filter((row) => /^V2/i.test(String(row.ad_name || "")))
+    .filter((row) => /^V[2-9]/i.test(String(row.ad_name || "")))
     .reduce((acc, row) => acc + Number(row.spend || 0), 0)
 
   const globalLinkCtr = totalImpr > 0 ? (totalLinkClicks / totalImpr) * 100 : 0
@@ -230,7 +248,55 @@ async function runMetaAudit() {
     `   TOTAL COMPTE : ${fmtEur(totalSpend)} | ${totalImpr} impr | ${totalLinkClicks} clics lien (${fmtPct(globalLinkCtr)}, ${fmtEur(globalLinkCpc)}/clic) | ${totalLpv} LPV (${fmtPct(globalLpvRate)}) | ${totalLeads} Leads\n`
   )
 
-  console.log(`3. REPARTITION PAR PLACEMENT (Identification du gaspillage Reels/Stories)`)
+  const todayMap = new Map((insightsToday?.data || []).map((r) => [r.ad_id, r]))
+  const last3dMap = new Map((insightsLast3d?.data || []).map((r) => [r.ad_id, r]))
+  const maxAdMap = new Map((insightsAd?.data || []).map((r) => [r.ad_id, r]))
+  const activeAdsList = (adsMeta?.data || []).filter((a) => a.status === "ACTIVE" || a.effective_status === "ACTIVE")
+
+  console.log(`3. PERFORMANCE LIVE (AUJOURD'HUI & 3 DERNIERS JOURS) + GARDE-FOUS V4`)
+  if (activeAdsList.length === 0) {
+    console.log(`   Aucune annonce ACTIVE trouvee.\n`)
+  } else {
+    for (const ad of activeAdsList) {
+      const td = todayMap.get(ad.id)
+      const d3 = last3dMap.get(ad.id)
+      const mx = maxAdMap.get(ad.id)
+
+      const tdSpend = Number(td?.spend || 0)
+      const tdClicks = Number(td?.inline_link_clicks || 0)
+      const tdCtr = Number(td?.inline_link_click_ctr || 0)
+      const tdLpv = getActionValue(td?.actions, "landing_page_view")
+      const tdLeads = getActionValue(td?.actions, "lead")
+
+      const d3Spend = Number(d3?.spend || 0)
+      const d3Clicks = Number(d3?.inline_link_clicks || 0)
+      const d3Ctr = Number(d3?.inline_link_click_ctr || 0)
+      const d3Lpv = getActionValue(d3?.actions, "landing_page_view")
+      const d3Leads = getActionValue(d3?.actions, "lead")
+
+      const mxSpend = Number(mx?.spend || 0)
+      const mxCtr = Number(mx?.inline_link_click_ctr || 0)
+      const mxLeads = getActionValue(mx?.actions, "lead")
+      const isV4 = /^V4_/i.test(String(ad.name || ""))
+      const v4KillAlert = isV4 && ((mxSpend >= 35 && mxLeads < 2 && mxCtr < 0.8) || (mxSpend >= 40 && mxLeads === 0))
+
+      console.log(`   * ${ad.name} (${ad.id}) [${ad.status}/${ad.effective_status}]`)
+      console.log(
+        `     Aujourd'hui : ${fmtEur(tdSpend)} | ${tdClicks} clics lien (${fmtPct(tdCtr)}) | ${tdLpv} LPV | ${tdLeads} leads`
+      )
+      console.log(
+        `     3 derniers j: ${fmtEur(d3Spend)} | ${d3Clicks} clics lien (${fmtPct(d3Ctr)}) | ${d3Lpv} LPV | ${d3Leads} leads`
+      )
+      if (v4KillAlert) {
+        console.log(
+          `     [ALERTE KILL V4] Cumul ${fmtEur(mxSpend)}, CTR lien ${fmtPct(mxCtr)}, ${mxLeads} lead(s) -> seuil de coupure atteint !`
+        )
+      }
+    }
+    console.log("")
+  }
+
+  console.log(`4. REPARTITION PAR PLACEMENT (Identification du gaspillage Reels/Stories)`)
   for (const p of (insightsPlacement?.data || []).sort((a, b) => Number(b.spend || 0) - Number(a.spend || 0))) {
     const spend = Number(p.spend || 0)
     if (spend <= 0) continue
@@ -244,7 +310,7 @@ async function runMetaAudit() {
   }
   console.log("")
 
-  console.log(`4. TENDANCE QUOTIDIENNE (14 derniers jours)`)
+  console.log(`5. TENDANCE QUOTIDIENNE (14 derniers jours)`)
   for (const d of insightsDaily?.data || []) {
     const lpv = getActionValue(d.actions, "landing_page_view")
     const leads = getActionValue(d.actions, "lead")
@@ -254,7 +320,7 @@ async function runMetaAudit() {
   }
   console.log("")
 
-  return { metaV2AdsSpend }
+  return { metaV2AdsSpend, totalSpend }
 }
 
 async function runSupabaseAudit(metaSummary = null) {
@@ -267,7 +333,7 @@ async function runSupabaseAudit(metaSummary = null) {
     auth: { persistSession: false },
   })
 
-  const [events, allLandingLeads, purchases, partners] = await Promise.all([
+  const [events, allLandingLeads, purchases, partners, paidOrders] = await Promise.all([
     fetchAllSupabaseRows(
       supabase,
       "funnel_step_events",
@@ -287,6 +353,12 @@ async function runSupabaseAudit(metaSummary = null) {
       "purchased_at"
     ),
     fetchAllSupabaseRows(supabase, "partners", "id,company_name,credits,segment,target_provinces,is_test,created_at"),
+    fetchAllSupabaseRows(
+      supabase,
+      "credit_orders",
+      "id,credits,price_htva,price_ttc,status,created_at",
+      (q) => q.eq("status", "paid")
+    ),
   ])
 
   const metaEvents = events.filter((e) => {
@@ -351,7 +423,7 @@ async function runSupabaseAudit(metaSummary = null) {
     }
   }
 
-  console.log(`5. TELEMETRIE ENTONNOIR SUPABASE (Pagination Complete : ${events.length} lignes totales)`)
+  console.log(`6. TELEMETRIE ENTONNOIR SUPABASE (Pagination Complete : ${events.length} lignes totales)`)
   console.log(`   - Evenements attribues Meta : ${metaEvents.length} | Sessions uniques : ${sessions.size}`)
   console.log(`   - Bursts bots suspects filtres : ${suspiciousBurstSids.size} sessions`)
   console.log(`   - Sessions humaines dedupliquees : ${humanSessions.length}`)
@@ -383,7 +455,7 @@ async function runSupabaseAudit(metaSummary = null) {
     console.log(`     * ${ad} : Step1=${b.s1} -> Step2=${b.s2} -> Step5=${b.s5} -> Step6=${b.s6}`)
   }
 
-  console.log(`\n6. LEADS B2C LANDING & REVENUS MARKETPLACE`)
+  console.log(`\n7. LEADS B2C LANDING & REVENUS MARKETPLACE`)
   const drafts = allLandingLeads.filter((l) => l.status === "draft_email_only")
   const submitted = allLandingLeads.filter((l) => l.status !== "draft_email_only")
   const nonWalloon = submitted.filter((l) => !isWalloonCp(l.postal_code))
@@ -401,8 +473,15 @@ async function runSupabaseAudit(metaSummary = null) {
     Boolean(l.qualification_metadata?.fbclid)
   )
   const v2Spend = metaSummary?.metaV2AdsSpend ?? 0
+  const totalMetaSpend = metaSummary?.totalSpend ?? 0
   const v2CplAllReal = v2RealWalloonLeads.length > 0 ? v2Spend / v2RealWalloonLeads.length : 0
   const v2CplMeta = v2MetaAttributedLeads.length > 0 ? v2Spend / v2MetaAttributedLeads.length : 0
+
+  const totalPaidHt = paidOrders.reduce((acc, o) => acc + Number(o.price_htva || 0), 0)
+  const totalPaidTtc = paidOrders.reduce((acc, o) => acc + Number(o.price_ttc || 0), 0)
+  const totalCreditsSold = paidOrders.reduce((acc, o) => acc + Number(o.credits || 0), 0)
+  const globalRoasHt = totalMetaSpend > 0 ? totalPaidHt / totalMetaSpend : 0
+  const v2RoasHt = v2Spend > 0 ? totalPaidHt / v2Spend : 0
 
   console.log(`   - Leads finaux (b2c_devis_landing) : ${submitted.length} (Brouillons email-only : ${drafts.length})`)
   console.log(`   - Leads hors-Wallonie detectes : ${nonWalloon.length}${nonWalloon.length > 0 ? ` [${nonWalloon.map((l) => `${l.postal_code} (${l.email})`).join(", ")}]` : ""}`)
@@ -415,7 +494,10 @@ async function runSupabaseAudit(metaSummary = null) {
   }
 
   console.log(
-    `   - RECAP PACK V2/V2.5 (depuis 13/11) : Depense V2+ = ${fmtEur(v2Spend)} | Leads reels wallons = ${v2RealWalloonLeads.length} (dont ${v2MetaAttributedLeads.length} attribues Meta/fbclid) | CPL reel V2 = ${v2RealWalloonLeads.length > 0 ? fmtEur(v2CplAllReal) : "N/A"}${v2MetaAttributedLeads.length > 0 && v2MetaAttributedLeads.length !== v2RealWalloonLeads.length ? ` (CPL UTM/fbclid = ${fmtEur(v2CplMeta)})` : ""}`
+    `   - RECAP PACK V2+/V3/V4 (depuis 13/11) : Depense V2+ = ${fmtEur(v2Spend)} | Leads reels wallons = ${v2RealWalloonLeads.length} (dont ${v2MetaAttributedLeads.length} attribues Meta/fbclid) | CPL reel = ${v2RealWalloonLeads.length > 0 ? fmtEur(v2CplAllReal) : "N/A"}${v2MetaAttributedLeads.length > 0 && v2MetaAttributedLeads.length !== v2RealWalloonLeads.length ? ` (CPL UTM/fbclid = ${fmtEur(v2CplMeta)})` : ""}`
+  )
+  console.log(
+    `   - CASH & ROAS REEL (Mollie) : ${paidOrders.length} commandes payees | ${fmtEur(totalPaidHt)} HT (${fmtEur(totalPaidTtc)} TTC) | ${totalCreditsSold} credits vendus | ROAS Cash HT global = ${totalMetaSpend > 0 ? globalRoasHt.toFixed(2) + "x" : "N/A"} | ROAS Cash HT V2+/V3/V4 = ${v2Spend > 0 ? v2RoasHt.toFixed(2) + "x" : "N/A"}`
   )
   console.log(
     `   - Achats installateurs sur leads Meta/Landing : ${landingPurchases.length} (${totalCreditsSpentLanding} credits) | Total achats plateforme : ${purchases.length} (${totalCreditsAll} credits)`
