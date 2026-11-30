@@ -63,8 +63,15 @@ export interface GoogleSolarVisualsMetadata {
   has3dModel?: boolean
   aerialTexturePath?: string | null
   hasAerialTexture?: boolean
+  privateGeoPath?: string | null
+  hasPrivateGeo?: boolean
   panelsCount?: number | null
   defaultPanelsCount?: number | null
+}
+
+export interface GoogleSolarGeoBox {
+  sw: { lat: number; lng: number }
+  ne: { lat: number; lng: number }
 }
 
 export interface RawGoogleSolarSegmentGeometry {
@@ -72,6 +79,7 @@ export interface RawGoogleSolarSegmentGeometry {
   azimuthDegrees: number
   planeHeightAtCenterMeters: number | null
   areaMeters2: number | null
+  boundingBox?: GoogleSolarGeoBox | null
 }
 
 export interface RawGoogleSolarPanelItem {
@@ -86,6 +94,8 @@ export interface RawGoogleSolarPanelLayout {
   panelWidthMeters: number
   panelHeightMeters: number
   panelCapacityWatts: number
+  buildingCenter?: { lat: number; lng: number } | null
+  buildingBoundingBox?: GoogleSolarGeoBox | null
   segments: RawGoogleSolarSegmentGeometry[]
   panels: RawGoogleSolarPanelItem[]
 }
@@ -450,6 +460,27 @@ export function normalizeGoogleSolarBuildingInsights(
   }
 }
 
+function parseGeoBox(box: any): GoogleSolarGeoBox | null {
+  const swLat = Number(box?.sw?.latitude)
+  const swLng = Number(box?.sw?.longitude)
+  const neLat = Number(box?.ne?.latitude)
+  const neLng = Number(box?.ne?.longitude)
+  if (
+    !Number.isFinite(swLat) ||
+    !Number.isFinite(swLng) ||
+    !Number.isFinite(neLat) ||
+    !Number.isFinite(neLng) ||
+    neLat <= swLat ||
+    neLng <= swLng
+  ) {
+    return null
+  }
+  return {
+    sw: { lat: swLat, lng: swLng },
+    ne: { lat: neLat, lng: neLng },
+  }
+}
+
 /**
  * Extrait la géométrie brute des segments et des panneaux individuels depuis `buildingInsights`
  * (exclusivement en mémoire serveur pour construire le modèle 3D local ; jamais stocké en base).
@@ -462,6 +493,12 @@ export function extractRawGoogleSolarPanelLayout(raw: any): RawGoogleSolarPanelL
   const panelHeightMeters = toFinitePositive(sp.panelHeightMeters) ?? 1.879
   const panelCapacityWatts = toFinitePositive(sp.panelCapacityWatts) ?? 400
 
+  const cLat = Number(raw?.center?.latitude)
+  const cLng = Number(raw?.center?.longitude)
+  const buildingCenter =
+    Number.isFinite(cLat) && Number.isFinite(cLng) ? { lat: cLat, lng: cLng } : null
+  const buildingBoundingBox = parseGeoBox(raw?.boundingBox)
+
   const rawSegments = Array.isArray(sp.roofSegmentStats) ? sp.roofSegmentStats : []
   const segments: RawGoogleSolarSegmentGeometry[] = rawSegments.map((seg: any) => {
     const pitchRaw = Number(seg?.pitchDegrees)
@@ -473,6 +510,7 @@ export function extractRawGoogleSolarPanelLayout(raw: any): RawGoogleSolarPanelL
       azimuthDegrees: Number.isFinite(azRaw) ? ((azRaw % 360) + 360) % 360 : 180,
       planeHeightAtCenterMeters: Number.isFinite(planeHeightRaw) ? planeHeightRaw : null,
       areaMeters2: areaRaw,
+      boundingBox: parseGeoBox(seg?.boundingBox),
     }
   })
 
@@ -510,6 +548,8 @@ export function extractRawGoogleSolarPanelLayout(raw: any): RawGoogleSolarPanelL
     panelWidthMeters,
     panelHeightMeters,
     panelCapacityWatts,
+    buildingCenter,
+    buildingBoundingBox,
     segments,
     panels,
   }

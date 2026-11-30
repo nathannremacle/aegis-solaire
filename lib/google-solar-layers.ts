@@ -9,8 +9,10 @@ import { SOLAR_CONSTANTS } from "./solar-assumptions"
 import {
   encodeUint16ToBase64,
   encodeUint8ToBase64,
+  sampleIronPaletteRgb,
   type Solar3DModelPayload,
   type Solar3DPanelPlacement,
+  type UnlockedSolarGeoPayload,
 } from "./solar-3d-types"
 
 const GOOGLE_SOLAR_DATA_LAYERS_ENDPOINT = "https://solar.googleapis.com/v1/dataLayers:get"
@@ -152,6 +154,83 @@ export function latLngToUtm(
   return { easting, northing }
 }
 
+/**
+ * Projette des coordonnées UTM (EPSG:32601..32660 ou 32701..32760) vers WGS84 (latitude/longitude).
+ */
+export function utmToLatLng(
+  easting: number,
+  northing: number,
+  epsgCode: number
+): { lat: number; lng: number } | null {
+  if (!Number.isFinite(easting) || !Number.isFinite(northing) || !Number.isInteger(epsgCode)) {
+    return null
+  }
+  let zone = 0
+  let falseNorthing = 0
+  if (epsgCode >= 32601 && epsgCode <= 32660) {
+    zone = epsgCode - 32600
+    falseNorthing = 0
+  } else if (epsgCode >= 32701 && epsgCode <= 32760) {
+    zone = epsgCode - 32700
+    falseNorthing = 10000000
+  } else {
+    return null
+  }
+
+  const a = 6378137.0
+  const f = 1 / 298.257223563
+  const e2 = 2 * f - f * f
+  const ep2 = e2 / (1 - e2)
+  const k0 = 0.9996
+  const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2))
+
+  const x = easting - 500000
+  const y = northing - falseNorthing
+  const lon0 = (((zone - 1) * 6 - 180 + 3) * Math.PI) / 180
+
+  const M = y / k0
+  const mu =
+    M /
+    (a * (1 - e2 / 4 - (3 * e2 * e2) / 64 - (5 * e2 * e2 * e2) / 256))
+
+  const phi1 =
+    mu +
+    ((3 * e1) / 2 - (27 * Math.pow(e1, 3)) / 32) * Math.sin(2 * mu) +
+    ((21 * Math.pow(e1, 2)) / 16 - (55 * Math.pow(e1, 4)) / 32) * Math.sin(4 * mu) +
+    ((151 * Math.pow(e1, 3)) / 96) * Math.sin(6 * mu) +
+    ((1097 * Math.pow(e1, 4)) / 512) * Math.sin(8 * mu)
+
+  const sinPhi1 = Math.sin(phi1)
+  const cosPhi1 = Math.cos(phi1)
+  const tanPhi1 = Math.tan(phi1)
+
+  const N1 = a / Math.sqrt(1 - e2 * sinPhi1 * sinPhi1)
+  const T1 = tanPhi1 * tanPhi1
+  const C1 = ep2 * cosPhi1 * cosPhi1
+  const R1 = (a * (1 - e2)) / Math.pow(1 - e2 * sinPhi1 * sinPhi1, 1.5)
+  const D = x / (N1 * k0)
+
+  const latRad =
+    phi1 -
+    ((N1 * tanPhi1) / R1) *
+      ((D * D) / 2 -
+        ((5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * Math.pow(D, 4)) / 24 +
+        ((61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * Math.pow(D, 6)) /
+          720)
+
+  const lngRad =
+    lon0 +
+    (D -
+      ((1 + 2 * T1 + C1) * Math.pow(D, 3)) / 6 +
+      ((5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * Math.pow(D, 5)) / 120) /
+      cosPhi1
+
+  return {
+    lat: (latRad * 180) / Math.PI,
+    lng: (lngRad * 180) / Math.PI,
+  }
+}
+
 export interface BuildingMaskIsolationResult {
   mask: Uint8Array
   pixelCount: number
@@ -159,8 +238,8 @@ export interface BuildingMaskIsolationResult {
 }
 
 /**
- * Localise le pixel de toiture le plus proche du centre et isole uniquement la composante
- * connexe 4-voisins correspondante, excluant ainsi les bâtiments voisins dans le rayon.
+ * Localise le pixel de toiture le plus proche du point cible et isole uniquement la composante
+ * connexe 4-voisins correspondante, tout en respectant l'emprise `clipMask` des bâtiments mitoyens.
  */
 export function isolateCenterBuildingMask(
   maskData: ArrayLike<number>,
@@ -169,6 +248,8 @@ export function isolateCenterBuildingMask(
   opts?: {
     maxPixels?: number
     maxRadiusFromSeedPx?: number
+    clipMask?: Uint8Array | null
+    seedPx?: { x: number; y: number } | null
   }
 ): BuildingMaskIsolationResult {
   const total = width * height
@@ -177,8 +258,18 @@ export function isolateCenterBuildingMask(
     return { mask: isolated, pixelCount: 0, bbox: null }
   }
 
-  const cx = Math.floor(width / 2)
-  const cy = Math.floor(height / 2)
+  const clip = opts?.clipMask && opts.clipMask.length >= total ? opts.clipMask : null
+  const isAllowedMaskPixel = (idx: number): boolean =>
+    (maskData[idx] ?? 0) > 0 && (!clip || clip[idx] > 0)
+
+  const cx =
+    opts?.seedPx && Number.isFinite(opts.seedPx.x)
+      ? Math.max(0, Math.min(width - 1, Math.round(opts.seedPx.x)))
+      : Math.floor(width / 2)
+  const cy =
+    opts?.seedPx && Number.isFinite(opts.seedPx.y)
+      ? Math.max(0, Math.min(height - 1, Math.round(opts.seedPx.y)))
+      : Math.floor(height / 2)
   const maxSearchRadius = Math.max(8, Math.round(Math.min(width, height) * 0.24))
 
   let seedX = -1
@@ -192,7 +283,7 @@ export function isolateCenterBuildingMask(
 
   for (let y = minSearchY; y <= maxSearchY; y++) {
     for (let x = minSearchX; x <= maxSearchX; x++) {
-      if ((maskData[y * width + x] ?? 0) > 0) {
+      if (isAllowedMaskPixel(y * width + x)) {
         const dx = x - cx
         const dy = y - cy
         const dSq = dx * dx + dy * dy
@@ -239,7 +330,7 @@ export function isolateCenterBuildingMask(
     if (y > maxY) maxY = y
 
     const canAccept = (nx: number, ny: number, nIdx: number): boolean => {
-      if (isolated[nIdx] || (maskData[nIdx] ?? 0) <= 0) return false
+      if (isolated[nIdx] || !isAllowedMaskPixel(nIdx)) return false
       if (maxRadSq < Infinity) {
         const dx = nx - seedX
         const dy = ny - seedY
@@ -413,28 +504,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 function sampleThermalColor(tRaw: number): [number, number, number] {
-  const t = Math.max(0, Math.min(1, tRaw))
-  // Rampe solaire lisible : #1E3A5F -> #2563EB -> #0EA5E9 -> #F59E0B -> #FDE047
-  const stops: Array<{ pos: number; rgb: [number, number, number] }> = [
-    { pos: 0.0, rgb: [30, 58, 95] },
-    { pos: 0.25, rgb: [37, 99, 235] },
-    { pos: 0.5, rgb: [14, 165, 233] },
-    { pos: 0.78, rgb: [245, 158, 11] },
-    { pos: 1.0, rgb: [253, 224, 71] },
-  ]
-  for (let i = 0; i < stops.length - 1; i++) {
-    const a = stops[i]
-    const b = stops[i + 1]
-    if (t >= a.pos && t <= b.pos) {
-      const localT = (t - a.pos) / Math.max(1e-6, b.pos - a.pos)
-      return [
-        clampByte(lerp(a.rgb[0], b.rgb[0], localT)),
-        clampByte(lerp(a.rgb[1], b.rgb[1], localT)),
-        clampByte(lerp(a.rgb[2], b.rgb[2], localT)),
-      ]
-    }
-  }
-  return [253, 224, 71]
+  return sampleIronPaletteRgb(tRaw)
 }
 
 function sampleBilinearValid(
@@ -643,19 +713,14 @@ export interface ProjectedMaskPanel {
   segmentIndex: number
 }
 
-export function projectPanelsToMask(params: {
-  rawPanelLayout: RawGoogleSolarPanelLayout | null | undefined
-  targetMask: Uint8Array
+function createGeoTransform(params: {
   maskWidth: number
   maskHeight: number
   geoBbox: number[] | null
   projectedCrs: number | null
   centerCoords: { lat: number; lng: number }
   pixelSizeMeters: number
-}): ProjectedMaskPanel[] {
-  const layout = params.rawPanelLayout
-  if (!layout || layout.panels.length === 0) return []
-
+}) {
   const hasGeoBbox = Boolean(
     params.geoBbox &&
       params.geoBbox.length >= 4 &&
@@ -678,9 +743,211 @@ export function projectPanelsToMask(params: {
   const minN = hasGeoBbox ? params.geoBbox![1] : 0
   const maxE = hasGeoBbox ? params.geoBbox![2] : 0
   const maxN = hasGeoBbox ? params.geoBbox![3] : 0
+  const spanE = maxE - minE
+  const spanN = maxN - minN
 
   const metersPerDegLat = 111320
   const metersPerDegLng = 111320 * Math.cos((params.centerCoords.lat * Math.PI) / 180)
+
+  const latLngToMaskPx = (lat: number, lng: number): { px: number; py: number } | null => {
+    if (canUseUtm && params.projectedCrs) {
+      const utm = latLngToUtm(lat, lng, params.projectedCrs)
+      if (!utm) return null
+      return {
+        px: ((utm.easting - minE) / spanE) * params.maskWidth,
+        py: ((maxN - utm.northing) / spanN) * params.maskHeight,
+      }
+    }
+    const dxMeters = (lng - params.centerCoords.lng) * metersPerDegLng
+    const dyMeters = (lat - params.centerCoords.lat) * metersPerDegLat
+    return {
+      px: params.maskWidth / 2 + dxMeters / params.pixelSizeMeters,
+      py: params.maskHeight / 2 - dyMeters / params.pixelSizeMeters,
+    }
+  }
+
+  const maskPxToLatLng = (px: number, py: number): { lat: number; lng: number } => {
+    if (canUseUtm && params.projectedCrs) {
+      const e = minE + (px / params.maskWidth) * spanE
+      const n = maxN - (py / params.maskHeight) * spanN
+      const wgs = utmToLatLng(e, n, params.projectedCrs)
+      if (wgs) return wgs
+    }
+    const dxMeters = (px - params.maskWidth / 2) * params.pixelSizeMeters
+    const dyMeters = (params.maskHeight / 2 - py) * params.pixelSizeMeters
+    return {
+      lat: params.centerCoords.lat + dyMeters / metersPerDegLat,
+      lng: params.centerCoords.lng + dxMeters / metersPerDegLng,
+    }
+  }
+
+  return { canUseUtm, minE, minN, maxE, maxN, spanE, spanN, metersPerDegLat, metersPerDegLng, latLngToMaskPx, maskPxToLatLng }
+}
+
+/**
+ * Construit un masque d'emprise strict orienté (OBB alignés sur l'azimut réel des pans)
+ * à partir de `buildingInsights` afin de couper net les maisons mitoyennes sans crénelure.
+ */
+export function buildAllowedBuildingClipMask(params: {
+  rawPanelLayout: RawGoogleSolarPanelLayout | null | undefined
+  maskWidth: number
+  maskHeight: number
+  geoBbox: number[] | null
+  projectedCrs: number | null
+  centerCoords: { lat: number; lng: number }
+  pixelSizeMeters: number
+}): {
+  clipMask: Uint8Array | null
+  seedPx: { x: number; y: number } | null
+} {
+  const layout = params.rawPanelLayout
+  if (!layout) return { clipMask: null, seedPx: null }
+
+  const tx = createGeoTransform(params)
+  const seedPx = layout.buildingCenter
+    ? (() => {
+        const pt = tx.latLngToMaskPx(layout.buildingCenter.lat, layout.buildingCenter.lng)
+        return pt ? { x: pt.px, y: pt.py } : null
+      })()
+    : null
+
+  const pxPerMeter = 1 / Math.max(0.05, params.pixelSizeMeters)
+
+  const buildingRect = layout.buildingBoundingBox
+    ? (() => {
+        const swPx = tx.latLngToMaskPx(layout.buildingBoundingBox.sw.lat, layout.buildingBoundingBox.sw.lng)
+        const nePx = tx.latLngToMaskPx(layout.buildingBoundingBox.ne.lat, layout.buildingBoundingBox.ne.lng)
+        if (!swPx || !nePx) return null
+        const padPx = 1.2 * pxPerMeter
+        return {
+          minX: Math.max(0, Math.floor(Math.min(swPx.px, nePx.px) - padPx)),
+          maxX: Math.min(params.maskWidth - 1, Math.ceil(Math.max(swPx.px, nePx.px) + padPx)),
+          minY: Math.max(0, Math.floor(Math.min(swPx.py, nePx.py) - padPx)),
+          maxY: Math.min(params.maskHeight - 1, Math.ceil(Math.max(swPx.py, nePx.py) + padPx)),
+        }
+      })()
+    : null
+
+  // Azimut de référence d'un pan en pente (>= 8°) pour orienter proprement d'éventuels pans plats
+  const pitchedSegs = layout.segments
+    .filter((s) => s.pitchDegrees >= 8 && (s.areaMeters2 ?? 0) > 0)
+    .sort((a, b) => (b.areaMeters2 ?? 0) - (a.areaMeters2 ?? 0))
+  const fallbackAzimuthDeg = pitchedSegs[0]?.azimuthDegrees ?? layout.segments[0]?.azimuthDegrees ?? 180
+
+  const segObbs: Array<{
+    cx: number
+    cy: number
+    halfR: number
+    halfW: number
+    rx: number
+    ry: number
+    ux: number
+    uy: number
+  }> = []
+
+  for (const seg of layout.segments) {
+    if (!seg.boundingBox) continue
+    const sw = tx.latLngToMaskPx(seg.boundingBox.sw.lat, seg.boundingBox.sw.lng)
+    const ne = tx.latLngToMaskPx(seg.boundingBox.ne.lat, seg.boundingBox.ne.lng)
+    if (!sw || !ne) continue
+
+    const cx = (sw.px + ne.px) / 2
+    const cy = (sw.py + ne.py) / 2
+    const wPx = Math.abs(ne.px - sw.px)
+    const hPx = Math.abs(ne.py - sw.py)
+
+    const effectiveAz = seg.pitchDegrees >= 8 ? seg.azimuthDegrees : fallbackAzimuthDeg
+    const rad = (effectiveAz * Math.PI) / 180
+    const c = Math.abs(Math.cos(rad))
+    const s = Math.abs(Math.sin(rad))
+    const det = c * c - s * s
+    const gAreaPx =
+      ((seg.areaMeters2 ?? 10) * Math.cos((seg.pitchDegrees * Math.PI) / 180)) *
+      pxPerMeter *
+      pxPerMeter
+
+    let lr: number
+    let lw: number
+    if (Math.abs(det) > 0.2) {
+      lr = (wPx * c - hPx * s) / det
+      lw = (hPx * c - wPx * s) / det
+    } else {
+      const sum = (wPx + hPx) / Math.max(0.5, c + s)
+      const disc = Math.max(0, sum * sum - 4 * gAreaPx)
+      lr = (sum - Math.sqrt(disc)) / 2
+      lw = sum - lr
+    }
+
+    const minDimPx = 2.6 * pxPerMeter
+    const padEachSidePx = 0.75 * pxPerMeter
+    lr = Math.max(minDimPx, Math.min(wPx + hPx, lr)) + padEachSidePx * 2
+    lw = Math.max(minDimPx, Math.min(wPx + hPx, lw)) + padEachSidePx * 2
+
+    segObbs.push({
+      cx,
+      cy,
+      halfR: lr / 2,
+      halfW: lw / 2,
+      rx: -Math.cos(rad),
+      ry: -Math.sin(rad),
+      ux: -Math.sin(rad),
+      uy: Math.cos(rad),
+    })
+  }
+
+  if (!buildingRect && segObbs.length === 0) {
+    return { clipMask: null, seedPx }
+  }
+
+  const clipMask = new Uint8Array(params.maskWidth * params.maskHeight)
+  const loopMinX = buildingRect ? buildingRect.minX : 0
+  const loopMaxX = buildingRect ? buildingRect.maxX : params.maskWidth - 1
+  const loopMinY = buildingRect ? buildingRect.minY : 0
+  const loopMaxY = buildingRect ? buildingRect.maxY : params.maskHeight - 1
+
+  if (segObbs.length > 0) {
+    for (let y = loopMinY; y <= loopMaxY; y++) {
+      const rowOff = y * params.maskWidth
+      for (let x = loopMinX; x <= loopMaxX; x++) {
+        for (const obb of segObbs) {
+          const dx = x - obb.cx
+          const dy = y - obb.cy
+          if (
+            Math.abs(dx * obb.rx + dy * obb.ry) <= obb.halfR &&
+            Math.abs(dx * obb.ux + dy * obb.uy) <= obb.halfW
+          ) {
+            clipMask[rowOff + x] = 1
+            break
+          }
+        }
+      }
+    }
+  } else if (buildingRect) {
+    for (let y = buildingRect.minY; y <= buildingRect.maxY; y++) {
+      const rowOff = y * params.maskWidth
+      for (let x = buildingRect.minX; x <= buildingRect.maxX; x++) {
+        clipMask[rowOff + x] = 1
+      }
+    }
+  }
+
+  return { clipMask, seedPx }
+}
+
+export function projectPanelsToMask(params: {
+  rawPanelLayout: RawGoogleSolarPanelLayout | null | undefined
+  targetMask: Uint8Array
+  maskWidth: number
+  maskHeight: number
+  geoBbox: number[] | null
+  projectedCrs: number | null
+  centerCoords: { lat: number; lng: number }
+  pixelSizeMeters: number
+}): ProjectedMaskPanel[] {
+  const layout = params.rawPanelLayout
+  if (!layout || layout.panels.length === 0) return []
+
+  const tx = createGeoTransform(params)
   const scaleFactor =
     (SOLAR_CONSTANTS.STANDARD_PANEL_POWER_WC / Math.max(1, layout.panelCapacityWatts)) *
     GOOGLE_SOLAR_DC_TO_AC_DERATE
@@ -688,20 +955,9 @@ export function projectPanelsToMask(params: {
   const out: ProjectedMaskPanel[] = []
 
   for (const p of layout.panels) {
-    let px: number
-    let py: number
-
-    if (canUseUtm && params.projectedCrs) {
-      const utm = latLngToUtm(p.lat, p.lng, params.projectedCrs)
-      if (!utm) continue
-      px = ((utm.easting - minE) / (maxE - minE)) * params.maskWidth
-      py = ((maxN - utm.northing) / (maxN - minN)) * params.maskHeight
-    } else {
-      const dxMeters = (p.lng - params.centerCoords.lng) * metersPerDegLng
-      const dyMeters = (p.lat - params.centerCoords.lat) * metersPerDegLat
-      px = params.maskWidth / 2 + dxMeters / params.pixelSizeMeters
-      py = params.maskHeight / 2 - dyMeters / params.pixelSizeMeters
-    }
+    const pt = tx.latLngToMaskPx(p.lat, p.lng)
+    if (!pt) continue
+    const { px, py } = pt
 
     const rPx = Math.round(px)
     const rPy = Math.round(py)
@@ -838,23 +1094,39 @@ export function computeWorldCropWindow(params: {
   maskWidth: number
   maskHeight: number
   paddingRatio?: number
+  targetAspect?: number
 }): { cropX0: number; cropY0: number; cropW: number; cropH: number } {
-  const paddingRatio = params.paddingRatio ?? 0.22
+  const paddingRatio = params.paddingRatio ?? 0.34
+  const targetAspect = params.targetAspect ?? 1.5
   const bw = Math.max(4, params.bbox.maxX - params.bbox.minX + 1)
   const bh = Math.max(4, params.bbox.maxY - params.bbox.minY + 1)
-  const padX = Math.max(3, Math.round(bw * paddingRatio))
-  const padY = Math.max(3, Math.round(bh * paddingRatio))
+  const cx = (params.bbox.minX + params.bbox.maxX + 1) / 2
+  const cy = (params.bbox.minY + params.bbox.maxY + 1) / 2
 
-  const cropX0 = Math.max(0, params.bbox.minX - padX)
-  const cropY0 = Math.max(0, params.bbox.minY - padY)
-  const cropX1 = Math.min(params.maskWidth, params.bbox.maxX + 1 + padX)
-  const cropY1 = Math.min(params.maskHeight, params.bbox.maxY + 1 + padY)
+  let desiredW = Math.max(8, bw * (1 + paddingRatio * 2))
+  let desiredH = Math.max(8, bh * (1 + paddingRatio * 2))
+
+  if (desiredW / desiredH < targetAspect) {
+    desiredW = desiredH * targetAspect
+  } else {
+    desiredH = desiredW / targetAspect
+  }
+
+  const cropW = Math.min(params.maskWidth, Math.max(8, Math.round(desiredW)))
+  const cropH = Math.min(params.maskHeight, Math.max(8, Math.round(desiredH)))
+
+  let cropX0 = Math.round(cx - cropW / 2)
+  let cropY0 = Math.round(cy - cropH / 2)
+  if (cropX0 < 0) cropX0 = 0
+  if (cropY0 < 0) cropY0 = 0
+  if (cropX0 + cropW > params.maskWidth) cropX0 = Math.max(0, params.maskWidth - cropW)
+  if (cropY0 + cropH > params.maskHeight) cropY0 = Math.max(0, params.maskHeight - cropH)
 
   return {
     cropX0,
     cropY0,
-    cropW: Math.max(8, cropX1 - cropX0),
-    cropH: Math.max(8, cropY1 - cropY0),
+    cropW,
+    cropH,
   }
 }
 
@@ -1083,7 +1355,8 @@ export function buildSolar3DModelPayload(params: {
 }
 
 /**
- * Génère une texture RGB pure (sans annotations) calée exactement 1:1 sur `cropWindow` pour Three.js.
+ * Génère une texture RGB pure HD 900x600 (sans annotations) calée 1:1 sur `cropWindow`,
+ * avec léger masque flou (unsharp mask) pour raviver les tuiles, faîtages et Velux.
  */
 export function renderAerialTexturePng(params: {
   rgbR: ArrayLike<number>
@@ -1097,11 +1370,14 @@ export function renderAerialTexturePng(params: {
   maxSide?: number
 }): Buffer {
   const { cropX0, cropY0, cropW, cropH } = params.cropWindow
-  const maxSide = params.maxSide ?? 768
+  const maxSide = params.maxSide ?? 900
   const aspect = cropW / Math.max(1, cropH)
-  const outWidth = aspect >= 1 ? maxSide : Math.max(128, Math.round(maxSide * aspect))
-  const outHeight = aspect >= 1 ? Math.max(128, Math.round(maxSide / aspect)) : maxSide
-  const rgba = new Uint8Array(outWidth * outHeight * 4)
+  const outWidth = aspect >= 1 ? maxSide : Math.max(240, Math.round(maxSide * aspect))
+  const outHeight = aspect >= 1 ? Math.max(240, Math.round(maxSide / aspect)) : maxSide
+  const totalPx = outWidth * outHeight
+  const rArr = new Uint8Array(totalPx)
+  const gArr = new Uint8Array(totalPx)
+  const bArr = new Uint8Array(totalPx)
 
   for (let y = 0; y < outHeight; y++) {
     const maskY = cropY0 + (y / Math.max(1, outHeight - 1)) * (cropH - 1)
@@ -1109,11 +1385,43 @@ export function renderAerialTexturePng(params: {
     for (let x = 0; x < outWidth; x++) {
       const maskX = cropX0 + (x / Math.max(1, outWidth - 1)) * (cropW - 1)
       const rgbX = (maskX / params.maskWidth) * params.rgbWidth
+      const idx = y * outWidth + x
+      rArr[idx] = clampByte(sampleBilinearValid(params.rgbR, params.rgbWidth, params.rgbHeight, rgbX, rgbY, () => true) ?? 220)
+      gArr[idx] = clampByte(sampleBilinearValid(params.rgbG, params.rgbWidth, params.rgbHeight, rgbX, rgbY, () => true) ?? 226)
+      bArr[idx] = clampByte(sampleBilinearValid(params.rgbB, params.rgbWidth, params.rgbHeight, rgbX, rgbY, () => true) ?? 232)
+    }
+  }
 
-      const r = clampByte(sampleBilinearValid(params.rgbR, params.rgbWidth, params.rgbHeight, rgbX, rgbY, () => true) ?? 220)
-      const g = clampByte(sampleBilinearValid(params.rgbG, params.rgbWidth, params.rgbHeight, rgbX, rgbY, () => true) ?? 226)
-      const b = clampByte(sampleBilinearValid(params.rgbB, params.rgbWidth, params.rgbHeight, rgbX, rgbY, () => true) ?? 232)
-      setPixel(rgba, outWidth, outHeight, x, y, r, g, b, 255)
+  // Unsharp mask léger (amount = 0.32) pour faire ressortir les ardoises et Velux
+  const rgba = new Uint8Array(totalPx * 4)
+  const amount = 0.32
+  for (let y = 0; y < outHeight; y++) {
+    const yUp = Math.max(0, y - 1)
+    const yDn = Math.min(outHeight - 1, y + 1)
+    for (let x = 0; x < outWidth; x++) {
+      const xLt = Math.max(0, x - 1)
+      const xRt = Math.min(outWidth - 1, x + 1)
+      const idx = y * outWidth + x
+      const blurChannel = (arr: Uint8Array) =>
+        (arr[yUp * outWidth + xLt] +
+          arr[yUp * outWidth + x] * 2 +
+          arr[yUp * outWidth + xRt] +
+          arr[y * outWidth + xLt] * 2 +
+          arr[idx] * 4 +
+          arr[y * outWidth + xRt] * 2 +
+          arr[yDn * outWidth + xLt] +
+          arr[yDn * outWidth + x] * 2 +
+          arr[yDn * outWidth + xRt]) /
+        16
+
+      const r = clampByte(rArr[idx] + amount * (rArr[idx] - blurChannel(rArr)))
+      const g = clampByte(gArr[idx] + amount * (gArr[idx] - blurChannel(gArr)))
+      const b = clampByte(bArr[idx] + amount * (bArr[idx] - blurChannel(bArr)))
+      const p = idx * 4
+      rgba[p] = r
+      rgba[p + 1] = g
+      rgba[p + 2] = b
+      rgba[p + 3] = 255
     }
   }
 
@@ -1242,7 +1550,6 @@ export function renderFluxHeatmapPng(params: {
       if (mSample <= 0.34) continue
 
       const edgeCover = smoothstep(0.34, 0.62, mSample)
-      const isOuterStroke = mSample >= 0.36 && mSample <= 0.52
 
       const fluxX = (maskXf / params.maskWidth) * params.fluxWidth
       const fluxY = (maskYf / params.maskHeight) * params.fluxHeight
@@ -1305,13 +1612,6 @@ export function renderFluxHeatmapPng(params: {
         }
       }
 
-      if (isOuterStroke) {
-        // Liseré fin #142D42 anti-aliasé sur le contour
-        r = clampByte(lerp(r, 20, 0.55))
-        g = clampByte(lerp(g, 45, 0.55))
-        b = clampByte(lerp(b, 66, 0.55))
-      }
-
       setPixel(rgba, outWidth, outHeight, x, y, r, g, b, Math.round(edgeCover * 255))
     }
   }
@@ -1350,7 +1650,8 @@ export function renderFluxHeatmapPng(params: {
 }
 
 /**
- * Rend la vue aérienne RGB HD 800x534 avec contour ambre lissé, calepinage panneaux et viseur SPW.
+ * Rend la vue aérienne RGB HD 800x534 façon Google Project Sunroof (fusion lumineuse
+ * douce préservant la texture des ardoises et Velux, sans contour tremblant).
  */
 export function renderAerialWithMaskOverlayPng(params: {
   rgbR: ArrayLike<number>
@@ -1363,6 +1664,11 @@ export function renderAerialWithMaskOverlayPng(params: {
   maskWidth: number
   maskHeight: number
   bbox: { minX: number; minY: number; maxX: number; maxY: number } | null
+  fluxData?: ArrayLike<number> | null
+  fluxWidth?: number
+  fluxHeight?: number
+  fluxMinKwh?: number
+  fluxMaxKwh?: number
   panels?: ProjectedMaskPanel[]
   defaultPanelsCount?: number
   panelWidthMeters?: number
@@ -1392,9 +1698,13 @@ export function renderAerialWithMaskOverlayPng(params: {
     params.maskHeight,
     outWidth,
     outHeight,
-    0.5,
-    0.55
+    0.42,
+    0.48
   )
+
+  const hasFlux = Boolean(params.fluxData && params.fluxWidth && params.fluxHeight)
+  const fMin = params.fluxMinKwh ?? 450
+  const fMax = params.fluxMaxKwh ?? 1120
 
   for (let y = 0; y < outHeight; y++) {
     const maskYf = viewY + ((y + 0.5) / outHeight) * viewH
@@ -1415,16 +1725,38 @@ export function renderAerialWithMaskOverlayPng(params: {
       const mSample =
         sampleBilinearValid(smoothMask, params.maskWidth, params.maskHeight, maskXf, maskYf, () => true) ?? 0
 
-      if (mSample >= 0.36 && mSample <= 0.62) {
-        const rimAlpha = 1 - Math.abs(mSample - 0.49) / 0.13
-        const blend = Math.max(0.25, Math.min(0.95, rimAlpha))
-        r = clampByte(lerp(r, 245, blend))
-        g = clampByte(lerp(g, 158, blend))
-        b = clampByte(lerp(b, 11, blend))
-      } else if (mSample > 0.62) {
-        r = clampByte(r * 0.92 + 245 * 0.08)
-        g = clampByte(g * 0.92 + 158 * 0.08)
-        b = clampByte(b * 0.92 + 11 * 0.08)
+      if (mSample > 0.36) {
+        const cover = smoothstep(0.36, 0.68, mSample)
+        let hr = 254
+        let hg = 180
+        let hb = 0
+        let blendWeight = 0.16 * cover
+
+        if (hasFlux && params.fluxData && params.fluxWidth && params.fluxHeight) {
+          const fluxVal = sampleBilinearValid(
+            params.fluxData,
+            params.fluxWidth,
+            params.fluxHeight,
+            (maskXf / params.maskWidth) * params.fluxWidth,
+            (maskYf / params.maskHeight) * params.fluxHeight,
+            (v) => v > 0 && v !== -9999
+          )
+          const t =
+            fluxVal !== null
+              ? (fluxVal - fMin) / Math.max(1, fMax - fMin)
+              : 0.45
+          ;[hr, hg, hb] = sampleThermalColor(t)
+          // Fusion lumineuse préservant la texture des ardoises et Velux sous la chaleur
+          const lumBoost = 0.62 + 0.65 * ((0.299 * r + 0.587 * g + 0.114 * b) / 255)
+          hr = clampByte(hr * lumBoost)
+          hg = clampByte(hg * lumBoost)
+          hb = clampByte(hb * lumBoost)
+          blendWeight = 0.40 * cover
+        }
+
+        r = clampByte(lerp(r, hr, blendWeight))
+        g = clampByte(lerp(g, hg, blendWeight))
+        b = clampByte(lerp(b, hb, blendWeight))
       }
 
       setPixel(rgba, outWidth, outHeight, x, y, r, g, b, 255)
@@ -1465,12 +1797,107 @@ export function renderAerialWithMaskOverlayPng(params: {
   return encodeRgbaToPng(rgba, outWidth, outHeight)
 }
 
+/**
+ * Calcule les bornes géographiques exactes de `cropWindow` et les 4 sommets WGS84
+ * de chaque panneau solaire (réservés exclusivement aux admins et acheteurs du lead).
+ */
+export function buildUnlockedSolarGeoPayload(params: {
+  cropWindow: { cropX0: number; cropY0: number; cropW: number; cropH: number }
+  maskWidth: number
+  maskHeight: number
+  geoBbox: number[] | null
+  projectedCrs: number | null
+  centerCoords: { lat: number; lng: number }
+  pixelSizeMeters: number
+  projectedPanels: ProjectedMaskPanel[]
+  panelWidthMeters: number
+  panelHeightMeters: number
+}): UnlockedSolarGeoPayload {
+  const tx = createGeoTransform({
+    maskWidth: params.maskWidth,
+    maskHeight: params.maskHeight,
+    geoBbox: params.geoBbox,
+    projectedCrs: params.projectedCrs,
+    centerCoords: params.centerCoords,
+    pixelSizeMeters: params.pixelSizeMeters,
+  })
+
+  const roundCoord = (v: number) => Math.round(v * 1e7) / 1e7
+  const nw = tx.maskPxToLatLng(params.cropWindow.cropX0, params.cropWindow.cropY0)
+  const se = tx.maskPxToLatLng(
+    params.cropWindow.cropX0 + params.cropWindow.cropW,
+    params.cropWindow.cropY0 + params.cropWindow.cropH
+  )
+
+  const pxPerMeterX = tx.canUseUtm
+    ? params.maskWidth / Math.max(0.5, tx.spanE)
+    : 1 / Math.max(0.05, params.pixelSizeMeters)
+  const pxPerMeterY = tx.canUseUtm
+    ? params.maskHeight / Math.max(0.5, tx.spanN)
+    : 1 / Math.max(0.05, params.pixelSizeMeters)
+
+  const panelCorners = params.projectedPanels.map((p) => {
+    const azRad = (p.azimuthDeg * Math.PI) / 180
+    const pitchRad = (p.pitchDeg * Math.PI) / 180
+    const cosP = Math.max(0.28, Math.cos(pitchRad))
+
+    const hwM =
+      ((p.orientation === "L" ? params.panelHeightMeters : params.panelWidthMeters) * 0.92) / 2
+    const hhM =
+      ((p.orientation === "L" ? params.panelWidthMeters : params.panelHeightMeters) *
+        0.92 *
+        cosP) /
+      2
+
+    // Repère écran (px = Est, py = Sud) :
+    // "right" = (-cos A, -sin A), "upslope" projeté = (-sin A, cos A) [déjà multiplié par cosP dans hhM]
+    const rx = -Math.cos(azRad)
+    const ry = -Math.sin(azRad)
+    const ux = -Math.sin(azRad)
+    const uy = Math.cos(azRad)
+
+    const offsets: Array<[number, number]> = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]
+
+    return offsets.map(([sr, su]) => {
+      const dxMeters = sr * hwM * rx + su * hhM * ux
+      const dyMetersScreen = sr * hwM * ry + su * hhM * uy
+      const cPx = p.px + dxMeters * pxPerMeterX
+      const cPy = p.py + dyMetersScreen * pxPerMeterY
+      const ll = tx.maskPxToLatLng(cPx, cPy)
+      return {
+        lat: roundCoord(ll.lat),
+        lng: roundCoord(ll.lng),
+      }
+    })
+  })
+
+  return {
+    center: {
+      lat: roundCoord(params.centerCoords.lat),
+      lng: roundCoord(params.centerCoords.lng),
+    },
+    cropBounds: {
+      south: roundCoord(Math.min(nw.lat, se.lat)),
+      west: roundCoord(Math.min(nw.lng, se.lng)),
+      north: roundCoord(Math.max(nw.lat, se.lat)),
+      east: roundCoord(Math.max(nw.lng, se.lng)),
+    },
+    panelCorners,
+  }
+}
+
 export interface GeneratedSolarVisualsResult {
   status: "ok" | "not_found" | "not_configured" | "error"
   fluxPng?: Buffer
   aerialPng?: Buffer | null
   aerialTexturePng?: Buffer | null
   model3d?: Solar3DModelPayload | null
+  privateGeo?: UnlockedSolarGeoPayload | null
   panelsCount?: number
   defaultPanelsCount?: number
   imageryQuality?: GoogleSolarImageryQuality | null
@@ -1575,11 +2002,12 @@ export async function generateGoogleSolarVisualBuffers(params: {
   const isB2B = params.segment === "B2B"
   const radiusMeters = isB2B ? 60 : 28
   const pixelSizeMeters = isB2B ? "0.25" : "0.1"
+  const queryCoords = params.rawPanelLayout?.buildingCenter ?? params.coordinates
 
   try {
     const url = new URL(GOOGLE_SOLAR_DATA_LAYERS_ENDPOINT)
-    url.searchParams.set("location.latitude", String(params.coordinates.lat))
-    url.searchParams.set("location.longitude", String(params.coordinates.lng))
+    url.searchParams.set("location.latitude", String(queryCoords.lat))
+    url.searchParams.set("location.longitude", String(queryCoords.lng))
     url.searchParams.set("radiusMeters", String(radiusMeters))
     url.searchParams.set("view", "IMAGERY_AND_ANNUAL_FLUX_LAYERS")
     url.searchParams.set("requiredQuality", "BASE")
@@ -1648,10 +2076,31 @@ export async function generateGoogleSolarVisualBuffers(params: {
       ? Math.max(18, Math.round(Math.sqrt((expectedGround * 2.2) / pixelAreaM2) * 0.75))
       : undefined
 
-    const isolated = isolateCenterBuildingMask(maskData, maskLayer.width, maskLayer.height, {
+    const { clipMask, seedPx } = buildAllowedBuildingClipMask({
+      rawPanelLayout: params.rawPanelLayout,
+      maskWidth: maskLayer.width,
+      maskHeight: maskLayer.height,
+      geoBbox: maskLayer.bbox,
+      projectedCrs: maskLayer.projectedCrs,
+      centerCoords: queryCoords,
+      pixelSizeMeters: pxSizeM,
+    })
+
+    let isolated = isolateCenterBuildingMask(maskData, maskLayer.width, maskLayer.height, {
       maxPixels,
       maxRadiusFromSeedPx,
+      clipMask,
+      seedPx,
     })
+
+    // Filet de sécurité si le clipping bbox strict ne correspondait pas au masque raster
+    if (isolated.pixelCount < 12 && clipMask) {
+      isolated = isolateCenterBuildingMask(maskData, maskLayer.width, maskLayer.height, {
+        maxPixels,
+        maxRadiusFromSeedPx,
+        seedPx,
+      })
+    }
 
     if (!isolated.bbox || isolated.pixelCount === 0) {
       return {
@@ -1673,7 +2122,7 @@ export async function generateGoogleSolarVisualBuffers(params: {
       maskHeight: maskLayer.height,
       geoBbox: maskLayer.bbox,
       projectedCrs: maskLayer.projectedCrs,
-      centerCoords: params.coordinates,
+      centerCoords: queryCoords,
       pixelSizeMeters: pxSizeM,
     })
 
@@ -1681,7 +2130,8 @@ export async function generateGoogleSolarVisualBuffers(params: {
       bbox: isolated.bbox,
       maskWidth: maskLayer.width,
       maskHeight: maskLayer.height,
-      paddingRatio: 0.22,
+      paddingRatio: 0.34,
+      targetAspect: 1.5,
     })
 
     const hasMaskGeoBbox = Boolean(
@@ -1750,6 +2200,19 @@ export async function generateGoogleSolarVisualBuffers(params: {
       imageryDate,
     })
 
+    const privateGeo = buildUnlockedSolarGeoPayload({
+      cropWindow,
+      maskWidth: maskLayer.width,
+      maskHeight: maskLayer.height,
+      geoBbox: maskLayer.bbox,
+      projectedCrs: maskLayer.projectedCrs,
+      centerCoords: queryCoords,
+      pixelSizeMeters: pxSizeM,
+      projectedPanels,
+      panelWidthMeters: model3d.panelWidthMeters,
+      panelHeightMeters: model3d.panelHeightMeters,
+    })
+
     const { png: fluxPng, fluxMinKwh, fluxMaxKwh } = renderFluxHeatmapPng({
       targetMask: isolated.mask,
       smoothMask,
@@ -1783,6 +2246,11 @@ export async function generateGoogleSolarVisualBuffers(params: {
         maskWidth: maskLayer.width,
         maskHeight: maskLayer.height,
         bbox: isolated.bbox,
+        fluxData,
+        fluxWidth: fluxLayer.width,
+        fluxHeight: fluxLayer.height,
+        fluxMinKwh,
+        fluxMaxKwh,
         pixelSizeMeters: pxSizeM,
       })
 
@@ -1804,6 +2272,7 @@ export async function generateGoogleSolarVisualBuffers(params: {
       aerialPng,
       aerialTexturePng,
       model3d,
+      privateGeo,
       panelsCount: model3d.panels.length,
       defaultPanelsCount: model3d.defaultPanelsCount,
       imageryQuality,

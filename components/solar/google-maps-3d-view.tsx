@@ -1,93 +1,47 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ExternalLink, Globe, Layers, Loader2, RotateCw } from "lucide-react"
+import {
+  samplePanelYieldColorHex,
+  type Solar3DPanelPlacement,
+} from "@/lib/solar-3d-types"
+import {
+  getPublicGoogleMapsApiKey,
+  importMaps3D,
+  type Maps3DElementInstance,
+  type Polygon3DElementInstance,
+} from "@/lib/client/google-maps-loader"
 import { cn } from "@/lib/utils"
 
 export interface GoogleMaps3DViewProps {
   lat: number
   lng: number
   dominantAzimuthDegrees?: number | null
+  showPanels?: boolean
+  panelCount?: number
+  excludedIndices?: Set<number>
+  panelCorners?: Array<Array<{ lat: number; lng: number }>>
+  panels?: Solar3DPanelPlacement[]
   className?: string
-}
-
-interface Maps3DElementInstance extends HTMLElement {
-  center: { lat: number; lng: number; altitude?: number }
-  range: number
-  tilt: number
-  heading: number
-  mode: string
-}
-
-interface Maps3DLibrary {
-  Map3DElement: new (options: {
-    center: { lat: number; lng: number; altitude?: number }
-    range: number
-    tilt: number
-    heading: number
-    mode: string
-  }) => Maps3DElementInstance
-  MapMode?: {
-    SATELLITE?: string
-    HYBRID?: string
-  }
-}
-
-interface GoogleMapsNamespace {
-  maps?: {
-    importLibrary?: (name: string) => Promise<Maps3DLibrary>
-  }
-}
-
-let mapsScriptPromise: Promise<void> | null = null
-
-function loadGoogleMaps3DScript(apiKey: string): Promise<void> {
-  if (typeof window === "undefined") return Promise.reject(new Error("SSR"))
-  const win = window as unknown as { google?: GoogleMapsNamespace }
-  if (win.google?.maps?.importLibrary) {
-    return Promise.resolve()
-  }
-  if (mapsScriptPromise) return mapsScriptPromise
-
-  mapsScriptPromise = new Promise<void>((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[data-aegis-gmaps-3d="1"]'
-    )
-    if (existing) {
-      existing.addEventListener("load", () => resolve(), { once: true })
-      existing.addEventListener("error", () => reject(new Error("Erreur chargement Maps JS")), {
-        once: true,
-      })
-      return
-    }
-
-    const script = document.createElement("script")
-    script.dataset.aegisGmaps3d = "1"
-    script.async = true
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(
-      apiKey
-    )}&v=beta&libraries=maps3d`
-    script.onload = () => resolve()
-    script.onerror = () => {
-      mapsScriptPromise = null
-      reject(new Error("Impossible de charger Google Maps 3D"))
-    }
-    document.head.appendChild(script)
-  })
-
-  return mapsScriptPromise
 }
 
 export function GoogleMaps3DView({
   lat,
   lng,
   dominantAzimuthDegrees,
+  showPanels = false,
+  panelCount = 0,
+  excludedIndices,
+  panelCorners,
+  panels,
   className,
 }: GoogleMaps3DViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const mapElRef = useRef<Maps3DElementInstance | null>(null)
+  const poly3dRefs = useRef<Polygon3DElementInstance[]>([])
 
-  const mapsApiKey = (process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ?? "").trim()
+  const mapsApiKey = getPublicGoogleMapsApiKey()
   const initialHeading =
     typeof dominantAzimuthDegrees === "number" && Number.isFinite(dominantAzimuthDegrees)
       ? Math.round((dominantAzimuthDegrees + 180) % 360)
@@ -101,6 +55,17 @@ export function GoogleMaps3DView({
 
   const earthUrl = `https://earth.google.com/web/@${lat},${lng},140a,75d,35y,${initialHeading}h,55t,0r`
 
+  const yieldBounds = useMemo(() => {
+    if (!panels || panels.length === 0) return { min: 250, span: 150 }
+    let min = Infinity
+    let max = -Infinity
+    for (const p of panels) {
+      if (p.acKwhYear < min) min = p.acKwhYear
+      if (p.acKwhYear > max) max = p.acKwhYear
+    }
+    return { min, span: Math.max(40, max - min) }
+  }, [panels])
+
   useEffect(() => {
     if (!mapsApiKey) return
     const container = containerRef.current
@@ -108,30 +73,49 @@ export function GoogleMaps3DView({
 
     let cancelled = false
 
-    loadGoogleMaps3DScript(mapsApiKey)
-      .then(async () => {
-        if (cancelled) return
-        const win = window as unknown as { google?: GoogleMapsNamespace }
-        const importLibrary = win.google?.maps?.importLibrary
-        if (!importLibrary) throw new Error("importLibrary indisponible")
-
-        const { Map3DElement, MapMode } = await importLibrary("maps3d")
+    importMaps3D(mapsApiKey)
+      .then((maps3dLib) => {
         if (cancelled || !containerRef.current) return
 
-        const el = new Map3DElement({
+        const el = new maps3dLib.Map3DElement({
           center: { lat, lng, altitude: 0 },
-          range: 65,
+          range: 62,
           tilt: 52,
           heading: initialHeading,
-          mode: MapMode?.SATELLITE ?? "SATELLITE",
+          mode: maps3dLib.MapMode?.SATELLITE ?? "SATELLITE",
         })
         el.style.width = "100%"
         el.style.height = "100%"
         el.style.display = "block"
 
+        // Superposition des panneaux solaires directement sur le mesh 3D Google Earth (`RELATIVE_TO_MESH`)
+        const createdPolys: Polygon3DElementInstance[] = []
+        if (maps3dLib.Polygon3DElement && panelCorners && panelCorners.length > 0) {
+          const altitudeMode = maps3dLib.AltitudeMode?.RELATIVE_TO_MESH ?? "RELATIVE_TO_MESH"
+          for (let idx = 0; idx < panelCorners.length; idx++) {
+            const corners = panelCorners[idx]
+            const p = panels?.[idx]
+            const normYield = p ? (p.acKwhYear - yieldBounds.min) / yieldBounds.span : 0.7
+            const poly = new maps3dLib.Polygon3DElement({
+              altitudeMode,
+              fillColor: `${samplePanelYieldColorHex(normYield)}E6`,
+              strokeColor: "#CBD5E1",
+              strokeWidth: 1.5,
+              extruded: false,
+              drawsOccludedSegments: false,
+            })
+            poly.outerCoordinates = corners.map((c) => ({ lat: c.lat, lng: c.lng, altitude: 0.15 }))
+            const visible = showPanels && idx < panelCount && !(excludedIndices?.has(idx) ?? false)
+            poly.style.display = visible ? "" : "none"
+            el.appendChild(poly)
+            createdPolys.push(poly)
+          }
+        }
+
         containerRef.current.innerHTML = ""
         containerRef.current.appendChild(el)
         mapElRef.current = el
+        poly3dRefs.current = createdPolys
         setStatus("ready")
       })
       .catch(() => {
@@ -140,8 +124,10 @@ export function GoogleMaps3DView({
 
     return () => {
       cancelled = true
+      poly3dRefs.current = []
       mapElRef.current = null
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapsApiKey, lat, lng, initialHeading])
 
   useEffect(() => {
@@ -155,6 +141,20 @@ export function GoogleMaps3DView({
       mapElRef.current.mode = mapMode
     }
   }, [mapMode])
+
+  // Synchronisation en direct des panneaux affichés / exclus avec le studio 2D
+  useEffect(() => {
+    const mapEl = mapElRef.current
+    if (!mapEl || poly3dRefs.current.length === 0) return
+    poly3dRefs.current.forEach((poly, idx) => {
+      const visible = showPanels && idx < panelCount && !(excludedIndices?.has(idx) ?? false)
+      if (visible && !poly.parentNode) {
+        mapEl.appendChild(poly)
+      } else if (!visible && poly.parentNode) {
+        poly.parentNode.removeChild(poly)
+      }
+    })
+  }, [showPanels, panelCount, excludedIndices])
 
   if (!mapsApiKey || status === "fallback") {
     return (
@@ -188,7 +188,7 @@ export function GoogleMaps3DView({
         </a>
 
         <p className="text-[10px] text-muted-foreground max-w-md leading-snug">
-          Astuce admin : pour embarquer cette vue 3D directement ici, activez{" "}
+          Astuce admin : pour embarquer cette vue 3D (et la vue Satellite HD zoom 21) directement ici, activez{" "}
           <span className="font-mono text-foreground">Maps JavaScript API</span> +{" "}
           <span className="font-mono text-foreground">Map Tiles API</span> sur GCP et ajoutez{" "}
           <span className="font-mono text-foreground">NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</span>.

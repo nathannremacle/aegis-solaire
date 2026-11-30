@@ -1753,6 +1753,97 @@ test("Google Solar Lot 2.5 : projection UTM, codecs 3D, buildSolar3DModelPayload
   assert.equal(texPng.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
 })
 
+test("Google Solar Sunroof HD : utmToLatLng, clipping mitoyenneté, palettes Ironbow/Indigo et privateGeo", () => {
+  // 1. Round-trip UTM <-> WGS84 précis (< 1e-5 deg)
+  const lat0 = 50.6388027
+  const lng0 = 5.5654331
+  const utm = googleSolarLayers.latLngToUtm(lat0, lng0, 32631)
+  assert.ok(utm)
+  const roundTrip = googleSolarLayers.utmToLatLng(utm.easting, utm.northing, 32631)
+  assert.ok(roundTrip)
+  assert.ok(Math.abs(roundTrip.lat - lat0) < 1e-5)
+  assert.ok(Math.abs(roundTrip.lng - lng0) < 1e-5)
+  assert.equal(googleSolarLayers.utmToLatLng(500000, 5600000, 4326), null)
+
+  // 2. Palettes officielles Google Ironbow & Indigo
+  const lowIron = solar3dTypes.sampleIronPaletteRgb(0)
+  const highIron = solar3dTypes.sampleIronPaletteRgb(1)
+  assert.ok(lowIron[0] >= 50 && lowIron[2] >= 50, "Le plancher doux évite le noir pur écrasé")
+  assert.equal(highIron[0], 255)
+  assert.equal(highIron[1], 255)
+  assert.match(solar3dTypes.samplePanelYieldColorHex(0), /^#[0-9a-f]{6}$/i)
+  assert.equal(solar3dTypes.samplePanelYieldColorHex(1), "#1a237e")
+
+  // 3. Clipping mitoyenneté : un bloc continu de maisons mitoyennes est tranché par buildingBoundingBox
+  const w = 60
+  const h = 40
+  const terracedMask = new Uint8Array(w * h)
+  for (let y = 10; y <= 29; y++) {
+    for (let x = 5; x <= 54; x++) {
+      terracedMask[y * w + x] = 1
+    }
+  }
+  // Maison cible au centre (x ~ 22..38) vs voisins collés (x 5..20 et 40..54)
+  const { clipMask, seedPx } = googleSolarLayers.buildAllowedBuildingClipMask({
+    rawPanelLayout: {
+      panelWidthMeters: 1.045,
+      panelHeightMeters: 1.879,
+      panelCapacityWatts: 400,
+      buildingCenter: { lat: 50.6388, lng: 5.5653 },
+      buildingBoundingBox: {
+        sw: { lat: 50.63879, lng: 5.565285 },
+        ne: { lat: 50.63881, lng: 5.565315 },
+      },
+      segments: [],
+      panels: [],
+    },
+    maskWidth: w,
+    maskHeight: h,
+    geoBbox: null,
+    projectedCrs: null,
+    centerCoords: { lat: 50.6388, lng: 5.5653 },
+    pixelSizeMeters: 0.25,
+  })
+  assert.ok(clipMask && seedPx)
+
+  const clipped = googleSolarLayers.isolateCenterBuildingMask(terracedMask, w, h, {
+    clipMask,
+    seedPx,
+  })
+  assert.ok(clipped.bbox)
+  // Vérifie que les voisins (x <= 15 et x >= 45) ont été totalement exclus malgré le masque continu
+  assert.equal(clipped.mask[20 * w + 10], 0)
+  assert.equal(clipped.mask[20 * w + 48], 0)
+  assert.ok(clipped.mask[20 * w + 30] === 1)
+
+  // 4. privateGeo généré proprement avec panelCorners[i] à 4 sommets WGS84
+  const cropWindow = googleSolarLayers.computeWorldCropWindow({
+    bbox: clipped.bbox,
+    maskWidth: w,
+    maskHeight: h,
+    paddingRatio: 0.34,
+    targetAspect: 1.5,
+  })
+  const privateGeo = googleSolarLayers.buildUnlockedSolarGeoPayload({
+    cropWindow,
+    maskWidth: w,
+    maskHeight: h,
+    geoBbox: null,
+    projectedCrs: null,
+    centerCoords: { lat: 50.6388, lng: 5.5653 },
+    pixelSizeMeters: 0.25,
+    projectedPanels: [
+      { px: 30, py: 20, pitchDeg: 32, azimuthDeg: 146, orientation: "L", acKwhYear: 410, segmentIndex: 0 },
+    ],
+    panelWidthMeters: 1.045,
+    panelHeightMeters: 1.879,
+  })
+  assert.ok(privateGeo.cropBounds.north > privateGeo.cropBounds.south)
+  assert.ok(privateGeo.cropBounds.east > privateGeo.cropBounds.west)
+  assert.equal(privateGeo.panelCorners.length, 1)
+  assert.equal(privateGeo.panelCorners[0].length, 4)
+})
+
 
 
 

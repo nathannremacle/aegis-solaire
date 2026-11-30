@@ -91,8 +91,21 @@ export async function GET(
     ) {
       payload.unlockedCoordinates = { lat: coords.lat, lng: coords.lng }
     }
+
+    const privateGeoPath = solar?.visuals?.privateGeoPath
+    if (privateGeoPath) {
+      const { data: geoBlob } = await supabase.storage.from(MODEL_BUCKET).download(privateGeoPath)
+      if (geoBlob) {
+        try {
+          payload.unlockedGeo = JSON.parse(await geoBlob.text())
+        } catch {
+          // Non-blocking: fallback sur les coordonnées simples
+        }
+      }
+    }
   } else {
     delete payload.unlockedCoordinates
+    delete payload.unlockedGeo
   }
 
   return NextResponse.json(payload, {

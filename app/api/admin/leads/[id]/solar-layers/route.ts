@@ -214,7 +214,7 @@ export async function POST(
           ),
         ]
       : []),
-    ...(layersRes.model3d
+    ...(layersRes.model3d || layersRes.privateGeo
       ? [
           ensureStorageBucket(
             supabase,
@@ -301,6 +301,24 @@ export async function POST(
     }
   }
 
+  let privateGeoPath: string | null = null
+  if (layersRes.privateGeo) {
+    const candidateGeoPath = `leads/${leadId}/solar-geo-private-${ts}.json`
+    const geoJsonBuf = Buffer.from(JSON.stringify(layersRes.privateGeo), "utf8")
+    const { error: geoUploadError } = await supabase.storage
+      .from(MODEL_BUCKET)
+      .upload(candidateGeoPath, geoJsonBuf, {
+        contentType: "application/json",
+        upsert: true,
+      })
+
+    if (geoUploadError) {
+      console.error("[solar-layers] private geo upload error:", geoUploadError)
+    } else {
+      privateGeoPath = candidateGeoPath
+    }
+  }
+
   const visuals: GoogleSolarVisualsMetadata = {
     generatedAt: new Date().toISOString(),
     imageryQuality: layersRes.imageryQuality ?? googleSolar.imageryQuality ?? null,
@@ -316,6 +334,8 @@ export async function POST(
     has3dModel: Boolean(modelPath),
     aerialTexturePath,
     hasAerialTexture: Boolean(aerialTexturePath),
+    privateGeoPath,
+    hasPrivateGeo: Boolean(privateGeoPath),
     panelsCount: layersRes.panelsCount ?? null,
     defaultPanelsCount: layersRes.defaultPanelsCount ?? null,
   }

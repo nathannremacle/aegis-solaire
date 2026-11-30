@@ -15,7 +15,9 @@ import {
 } from "lucide-react"
 import type { GoogleSolarVisualsMetadata } from "@/lib/google-solar"
 import type { SolarModelApiResponse } from "@/lib/solar-3d-types"
+import { getPublicGoogleMapsApiKey } from "@/lib/client/google-maps-loader"
 import { SolarSunroofCanvas } from "./solar-sunroof-canvas"
+import { GoogleMapsSunroof2D } from "./google-maps-sunroof-2d"
 import { GoogleMaps3DView } from "./google-maps-3d-view"
 import { Slider } from "@/components/ui/slider"
 import {
@@ -54,10 +56,11 @@ export function SolarRoof3DCard({
   const defaultTab: ActiveStudioTab =
     canViewAerial && visuals.hasAerialTexture ? "sunroof" : "thermal_isolated"
   const [requestedTab, setRequestedTab] = useState<ActiveStudioTab | null>(null)
-  const [thermalOpacity, setThermalOpacity] = useState<number>(0.52)
+  const [thermalOpacity, setThermalOpacity] = useState<number>(0.55)
   const [showPanels, setShowPanels] = useState<boolean>(false)
   const [panelCount, setPanelCount] = useState<number | null>(null)
   const [excludedIndices, setExcludedIndices] = useState<Set<number>>(() => new Set())
+  const [maps2DFailed, setMaps2DFailed] = useState(false)
   const [isExpanded, setIsExpanded] = useState(false)
 
   const isLoading = fetchState?.key !== modelKey
@@ -69,6 +72,13 @@ export function SolarRoof3DCard({
       model?.unlockedCoordinates &&
       Number.isFinite(model.unlockedCoordinates.lat) &&
       Number.isFinite(model.unlockedCoordinates.lng)
+  )
+
+  const canUseGoogleMaps2D = Boolean(
+    canViewAerial &&
+      getPublicGoogleMapsApiKey() &&
+      model?.unlockedGeo &&
+      !maps2DFailed
   )
 
   const effectiveTab: ActiveStudioTab = useMemo(() => {
@@ -162,7 +172,7 @@ export function SolarRoof3DCard({
     }
   }, [model, panelCount, excludedIndices])
 
-  const renderStudioStage = (stageHeightClass: string) => (
+  const renderStudioStage = (stageClass: string) => (
     <div className="flex flex-col gap-2.5">
       {/* Barre d'onglets & actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -225,7 +235,7 @@ export function SolarRoof3DCard({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {effectiveTab !== "earth3d" && metrics.maxPanels > 0 && (
+          {metrics.maxPanels > 0 && (
             <button
               type="button"
               onClick={() => setShowPanels((v) => !v)}
@@ -256,14 +266,30 @@ export function SolarRoof3DCard({
         </div>
       </div>
 
-      {/* Zone visuelle principale */}
-      <div className={cn("relative rounded-lg border border-border overflow-hidden bg-secondary/40", stageHeightClass)}>
+      {/* Zone visuelle principale plein cadre 3:2 sans bandes blanches */}
+      <div className={cn("relative rounded-lg border border-border overflow-hidden bg-secondary/40", stageClass)}>
         {effectiveTab === "earth3d" && model?.unlockedCoordinates ? (
           <GoogleMaps3DView
             key={`${model.unlockedCoordinates.lat}-${model.unlockedCoordinates.lng}`}
             lat={model.unlockedCoordinates.lat}
             lng={model.unlockedCoordinates.lng}
             dominantAzimuthDegrees={dominantAzimuthDegrees}
+            showPanels={showPanels}
+            panelCount={metrics.rawSelected}
+            excludedIndices={excludedIndices}
+            panelCorners={model.unlockedGeo?.panelCorners}
+            panels={model.panels}
+          />
+        ) : effectiveTab === "sunroof" && canUseGoogleMaps2D && model?.unlockedGeo ? (
+          <GoogleMapsSunroof2D
+            model={model}
+            unlockedGeo={model.unlockedGeo}
+            thermalOpacity={thermalOpacity}
+            showPanels={showPanels}
+            panelCount={metrics.rawSelected}
+            excludedIndices={excludedIndices}
+            onTogglePanelExclude={handleTogglePanelExclude}
+            onFallback={() => setMaps2DFailed(true)}
           />
         ) : model ? (
           <SolarSunroofCanvas
@@ -278,7 +304,7 @@ export function SolarRoof3DCard({
           />
         ) : null}
 
-        {/* Légende thermique en bas à gauche */}
+        {/* Légende thermique officielle Google Ironbow */}
         {effectiveTab !== "earth3d" && model && (effectiveTab === "thermal_isolated" || thermalOpacity > 0.05) && (
           <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md border border-border bg-card/90 backdrop-blur-xs px-2 py-1 flex items-center gap-2">
             <span className="text-[10px] font-mono tabular-nums text-muted-foreground">
@@ -288,7 +314,7 @@ export function SolarRoof3DCard({
               className="h-2 w-16 rounded-xs"
               style={{
                 background:
-                  "linear-gradient(90deg, #1E3A5F 0%, #2563EB 25%, #0EA5E9 52%, #F59E0B 78%, #FDE047 100%)",
+                  "linear-gradient(90deg, #3D0A58 0%, #91009C 28%, #E64616 58%, #FEB400 84%, #FFFFF6 100%)",
               }}
             />
             <span className="text-[10px] font-mono tabular-nums text-foreground font-semibold">
@@ -299,7 +325,7 @@ export function SolarRoof3DCard({
       </div>
 
       {/* Contrôles calque solaire + calepinage interactif avec exclusion Velux */}
-      {effectiveTab !== "earth3d" && model && (
+      {model && (
         <div className="rounded-lg border border-border bg-secondary/35 p-2.5 flex flex-col gap-2.5">
           {showPanels && (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -353,7 +379,7 @@ export function SolarRoof3DCard({
                   min={0}
                   max={100}
                   step={5}
-                  onValueChange={(vals) => setThermalOpacity((vals[0] ?? 52) / 100)}
+                  onValueChange={(vals) => setThermalOpacity((vals[0] ?? 55) / 100)}
                   aria-label="Opacité du calque d'ensoleillement"
                 />
               </div>
@@ -419,7 +445,7 @@ export function SolarRoof3DCard({
       </div>
 
       {isLoading ? (
-        <div className="h-72 rounded-lg border border-border bg-secondary/40 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+        <div className="aspect-[3/2] rounded-lg border border-border bg-secondary/40 flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin text-primary" />
           <span>Chargement du studio solaire…</span>
         </div>
@@ -438,7 +464,7 @@ export function SolarRoof3DCard({
           </span>
         </div>
       ) : (
-        renderStudioStage("h-72 sm:h-80")
+        renderStudioStage("aspect-[3/2] w-full")
       )}
 
       <Dialog open={isExpanded} onOpenChange={setIsExpanded}>
@@ -452,7 +478,7 @@ export function SolarRoof3DCard({
               Ajustez le calque d&apos;ensoleillement, activez le calepinage pour exclure les Velux/obstacles en 1 clic ou inspectez la 3D Google Earth.
             </DialogDescription>
           </DialogHeader>
-          {model ? renderStudioStage("h-[62vh] min-h-[380px]") : null}
+          {model ? renderStudioStage("aspect-[3/2] w-full max-h-[65vh]") : null}
         </DialogContent>
       </Dialog>
     </div>
