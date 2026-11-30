@@ -1026,12 +1026,20 @@ export function LeadInspectionDrawer({
                 <div className="rounded-lg border border-border/60 bg-secondary/35 p-2 flex flex-col gap-0.5">
                   <span className="text-[10px] text-muted-foreground">Surface 3D</span>
                   <span className="text-xs font-bold font-mono tabular-nums text-foreground">
-                    {Math.round(googleSolar.wholeRoofAreaM2!)} m²
+                    {googleSolar.favorableRoofAreaM2 &&
+                    googleSolar.favorableRoofAreaM2 > 0 &&
+                    googleSolar.favorableRoofAreaM2 < googleSolar.wholeRoofAreaM2!
+                      ? `${Math.round(googleSolar.favorableRoofAreaM2)} m² favorables`
+                      : `${Math.round(googleSolar.wholeRoofAreaM2!)} m²`}
                   </span>
                   <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                    {googleSolar.maxArrayAreaM2
-                      ? `Utile ${Math.round(googleSolar.maxArrayAreaM2)} m²`
-                      : "Mesurée"}
+                    {googleSolar.favorableRoofAreaM2 &&
+                    googleSolar.favorableRoofAreaM2 > 0 &&
+                    googleSolar.favorableRoofAreaM2 < googleSolar.wholeRoofAreaM2!
+                      ? `Total ${Math.round(googleSolar.wholeRoofAreaM2!)} m²`
+                      : googleSolar.maxArrayAreaM2
+                        ? `Utile ${Math.round(googleSolar.maxArrayAreaM2)} m²`
+                        : "Mesurée"}
                   </span>
                 </div>
 
@@ -1078,6 +1086,32 @@ export function LeadInspectionDrawer({
                   </span>
                 </div>
               </div>
+
+              {googleSolar.visuals?.fluxAnonymizedUrl && (
+                <div className="rounded-lg border border-border/60 bg-secondary/25 p-2.5 flex flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-semibold text-foreground">
+                      Carte thermique d&apos;ensoleillement (toiture isolée)
+                    </span>
+                    <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                      {googleSolar.visuals.fluxMinKwh && googleSolar.visuals.fluxMaxKwh
+                        ? `${googleSolar.visuals.fluxMinKwh} → ${googleSolar.visuals.fluxMaxKwh} kWh/kW/an`
+                        : "Adresse protégée avant déblocage"}
+                    </span>
+                  </div>
+                  <div className="relative rounded-md overflow-hidden border border-border aspect-[3/2] bg-secondary">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={googleSolar.visuals.fluxAnonymizedUrl}
+                      alt="Carte thermique d'ensoleillement de la toiture isolée"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">
+                    Toiture isolée — adresse protégée avant déblocage · Flèche Nord en haut à droite
+                  </span>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60 text-[10px] text-muted-foreground">
                 <span>
@@ -1199,6 +1233,12 @@ export function LeadInspectionDrawer({
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 <span>Adresse exacte du chantier (numéro et rue)</span>
               </li>
+              {googleSolar?.visuals?.hasPrivateAerial && (
+                <li className="flex items-center gap-2 text-foreground">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <span>Vue aérienne haute résolution de la toiture avec contour 3D</span>
+                </li>
+              )}
               <li className="flex items-center gap-2 text-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 <span>Export vCard en 1 clic + intégration directe dans votre CRM</span>
@@ -1263,6 +1303,31 @@ export function LeadInspectionDrawer({
                   <span className="text-foreground truncate">{lead.site_address || `${location.city} (${location.postalCode})`}</span>
                 </div>
               </div>
+
+              {googleSolar?.visuals?.hasPrivateAerial && (
+                <div className="rounded-lg border border-border bg-card p-2.5 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
+                      <Camera className="h-3.5 w-3.5 text-primary shrink-0" />
+                      <span>Vue aérienne de contrôle (débloquée)</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      Contour 3D + repère
+                    </span>
+                  </div>
+                  <div className="relative rounded-md overflow-hidden border border-border aspect-[3/2] bg-secondary">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/solar/aerial/${lead.id}?v=${encodeURIComponent(googleSolar.visuals.generatedAt)}`}
+                      alt="Vue aérienne de la toiture avec contour 3D"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <span className="text-[10px] text-muted-foreground">
+                    {GOOGLE_SOLAR_ATTRIBUTION}
+                  </span>
+                </div>
+              )}
             </div>
           )}
 

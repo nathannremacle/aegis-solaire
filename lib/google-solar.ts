@@ -48,17 +48,32 @@ export type GoogleSolarSurfaceMismatchFlag =
   | "coherent"
   | null
 
+export interface GoogleSolarVisualsMetadata {
+  generatedAt: string
+  imageryQuality: GoogleSolarImageryQuality | null
+  imageryDate: string | null
+  radiusMeters: number
+  fluxAnonymizedUrl: string
+  aerialPrivatePath: string | null
+  hasPrivateAerial: boolean
+  isolatedMaskAreaM2: number | null
+  fluxMinKwh: number | null
+  fluxMaxKwh: number | null
+}
+
 export interface GoogleSolarRoofSnapshot {
   status: GoogleSolarStatus
   checkedAt: string
   imageryQuality: GoogleSolarImageryQuality | null
   imageryDate: string | null
   wholeRoofAreaM2: number | null
+  favorableRoofAreaM2?: number | null
   groundFootprintM2: number | null
   maxArrayAreaM2: number | null
   maxArrayPanelsCount: number | null
   googlePanelCapacityWatts: number | null
   estimatedMaxPowerKwc: number | null
+  estimatedFavorablePowerKwc?: number | null
   estimatedMaxPanels480Wc: number | null
   maxSunshineHoursPerYear: number | null
   estimatedAnnualAcKwhPerKwc: number | null
@@ -70,6 +85,7 @@ export interface GoogleSolarRoofSnapshot {
   topSegments: GoogleSolarSegmentSummary[]
   existingArrays: GoogleSolarExistingArraysSummary
   surfaceMismatchFlag: GoogleSolarSurfaceMismatchFlag
+  visuals?: GoogleSolarVisualsMetadata | null
   attribution: string
   error?: string
 }
@@ -165,6 +181,7 @@ export function normalizeGoogleSolarBuildingInsights(
     roofMaterial?: string | null
     declaredSurfaceAreaM2?: number | null
     checkedAt?: string
+    existingVisuals?: GoogleSolarVisualsMetadata | null
   }
 ): GoogleSolarRoofSnapshot {
   const checkedAt = opts?.checkedAt ?? new Date().toISOString()
@@ -265,6 +282,32 @@ export function normalizeGoogleSolarBuildingInsights(
       ? Math.floor((estimatedMaxPowerKwc * 1000) / SOLAR_CONSTANTS.STANDARD_PANEL_POWER_WC)
       : null
 
+  // Surface favorable : somme des pans non orientés Nord / Nord-Est / Nord-Ouest
+  const favorableSegments = parsedSegments.filter(
+    (s) =>
+      s.orientationLabel !== "Nord" &&
+      s.orientationLabel !== "Nord-Est" &&
+      s.orientationLabel !== "Nord-Ouest"
+  )
+  const favorableRoofAreaM2 =
+    parsedSegments.length > 0
+      ? round1(favorableSegments.reduce((acc, s) => acc + s.areaM2, 0))
+      : null
+  const favorableDensity = isFlatRoofDetected
+    ? B2B_FLAT_ROOF_KWC_PER_M2
+    : opts?.segment === "B2B"
+      ? 0.125
+      : 0.14
+  const estimatedFavorablePowerKwc =
+    favorableRoofAreaM2 !== null && favorableRoofAreaM2 > 0
+      ? round1(
+          Math.min(
+            estimatedMaxPowerKwc ?? Infinity,
+            favorableRoofAreaM2 * favorableDensity
+          )
+        )
+      : null
+
   // Calcul du productible annuel AC/kWc depuis solarPanelConfigs
   let estimatedAnnualAcKwhPerKwc: number | null = null
   const panelConfigs = Array.isArray(solarPotential.solarPanelConfigs)
@@ -327,16 +370,21 @@ export function normalizeGoogleSolarBuildingInsights(
   }
 
   // Contrôle d'incohérence entre surface déclarée et emprise toiture 3D
+  // Pour "declared_much_smaller", on se base sur les pans favorables (un prospect n'estime pas le pan Nord)
   let surfaceMismatchFlag: GoogleSolarSurfaceMismatchFlag = null
   const declared = toFinitePositive(opts?.declaredSurfaceAreaM2)
   if (declared !== null && wholeRoofAreaM2 !== null && wholeRoofAreaM2 > 0) {
-    const usableRef = maxArrayAreaM2 ?? wholeRoofAreaM2
+    const referenceAreaM2 =
+      favorableRoofAreaM2 !== null && favorableRoofAreaM2 >= 10
+        ? favorableRoofAreaM2
+        : wholeRoofAreaM2
+    const usableRef = Math.min(maxArrayAreaM2 ?? referenceAreaM2, referenceAreaM2)
     if (declared > wholeRoofAreaM2 * 2.2 && declared - wholeRoofAreaM2 >= 35) {
       surfaceMismatchFlag = "declared_much_larger"
     } else if (
-      wholeRoofAreaM2 > declared * 2.4 &&
+      referenceAreaM2 > declared * 2.4 &&
       usableRef > declared * 1.5 &&
-      wholeRoofAreaM2 - declared >= 45
+      referenceAreaM2 - declared >= 45
     ) {
       surfaceMismatchFlag = "declared_much_smaller"
     } else {
@@ -350,11 +398,13 @@ export function normalizeGoogleSolarBuildingInsights(
     imageryQuality,
     imageryDate,
     wholeRoofAreaM2,
+    favorableRoofAreaM2,
     groundFootprintM2,
     maxArrayAreaM2,
     maxArrayPanelsCount,
     googlePanelCapacityWatts,
     estimatedMaxPowerKwc,
+    estimatedFavorablePowerKwc,
     estimatedMaxPanels480Wc,
     maxSunshineHoursPerYear,
     estimatedAnnualAcKwhPerKwc,
@@ -366,6 +416,7 @@ export function normalizeGoogleSolarBuildingInsights(
     topSegments,
     existingArrays,
     surfaceMismatchFlag,
+    ...(opts?.existingVisuals ? { visuals: opts.existingVisuals } : {}),
     attribution: GOOGLE_SOLAR_ATTRIBUTION,
   }
 }
@@ -385,6 +436,7 @@ export async function analyzeRoofWithGoogleSolar(params: {
   timeoutMs?: number
   apiKeyOverride?: string
   fetchImpl?: typeof fetch
+  existingVisuals?: GoogleSolarVisualsMetadata | null
 }): Promise<GoogleSolarRoofSnapshot> {
   const checkedAt = new Date().toISOString()
 
@@ -445,6 +497,7 @@ export async function analyzeRoofWithGoogleSolar(params: {
       roofMaterial: params.roofMaterial,
       declaredSurfaceAreaM2: params.surfaceArea,
       checkedAt,
+      existingVisuals: params.existingVisuals ?? null,
     })
   } catch (err: any) {
     const rawMsg = typeof err?.message === "string" ? err.message : "Erreur réseau Google Solar"

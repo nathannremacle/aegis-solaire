@@ -241,6 +241,7 @@ export function LeadDrawer({
   const [editCity, setEditCity] = useState(lead?.city ?? "")
   const [isSavingAddress, setIsSavingAddress] = useState(false)
   const [isAnalyzingSolar, setIsAnalyzingSolar] = useState(false)
+  const [isGeneratingSolarLayers, setIsGeneratingSolarLayers] = useState(false)
 
   const [isComposingAddressEmail, setIsComposingAddressEmail] = useState(false)
   const [reqEmailSubject, setReqEmailSubject] = useState("")
@@ -286,6 +287,7 @@ export function LeadDrawer({
       setAddressPatch(null)
       setIsEditingAddress(false)
       setIsAnalyzingSolar(false)
+      setIsGeneratingSolarLayers(false)
       setEditSiteAddress(lead.site_address ?? "")
       setEditPostalCode(lead.postal_code ?? "")
       setEditCity(lead.city ?? "")
@@ -491,6 +493,7 @@ export function LeadDrawer({
       })
       setIsEditingAddress(false)
       setIsAnalyzingSolar(false)
+      setIsGeneratingSolarLayers(false)
       const spwOk = (json.qualification_metadata?.verifications?.walloniaAddress as Record<string, unknown> | undefined)?.houseVerified
       toast.success(
         spwOk
@@ -551,6 +554,40 @@ export function LeadDrawer({
       toast.error("Erreur réseau lors de l'analyse Google Solar")
     } finally {
       setIsAnalyzingSolar(false)
+    }
+  }
+
+  async function handleGenerateSolarLayers(attachFluxToGallery?: boolean) {
+    if (!lead) return
+    setIsGeneratingSolarLayers(true)
+    try {
+      const res = await fetch(`/api/admin/leads/${lead.id}/solar-layers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-request": "true" },
+        body: JSON.stringify({
+          ...(attachFluxToGallery !== undefined ? { attachFluxToGallery } : {}),
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        toast.error(json?.error || "Impossible de générer les visuels 3D")
+        return
+      }
+      if (json?.qualification_metadata) {
+        setAddressPatch((prev) => ({
+          ...(prev ?? {}),
+          qualification_metadata: json.qualification_metadata,
+        }))
+      }
+      if (Array.isArray(json?.imageItems)) {
+        setLeadImageItems(json.imageItems)
+      }
+      toast.success("Carte thermique anonymisée & vue aérienne de contrôle générées")
+      router.refresh()
+    } catch {
+      toast.error("Erreur réseau lors de la génération des visuels 3D")
+    } finally {
+      setIsGeneratingSolarLayers(false)
     }
   }
 
@@ -1963,25 +2000,51 @@ export function LeadDrawer({
                         </span>
                       )}
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAnalyzeGoogleSolar}
-                      disabled={isAnalyzingSolar}
-                      className="h-7 px-2.5 text-[11px] gap-1.5 bg-card"
-                    >
-                      {isAnalyzingSolar ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-3 w-3" />
-                      )}
-                      {hasSolarData ? "Actualiser 3D" : "Analyser 3D"}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleAnalyzeGoogleSolar}
+                        disabled={isAnalyzingSolar || isGeneratingSolarLayers}
+                        className="h-7 px-2.5 text-[11px] gap-1.5 bg-card"
+                      >
+                        {isAnalyzingSolar ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3 w-3" />
+                        )}
+                        {hasSolarData ? "Actualiser 3D" : "Analyser 3D"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleGenerateSolarLayers()}
+                        disabled={isGeneratingSolarLayers || isAnalyzingSolar}
+                        className="h-7 px-2.5 text-[11px] gap-1.5 bg-card"
+                      >
+                        {isGeneratingSolarLayers ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <ImageIcon className="h-3 w-3 text-primary" />
+                        )}
+                        {solar?.visuals ? "Regénérer visuels" : "Générer visuels 3D"}
+                      </Button>
+                    </div>
                   </div>
 
                   {hasSolarData ? (
                     <div className="flex flex-col gap-2">
+                      {(solar.imageryQuality === "MEDIUM" || solar.imageryQuality === "BASE") && (
+                        <div className="rounded-md border border-border bg-card px-2.5 py-1.5 text-[11px] text-muted-foreground flex items-center gap-2">
+                          <Info className="h-3.5 w-3.5 text-primary shrink-0" />
+                          <span>
+                            Imagerie {solar.imageryQuality} (0,25 m/px) — vérifiez sur la vue aérienne ci-dessous que le contour n&apos;englobe pas une maison mitoyenne.
+                          </span>
+                        </div>
+                      )}
+
                       {solar.existingArrays.status === "detected" && (
                         <div className="rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-xs text-destructive flex items-start gap-2">
                           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -2028,10 +2091,20 @@ export function LeadDrawer({
                         <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-0.5">
                           <span className="text-[10px] text-muted-foreground">Surface toit 3D</span>
                           <span className="text-xs font-bold font-mono tabular-nums text-foreground">
-                            {Math.round(solar.wholeRoofAreaM2!)} m²
+                            {solar.favorableRoofAreaM2 &&
+                            solar.favorableRoofAreaM2 > 0 &&
+                            solar.favorableRoofAreaM2 < solar.wholeRoofAreaM2!
+                              ? `Favorable ${Math.round(solar.favorableRoofAreaM2)} m²`
+                              : `${Math.round(solar.wholeRoofAreaM2!)} m²`}
                           </span>
                           <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                            {solar.maxArrayAreaM2 ? `Utile ${Math.round(solar.maxArrayAreaM2)} m²` : "—"}
+                            {solar.favorableRoofAreaM2 &&
+                            solar.favorableRoofAreaM2 > 0 &&
+                            solar.favorableRoofAreaM2 < solar.wholeRoofAreaM2!
+                              ? `Total ${Math.round(solar.wholeRoofAreaM2!)} m² · Utile ${solar.maxArrayAreaM2 ? `${Math.round(solar.maxArrayAreaM2)} m²` : "—"}`
+                              : solar.maxArrayAreaM2
+                                ? `Utile ${Math.round(solar.maxArrayAreaM2)} m²`
+                                : "—"}
                           </span>
                         </div>
 
@@ -2088,6 +2161,73 @@ export function LeadDrawer({
                               Pan {idx + 1} : {seg.orientationLabel} · {seg.pitchDegrees}° · {Math.round(seg.areaM2)} m²
                             </span>
                           ))}
+                        </div>
+                      )}
+
+                      {solar.visuals && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                          {solar.visuals.hasPrivateAerial && (
+                            <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-1.5">
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="text-[10px] font-semibold text-foreground">
+                                  Vue aérienne de contrôle
+                                </span>
+                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground border border-border">
+                                  Privé · Masqué avant achat
+                                </span>
+                              </div>
+                              <div className="relative rounded overflow-hidden border border-border aspect-[3/2] bg-secondary">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={`/api/solar/aerial/${lead.id}?v=${encodeURIComponent(solar.visuals.generatedAt)}`}
+                                  alt="Vue aérienne de contrôle avec contour 3D"
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                              <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                                Contour isolé :{" "}
+                                {solar.visuals.isolatedMaskAreaM2
+                                  ? `${Math.round(solar.visuals.isolatedMaskAreaM2)} m²`
+                                  : "—"}
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-1.5">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-[10px] font-semibold text-foreground">
+                                Carte thermique anonymisée
+                              </span>
+                              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                                Marketplace
+                              </span>
+                            </div>
+                            <div className="relative rounded overflow-hidden border border-border aspect-[3/2] bg-secondary">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={solar.visuals.fluxAnonymizedUrl}
+                                alt="Carte thermique d'ensoleillement anonymisée"
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground font-mono tabular-nums">
+                              <span>
+                                {solar.visuals.fluxMinKwh && solar.visuals.fluxMaxKwh
+                                  ? `${solar.visuals.fluxMinKwh} → ${solar.visuals.fluxMaxKwh} kWh/kW/an`
+                                  : "Ensoleillement relatif"}
+                              </span>
+                              {!leadImages.includes(solar.visuals.fluxAnonymizedUrl) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleGenerateSolarLayers(true)}
+                                  disabled={isGeneratingSolarLayers}
+                                  className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
+                                >
+                                  + Galerie marketplace
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         </div>
                       )}
 

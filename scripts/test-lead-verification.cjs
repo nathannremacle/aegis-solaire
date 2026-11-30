@@ -71,6 +71,7 @@ const installerTeaser = loadTs("lib/email-templates/installer-lead-teaser.ts")
 const pricing = loadTs("lib/marketplace-pricing.ts")
 const addressSpw = loadTs("lib/address-spw.ts")
 const googleSolar = loadTs("lib/google-solar.ts")
+const googleSolarLayers = loadTs("lib/google-solar-layers.ts")
 
 test("Téléphone BE/FR : rejette +32470102030 et toutes les suites/répétitions factices", () => {
   const fakeNumbers = [
@@ -1503,6 +1504,102 @@ test("Google Solar Lot 1 : orientation, recalage 480 Wc/AC, toit plat B2B, DETEC
   })
   assert.equal(/Source: Includes solar data from Google/.test(teaserWithoutSolar.html), false)
   assert.equal(/Relevé toiture 3D/.test(teaserWithoutSolar.html), false)
+})
+
+test("Google Solar Lot 2 : calibration pan favorable (158 m² total / 72 m² SE vs 65 m² déclarés), isolation masque BFS et rendu PNG", () => {
+  // 1. Cas réel observé : 65 m² déclarés vs 72 m² Sud-Est + 87 m² Nord-Ouest = 158 m²
+  const realCasePayload = {
+    imageryQuality: "MEDIUM",
+    imageryDate: { year: 2020, month: 5, day: 21 },
+    solarPotential: {
+      maxArrayPanelsCount: 56,
+      maxArrayAreaMeters2: 110,
+      maxSunshineHoursPerYear: 1136,
+      panelCapacityWatts: 400,
+      wholeRoofStats: { areaMeters2: 158, groundAreaMeters2: 132 },
+      roofSegmentStats: [
+        { pitchDegrees: 29.8, azimuthDegrees: 140, stats: { areaMeters2: 72, sunshineQuantiles: [200, 400, 600, 750, 900, 1050] } },
+        { pitchDegrees: 39.2, azimuthDegrees: 320, stats: { areaMeters2: 87, sunshineQuantiles: [100, 250, 400, 520, 610, 700] } },
+      ],
+    },
+    detectedArrays: { detectionStatus: "DETECTION_STATUS_NO_ARRAYS_DETECTED" },
+  }
+  const calibrated = googleSolar.normalizeGoogleSolarBuildingInsights(realCasePayload, {
+    segment: "B2C",
+    declaredSurfaceAreaM2: 65,
+  })
+  assert.equal(calibrated.wholeRoofAreaM2, 158)
+  assert.equal(calibrated.favorableRoofAreaM2, 72)
+  assert.equal(calibrated.surfaceMismatchFlag, "coherent")
+
+  // 2. Isolation BFS du bâtiment central uniquement (voisins exclus)
+  const w = 40
+  const h = 40
+  const maskGrid = new Uint8Array(w * h)
+  // Bâtiment central (x: 15..24, y: 15..24 -> 100 px)
+  for (let y = 15; y <= 24; y++) {
+    for (let x = 15; x <= 24; x++) {
+      maskGrid[y * w + x] = 1
+    }
+  }
+  // Voisin gauche (x: 2..7, y: 14..22) et voisin droite (x: 31..37, y: 16..24)
+  for (let y = 14; y <= 22; y++) {
+    for (let x = 2; x <= 7; x++) maskGrid[y * w + x] = 1
+  }
+  for (let y = 16; y <= 24; y++) {
+    for (let x = 31; x <= 37; x++) maskGrid[y * w + x] = 1
+  }
+
+  const isolated = googleSolarLayers.isolateCenterBuildingMask(maskGrid, w, h)
+  assert.equal(isolated.pixelCount, 100)
+  assert.equal(isolated.bbox.minX, 15)
+  assert.equal(isolated.bbox.minY, 15)
+  assert.equal(isolated.bbox.maxX, 24)
+  assert.equal(isolated.bbox.maxY, 24)
+  assert.equal(isolated.mask[16 * w + 4], 0)
+  assert.equal(isolated.mask[18 * w + 33], 0)
+
+  // 3. Rendu PNG thermique anonymisé (avec valeurs NoData -9999 ignorées)
+  const fluxGrid = new Float32Array(w * h).fill(-9999)
+  for (let y = 15; y <= 24; y++) {
+    for (let x = 15; x <= 24; x++) {
+      fluxGrid[y * w + x] = y < 20 ? 720 : 1080
+    }
+  }
+  const fluxRes = googleSolarLayers.renderFluxHeatmapPng({
+    targetMask: isolated.mask,
+    maskWidth: w,
+    maskHeight: h,
+    bbox: isolated.bbox,
+    fluxData: fluxGrid,
+    fluxWidth: w,
+    fluxHeight: h,
+  })
+  assert.equal(fluxRes.png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
+  assert.equal(fluxRes.png.readUInt32BE(16), 600)
+  assert.equal(fluxRes.png.readUInt32BE(20), 400)
+  assert.ok(fluxRes.fluxMaxKwh > fluxRes.fluxMinKwh)
+
+  // 4. Rendu PNG vue aérienne RGB avec dimensions RGB != masque (80x80 vs 40x40)
+  const rgbW = 80
+  const rgbH = 80
+  const rgbR = new Uint8Array(rgbW * rgbH).fill(110)
+  const rgbG = new Uint8Array(rgbW * rgbH).fill(125)
+  const rgbB = new Uint8Array(rgbW * rgbH).fill(105)
+  const aerialPng = googleSolarLayers.renderAerialWithMaskOverlayPng({
+    rgbR,
+    rgbG,
+    rgbB,
+    rgbWidth: rgbW,
+    rgbHeight: rgbH,
+    targetMask: isolated.mask,
+    maskWidth: w,
+    maskHeight: h,
+    bbox: isolated.bbox,
+  })
+  assert.equal(aerialPng.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
+  assert.equal(aerialPng.readUInt32BE(16), 600)
+  assert.equal(aerialPng.readUInt32BE(20), 400)
 })
 
 

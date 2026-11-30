@@ -74,6 +74,9 @@ export async function POST(
     refreshedSpw = true
   }
 
+  const existingVisuals =
+    (existingVerifs.googleSolar as { visuals?: any } | undefined)?.visuals ?? null
+
   const googleSolar = await analyzeRoofWithGoogleSolar({
     coordinates: spwVerif?.coordinates ?? null,
     coordinatesPrecision: spwVerif?.coordinatesPrecision ?? null,
@@ -82,6 +85,7 @@ export async function POST(
     roofMaterial: lead.roof_material,
     segment: lead.segment,
     timeoutMs: 6000,
+    existingVisuals,
   })
 
   const nextVerifs: Record<string, unknown> = {

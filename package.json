@@ -58,6 +58,7 @@
     "embla-carousel-react": "8.6.0",
     "fflate": "^0.8.3",
     "framer-motion": "^12.38.0",
+    "geotiff": "^3.0.5",
     "input-otp": "1.4.2",
     "libphonenumber-js": "^1.12.40",
     "lucide-react": "^0.564.0",
