@@ -35,6 +35,8 @@ import {
   ChevronRight,
   Info,
   BatteryCharging,
+  Sun,
+  Compass,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -62,6 +64,11 @@ import {
   resolveLeadBatteryInterest,
 } from "@/lib/lead-display-helpers"
 import { getLeadVerificationSummary } from "@/lib/lead-verification-display"
+import {
+  extractGoogleSolarFromMetadata,
+  GOOGLE_SOLAR_ATTRIBUTION,
+  isGoogleSolarUsable,
+} from "@/lib/google-solar"
 import { LeadGeoRadarMap } from "./lead-geo-radar-map"
 import { downloadLeadVCard } from "./lib/vcard-export"
 import { DirectLeadPaymentModal } from "./modals/direct-lead-payment-modal"
@@ -340,6 +347,8 @@ export function LeadInspectionDrawer({
   const activePhoto = roofImageItems[safeImageIndex] ?? null
   const activeRoofImageUrl = activePhoto?.url ?? null
   const firstRealPhotoIndex = roofImageItems.findIndex((i) => !i.isAiProjection)
+  const googleSolar = extractGoogleSolarFromMetadata(lead)
+  const hasGoogleSolar = isGoogleSolarUsable(googleSolar)
 
   const verificationSummary = getLeadVerificationSummary({
     segment: lead.segment,
@@ -994,12 +1003,102 @@ export function LeadInspectionDrawer({
             )}
           </div>
 
+          {/* D1b. Relevé toiture 3D mesuré (Google Solar) */}
+          {hasGoogleSolar && googleSolar && (
+            <div className="rounded-xl border border-border bg-card p-3.5 flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <Sun className="h-4 w-4 text-accent-solar shrink-0" />
+                  <span>Relevé toiture 3D (mesuré)</span>
+                </span>
+                {googleSolar.existingArrays.status === "none_detected" ? (
+                  <span className="rounded px-2 py-0.5 text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                    Aucun panneau existant détecté
+                  </span>
+                ) : googleSolar.existingArrays.status === "detected" ? (
+                  <span className="rounded px-2 py-0.5 text-[10px] font-semibold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
+                    Panneaux existants à vérifier (extension)
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="rounded-lg border border-border/60 bg-secondary/35 p-2 flex flex-col gap-0.5">
+                  <span className="text-[10px] text-muted-foreground">Surface 3D</span>
+                  <span className="text-xs font-bold font-mono tabular-nums text-foreground">
+                    {Math.round(googleSolar.wholeRoofAreaM2!)} m²
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                    {googleSolar.maxArrayAreaM2
+                      ? `Utile ${Math.round(googleSolar.maxArrayAreaM2)} m²`
+                      : "Mesurée"}
+                  </span>
+                </div>
+
+                <div className="rounded-lg border border-border/60 bg-secondary/35 p-2 flex flex-col gap-0.5">
+                  <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                    <Compass className="h-3 w-3 text-primary shrink-0" />
+                    Orientation
+                  </span>
+                  <span className="text-xs font-bold text-foreground">
+                    {googleSolar.dominantOrientationLabel ?? "—"}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                    {googleSolar.dominantPitchDegrees != null
+                      ? `Pente ${googleSolar.dominantPitchDegrees}°`
+                      : "—"}
+                  </span>
+                </div>
+
+                <div className="rounded-lg border border-border/60 bg-secondary/35 p-2 flex flex-col gap-0.5">
+                  <span className="text-[10px] text-muted-foreground">Potentiel max 480 Wc</span>
+                  <span className="text-xs font-bold font-mono tabular-nums text-foreground">
+                    {googleSolar.estimatedMaxPowerKwc != null
+                      ? `${googleSolar.estimatedMaxPowerKwc.toFixed(1).replace(".", ",")} kWc`
+                      : "—"}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                    {googleSolar.estimatedMaxPanels480Wc != null
+                      ? `${googleSolar.estimatedMaxPanels480Wc} panneaux`
+                      : "—"}
+                  </span>
+                </div>
+
+                <div className="rounded-lg border border-border/60 bg-secondary/35 p-2 flex flex-col gap-0.5">
+                  <span className="text-[10px] text-muted-foreground">Productible AC</span>
+                  <span className="text-xs font-bold font-mono tabular-nums text-foreground">
+                    {googleSolar.maxSunshineHoursPerYear != null
+                      ? `${googleSolar.maxSunshineHoursPerYear.toLocaleString("fr-BE")} h/an`
+                      : "—"}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                    {googleSolar.estimatedAnnualAcKwhPerKwc != null
+                      ? `~${googleSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc`
+                      : "—"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60 text-[10px] text-muted-foreground">
+                <span>
+                  {googleSolar.roofSegmentsCount > 0
+                    ? `${googleSolar.roofSegmentsCount} pan${googleSolar.roofSegmentsCount > 1 ? "s" : ""} de toiture analysé${googleSolar.roofSegmentsCount > 1 ? "s" : ""}`
+                    : "Modèle 3D toiture"}
+                </span>
+                <span>{GOOGLE_SOLAR_ATTRIBUTION}</span>
+              </div>
+            </div>
+          )}
+
           {/* D2. Niveau factuel de vérification (Vérifié vs Plausible — transparence totale) */}
           {(() => {
             const rows = [
               { title: "Téléphone", badge: verificationSummary.phone },
               { title: "Adresse e-mail", badge: verificationSummary.email },
               { title: "Localisation / Toiture", badge: verificationSummary.address },
+              ...(verificationSummary.roof3d
+                ? [{ title: "Relevé 3D toiture", badge: verificationSummary.roof3d }]
+                : []),
               ...(verificationSummary.company
                 ? [{ title: "Entreprise B2B", badge: verificationSummary.company }]
                 : []),

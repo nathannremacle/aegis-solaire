@@ -26,6 +26,12 @@ import {
   getLeadImages,
   getPrimaryLeadImageItem,
 } from "@/lib/lead-images"
+import {
+  extractGoogleSolarFromMetadata,
+  formatGoogleSolarCompactSpec,
+  GOOGLE_SOLAR_ATTRIBUTION,
+  isGoogleSolarUsable,
+} from "@/lib/google-solar"
 
 export interface InstallerLeadTeaserData {
   partner: {
@@ -529,12 +535,23 @@ export function renderInstallerLeadTeaserEmail(data: InstallerLeadTeaserData): {
   const subtitleParts = [propertyTypeDisplay, ownershipLabel].filter(Boolean)
   const subtitleLine = subtitleParts.join(" · ")
 
+  const googleSolar = extractGoogleSolarFromMetadata(data.lead)
+  const hasGoogleSolar = isGoogleSolarUsable(googleSolar)
+
   // Lignes techniques du chantier
   const specRows: Array<{ label: string; value: string; italic?: boolean }> = [
     {
       label: "Toiture",
       value: `${roofMaterialLabel} · ${compactRoofSurface}`,
     },
+    ...(hasGoogleSolar && googleSolar
+      ? [
+          {
+            label: "Relevé toiture 3D",
+            value: formatGoogleSolarCompactSpec(googleSolar),
+          },
+        ]
+      : []),
   ]
 
   if (consumptionDisplay) {
@@ -651,6 +668,8 @@ DÉBLOCAGE DES COORDONNÉES :
 
 DÉTAILS DU CHANTIER :
 ${specRows.map((r) => `• ${r.label} : ${r.value}`).join("\n")}${
+    hasGoogleSolar ? `\n(${GOOGLE_SOLAR_ATTRIBUTION})` : ""
+  }${
     data.lead.roofImageUrl
       ? resolvedRoofImagesCount > 1
         ? `\n• ${resolvedRoofImagesCount} photos du bâtiment disponibles sur la fiche dossier${isPrimaryAiProjection ? " (projection 3D IA non contractuelle, à confirmer sur site)" : ""}`
@@ -858,6 +877,11 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
                           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse;">
                             ${specRowsHtml}
                           </table>
+                          ${
+                            hasGoogleSolar
+                              ? `<p style="margin: 8px 0 0 0; font-size: 11px; line-height: 1.4; color: #4d6374;">${escapeHtml(GOOGLE_SOLAR_ATTRIBUTION)}</p>`
+                              : ""
+                          }
                         </td>
                       </tr>
                     </table>

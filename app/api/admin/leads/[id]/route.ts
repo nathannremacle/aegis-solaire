@@ -11,6 +11,7 @@ import {
   verifyPhoneIntegrity,
   verifyWalloniaAddressSpw,
 } from "@/lib/lead-verification-engine"
+import { analyzeRoofWithGoogleSolar, isGoogleSolarConfigured } from "@/lib/google-solar"
 import { getBelgiumProvinceKeyFromPostalCode } from "@/lib/belgium-regions"
 import { getEmailError, normalizeFrBePhone } from "@/lib/leads-validation"
 import { getPrimaryLeadImageItem } from "@/lib/lead-images"
@@ -218,7 +219,7 @@ export async function PATCH(
     const { data: existing } = await supabase
       .from("leads")
       .select(
-        "first_name, last_name, email, phone, company, company_vat, segment, site_address, postal_code, city, province, qualification_metadata"
+        "first_name, last_name, email, phone, company, company_vat, segment, site_address, postal_code, city, province, surface_type, surface_area, roof_material, qualification_metadata"
       )
       .eq("id", id)
       .single()
@@ -276,6 +277,17 @@ export async function PATCH(
       nextVerifs.walloniaAddress = spwVerification
       nextVerifs.addressManuallyCorrectedAt = new Date().toISOString()
       nextVerifs.addressManuallyCorrectedBy = user.email
+      if (isGoogleSolarConfigured()) {
+        nextVerifs.googleSolar = await analyzeRoofWithGoogleSolar({
+          coordinates: spwVerification.coordinates ?? null,
+          coordinatesPrecision: spwVerification.coordinatesPrecision ?? null,
+          surfaceType: existing.surface_type,
+          surfaceArea: existing.surface_area,
+          roofMaterial: existing.roof_material,
+          segment: existing.segment,
+          timeoutMs: 4500,
+        })
+      }
     } else if (reverifyAddress) {
       const spwVerification = await verifyWalloniaAddressSpw({
         postalCode: existing.postal_code,
@@ -283,6 +295,17 @@ export async function PATCH(
         streetAddress: existing.site_address,
       })
       nextVerifs.walloniaAddress = spwVerification
+      if (isGoogleSolarConfigured()) {
+        nextVerifs.googleSolar = await analyzeRoofWithGoogleSolar({
+          coordinates: spwVerification.coordinates ?? null,
+          coordinatesPrecision: spwVerification.coordinatesPrecision ?? null,
+          surfaceType: existing.surface_type,
+          surfaceArea: existing.surface_area,
+          roofMaterial: existing.roof_material,
+          segment: existing.segment,
+          timeoutMs: 4500,
+        })
+      }
     }
 
     if (contactEdited) {
@@ -296,8 +319,8 @@ export async function PATCH(
       const [nextMx, nextCbe] = await Promise.all([
         email !== undefined ? verifyEmailDomainMx(nextEmail) : Promise.resolve(null),
         (company_vat !== undefined || company !== undefined || segment !== undefined) &&
-        nextVat &&
-        nextSegment === "B2B"
+          nextVat &&
+          nextSegment === "B2B"
           ? verifyBelgianCompanyCbe(nextVat)
           : Promise.resolve(null),
       ])

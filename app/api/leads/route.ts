@@ -300,6 +300,9 @@ export async function POST(request: NextRequest) {
         company,
         companyVat: company_vat,
         segment: data.segment,
+        surfaceType: data.surfaceType,
+        surfaceArea: financials.normalizedSurfaceAreaM2,
+        roofMaterial: safeRoofMaterial,
       }),
       supabase
         .from("leads")
@@ -470,7 +473,8 @@ export async function POST(request: NextRequest) {
       (verifications.cbeCompany?.verified && !verifications.cbeCompany.active) ||
       (verifications.cbeCompany?.verified && verifications.cbeCompany.nameMatchesInput === false) ||
       (data.segment === "B2C" && !verifications.walloniaAddress.validInWallonia) ||
-      Boolean(verifications.walloniaAddress.postalMismatch)
+      Boolean(verifications.walloniaAddress.postalMismatch) ||
+      verifications.googleSolar?.existingArrays?.status === "detected"
 
     const effectiveLeadStatus = needsManualQuarantine ? "NEEDS_HUMAN_REVIEW" : safeStatus
 
@@ -608,6 +612,7 @@ export async function POST(request: NextRequest) {
         verifications: {
           emailMx: verifications.emailMx,
           walloniaAddress: verifications.walloniaAddress,
+          googleSolar: verifications.googleSolar ?? null,
           cbeCompany: verifications.cbeCompany,
           phoneAnalysis: verifications.phoneAnalysis,
           phoneOtp: verifications.phoneOtp,

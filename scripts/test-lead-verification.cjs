@@ -70,6 +70,7 @@ const notifyAdmin = loadTs("lib/notify-admin-lead.ts")
 const installerTeaser = loadTs("lib/email-templates/installer-lead-teaser.ts")
 const pricing = loadTs("lib/marketplace-pricing.ts")
 const addressSpw = loadTs("lib/address-spw.ts")
+const googleSolar = loadTs("lib/google-solar.ts")
 
 test("Téléphone BE/FR : rejette +32470102030 et toutes les suites/répétitions factices", () => {
   const fakeNumbers = [
@@ -1275,6 +1276,235 @@ test("verifyWalloniaAddressStrict : ne retourne jamais street.geometry quand hou
     globalThis.fetch = originalFetch
   }
 })
+
+test("Google Solar Lot 1 : orientation, recalage 480 Wc/AC, toit plat B2B, DETECTED_ARRAYS et conformité ToS/anonymat", async () => {
+  // 1. Conversion azimut -> orientation française + détection toit plat
+  assert.equal(googleSolar.azimuthToFrenchOrientation(180, 35), "Plein Sud")
+  assert.equal(googleSolar.azimuthToFrenchOrientation(135, 30), "Sud-Est")
+  assert.equal(googleSolar.azimuthToFrenchOrientation(215, 34), "Sud-Ouest")
+  assert.equal(googleSolar.azimuthToFrenchOrientation(90, 28), "Est")
+  assert.equal(googleSolar.azimuthToFrenchOrientation(270, 28), "Ouest")
+  assert.equal(googleSolar.azimuthToFrenchOrientation(45, 25), "Nord-Est")
+  assert.equal(googleSolar.azimuthToFrenchOrientation(315, 25), "Nord-Ouest")
+  assert.equal(googleSolar.azimuthToFrenchOrientation(5, 25), "Nord")
+  assert.equal(googleSolar.azimuthToFrenchOrientation(180, 4), "Toit plat")
+
+  // 2. Normalisation complète B2C : recalage 400 Wc -> 480 Wc, DC->AC 0,85, zéro fuite GPS/GeoJSON
+  const samplePayload = {
+    name: "buildings/ChIJ-test",
+    center: { latitude: 50.6326, longitude: 5.5797 },
+    boundingBox: { sw: { latitude: 50.632, longitude: 5.579 }, ne: { latitude: 50.633, longitude: 5.58 } },
+    imageryDate: { year: 2025, month: 6, day: 18 },
+    imageryQuality: "HIGH",
+    solarPotential: {
+      maxArrayPanelsCount: 20,
+      maxArrayAreaMeters2: 39.2,
+      maxSunshineHoursPerYear: 1095.4,
+      panelCapacityWatts: 400,
+      wholeRoofStats: { areaMeters2: 68.4, groundAreaMeters2: 56.1 },
+      roofSegmentStats: [
+        {
+          pitchDegrees: 34.2,
+          azimuthDegrees: 215.1,
+          stats: {
+            areaMeters2: 42.3,
+            sunshineQuantiles: [200, 400, 600, 750, 860, 960, 1010, 1050, 1080, 1100, 1120],
+          },
+        },
+        {
+          pitchDegrees: 34.0,
+          azimuthDegrees: 35.0,
+          stats: { areaMeters2: 26.1, sunshineQuantiles: [100, 200, 300, 380, 440, 500] },
+        },
+      ],
+      solarPanelConfigs: [
+        { panelsCount: 10, yearlyEnergyDcKwh: 4200 },
+        { panelsCount: 20, yearlyEnergyDcKwh: 8000 },
+      ],
+      solarPanels: [{ center: { latitude: 50.63261, longitude: 5.57971 }, orientation: "PORTRAIT" }],
+    },
+    detectedArrays: {
+      detectionStatus: "DETECTION_STATUS_NO_ARRAYS_DETECTED",
+      latestCaptureDate: { year: 2025, month: 6, day: 18 },
+      arrays: [],
+    },
+  }
+
+  const snapB2C = googleSolar.normalizeGoogleSolarBuildingInsights(samplePayload, {
+    segment: "B2C",
+    declaredSurfaceAreaM2: 42,
+    checkedAt: "2026-11-30T14:00:00.000Z",
+  })
+
+  assert.equal(snapB2C.status, "ok")
+  assert.equal(snapB2C.imageryQuality, "HIGH")
+  assert.equal(snapB2C.imageryDate, "2025-06-18")
+  assert.equal(snapB2C.wholeRoofAreaM2, 68.4)
+  assert.equal(snapB2C.maxArrayAreaM2, 39.2)
+  assert.equal(snapB2C.googlePanelCapacityWatts, 400)
+  // 20 * 400 Wc = 8.0 kWc -> recalé 480 Wc = 9.6 kWc -> 20 panneaux 480 Wc
+  assert.equal(snapB2C.estimatedMaxPowerKwc, 9.6)
+  assert.equal(snapB2C.estimatedMaxPanels480Wc, 20)
+  // Config la plus proche de 14 pan = 10 pan (4.0 kWc DC) -> 4200 * 0.85 / 4.0 = 893 kWh/kWc AC
+  assert.equal(snapB2C.estimatedAnnualAcKwhPerKwc, 893)
+  assert.equal(snapB2C.dominantOrientationLabel, "Sud-Ouest")
+  assert.equal(snapB2C.existingArrays.status, "none_detected")
+  assert.equal(snapB2C.surfaceMismatchFlag, "coherent")
+  assert.equal(snapB2C.attribution, "Source: Includes solar data from Google")
+
+  // Vérification stricte anti-fuite ToS / anonymat
+  const serialized = JSON.stringify(snapB2C)
+  assert.equal(/50\.6326|5\.5797|boundingBox|polygonGeojson|solarPanels/i.test(serialized), false)
+
+  // 3. Plafonnement B2B toit plat (0,110 kWc/m²) + surfaceMismatchFlag declared_much_larger
+  const flatB2BPayload = {
+    imageryQuality: "MEDIUM",
+    solarPotential: {
+      maxArrayPanelsCount: 250,
+      maxArrayAreaMeters2: 490,
+      maxSunshineHoursPerYear: 1020,
+      panelCapacityWatts: 400,
+      wholeRoofStats: { areaMeters2: 500, groundAreaMeters2: 500 },
+      roofSegmentStats: [{ pitchDegrees: 2.5, azimuthDegrees: 180, stats: { areaMeters2: 500 } }],
+    },
+    detectedArrays: {
+      detectionStatus: "DETECTION_STATUS_ARRAYS_DETECTED",
+      latestCaptureDate: { year: 2025, month: 8, day: 1 },
+      arrays: [{ polygonGeojson: { type: "Polygon", coordinates: [[[5.5, 50.6]]] } }],
+    },
+  }
+  const snapB2B = googleSolar.normalizeGoogleSolarBuildingInsights(flatB2BPayload, {
+    segment: "B2B",
+    roofMaterial: "plat_epdm",
+    declaredSurfaceAreaM2: 1400,
+  })
+  assert.equal(snapB2B.isFlatRoofDetected, true)
+  // Plafonné à 500 * 0,110 = 55,0 kWc (au lieu de 250 * 480 Wc = 120 kWc)
+  assert.equal(snapB2B.estimatedMaxPowerKwc, 55)
+  assert.equal(snapB2B.existingArrays.status, "detected")
+  assert.equal(snapB2B.existingArrays.count, 1)
+  assert.equal(snapB2B.surfaceMismatchFlag, "declared_much_larger")
+
+  // 4. Court-circuits & gestion d'erreurs analyzeRoofWithGoogleSolar
+  const skippedParking = await googleSolar.analyzeRoofWithGoogleSolar({
+    coordinates: { lat: 50.63, lng: 5.57 },
+    coordinatesPrecision: "house",
+    surfaceType: "parking",
+    apiKeyOverride: "dummy-key",
+  })
+  assert.equal(skippedParking.status, "skipped_non_roof")
+
+  const skippedLow = await googleSolar.analyzeRoofWithGoogleSolar({
+    coordinates: { lat: 50.63, lng: 5.57 },
+    coordinatesPrecision: "street",
+    surfaceType: "toiture",
+    apiKeyOverride: "dummy-key",
+  })
+  assert.equal(skippedLow.status, "skipped_low_precision")
+
+  const prevKey = process.env.GOOGLE_SOLAR_API_KEY
+  delete process.env.GOOGLE_SOLAR_API_KEY
+  const notConfigured = await googleSolar.analyzeRoofWithGoogleSolar({
+    coordinates: { lat: 50.63, lng: 5.57 },
+    coordinatesPrecision: "house",
+    surfaceType: "toiture",
+  })
+  assert.equal(notConfigured.status, "not_configured")
+  if (prevKey !== undefined) process.env.GOOGLE_SOLAR_API_KEY = prevKey
+
+  const notFound = await googleSolar.analyzeRoofWithGoogleSolar({
+    coordinates: { lat: 50.63, lng: 5.57 },
+    coordinatesPrecision: "house",
+    surfaceType: "toiture",
+    apiKeyOverride: "dummy-key",
+    fetchImpl: async () => new Response(JSON.stringify({ error: { code: 404 } }), { status: 404 }),
+  })
+  assert.equal(notFound.status, "not_found")
+
+  // 5. Risk flags, display badges (zéro jargon) et e-mail teaser
+  const solarFlags = risk.detectLeadRiskFlags({
+    firstName: "Marc",
+    lastName: "Lemaire",
+    email: "marc@entreprise.be",
+    phone: "+32495256301",
+    postalCode: "4000",
+    city: "Liège",
+    siteAddress: "Rue de la Loi 12",
+    province: "liege",
+    segment: "B2B",
+    company: "Test SA",
+    companyVat: "BE0403170701",
+    surfaceArea: 1400,
+    annualElectricityBill: 45000,
+    qualificationMetadata: { verifications: { googleSolar: snapB2B } },
+  })
+  const solarCodes = new Set(solarFlags.map((f) => f.code))
+  assert.ok(solarCodes.has("EXISTING_SOLAR_DETECTED"))
+  assert.ok(solarCodes.has("ROOF_SURFACE_MISMATCH"))
+
+  const solarSummary = display.getLeadVerificationSummary({
+    segment: "B2C",
+    phone: "+32495256301",
+    email: "jean@gmail.com",
+    postal_code: "4000",
+    qualification_metadata: { verifications: { googleSolar: snapB2C } },
+  })
+  assert.ok(solarSummary.roof3d)
+  assert.equal(solarSummary.roof3d.tier, "verified")
+  assert.match(solarSummary.roof3d.detailLabel, /68 m² mesurés/)
+  const devJargonRegex = /\b(otp|lookup|mx|mod\s?97|modulo|icar|syntax|rebond)\b/i
+  for (const lbl of [
+    solarSummary.roof3d.compactLabel,
+    solarSummary.roof3d.shortLabel,
+    solarSummary.roof3d.detailLabel,
+  ]) {
+    assert.equal(devJargonRegex.test(lbl), false, `Jargon détecté dans "${lbl}"`)
+  }
+
+  const baseLeadInput = {
+    partner: { id: "p-1", companyName: "Solaire Wallonie", credits: 12 },
+    lead: {
+      id: "11111111-2222-3333-4444-555555555555",
+      segment: "B2C",
+      province: "liege",
+      postalCode: "4000",
+      city: "Liège",
+      surfaceType: "toiture",
+      surfaceArea: 42,
+      roofMaterial: "tuiles",
+      annualElectricityBill: 1800,
+      firstName: "Jean",
+      lastName: "Dupont",
+      createdAt: "2026-11-30T10:00:00.000Z",
+      qualificationMetadata: { verifications: { googleSolar: snapB2C } },
+    },
+    waveNumber: 1,
+    takenSlots: 0,
+    maxSlots: 3,
+    creditCost: 3,
+    financials: pricing.calculateMarketplaceFinancials({
+      segment: "B2C",
+      surfaceArea: 42,
+      surfaceType: "toiture",
+      roofMaterial: "tuiles",
+      annualBill: 1800,
+    }),
+  }
+
+  const teaserWithSolar = installerTeaser.renderInstallerLeadTeaserEmail(baseLeadInput)
+  assert.match(teaserWithSolar.html, /Relevé toiture 3D/)
+  assert.match(teaserWithSolar.html, /Source: Includes solar data from Google/)
+  assert.match(teaserWithSolar.text, /Relevé toiture 3D/)
+  assert.match(teaserWithSolar.text, /Source: Includes solar data from Google/)
+
+  const teaserWithoutSolar = installerTeaser.renderInstallerLeadTeaserEmail({
+    ...baseLeadInput,
+    lead: { ...baseLeadInput.lead, qualificationMetadata: {} },
+  })
+  assert.equal(/Source: Includes solar data from Google/.test(teaserWithoutSolar.html), false)
+  assert.equal(/Relevé toiture 3D/.test(teaserWithoutSolar.html), false)
+})
+
 
 
 

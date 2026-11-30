@@ -1,5 +1,10 @@
 import { resolveMx } from "node:dns/promises"
 import {
+  analyzeRoofWithGoogleSolar,
+  isGoogleSolarConfigured,
+  type GoogleSolarRoofSnapshot,
+} from "./google-solar"
+import {
   verifyWalloniaAddressStrict,
   type AddressCoordinatesPrecision,
   type AddressCoordinatesSource,
@@ -134,6 +139,7 @@ export interface TwilioLookupSnapshot {
 export interface LeadEnrichedVerification {
   emailMx: EmailMxVerificationResult
   walloniaAddress: WalloniaAddressVerificationResult
+  googleSolar?: GoogleSolarRoofSnapshot | null
   cbeCompany?: CbeCompanyVerificationResult | null
   phoneAnalysis?: PhoneVerificationResult
   phoneOtp?: PhoneOtpVerificationResult | null
@@ -470,8 +476,25 @@ export async function enrichLeadVerifications(params: {
   company?: string | null
   companyVat?: string | null
   segment?: string | null
+  surfaceType?: string | null
+  surfaceArea?: number | null
+  roofMaterial?: string | null
 }): Promise<LeadEnrichedVerification> {
-  const { email, phone, firstName, lastName, postalCode, city, streetAddress, company, companyVat, segment } = params
+  const {
+    email,
+    phone,
+    firstName,
+    lastName,
+    postalCode,
+    city,
+    streetAddress,
+    company,
+    companyVat,
+    segment,
+    surfaceType,
+    surfaceArea,
+    roofMaterial,
+  } = params
 
   const [mxRes, spwRes, cbeRes] = await Promise.allSettled([
     verifyEmailDomainMx(email),
@@ -614,9 +637,43 @@ export async function enrichLeadVerifications(params: {
     }
   }
 
+  // 4b. Analyse toiture 3D Google Solar (uniquement si configurée et coordonnées bâtiment résolues)
+  let googleSolar: GoogleSolarRoofSnapshot | null = null
+  if (isGoogleSolarConfigured()) {
+    googleSolar = await analyzeRoofWithGoogleSolar({
+      coordinates: walloniaAddress.coordinates ?? null,
+      coordinatesPrecision: walloniaAddress.coordinatesPrecision ?? null,
+      surfaceType,
+      surfaceArea,
+      roofMaterial,
+      segment,
+      timeoutMs: 3500,
+    })
+
+    if (googleSolar.status === "ok") {
+      if (googleSolar.existingArrays.status === "detected") {
+        globalTrustScoreDelta -= 20
+        warningFlags.push(
+          "Panneaux solaires déjà détectés sur la toiture (contrôle visuel requis)"
+        )
+      } else if (googleSolar.existingArrays.status === "none_detected") {
+        trustBadges.push("Toiture analysée 3D · aucun panneau existant détecté")
+      } else {
+        trustBadges.push("Toiture mesurée en 3D (surface et exposition vérifiées)")
+      }
+
+      if (googleSolar.surfaceMismatchFlag === "declared_much_larger") {
+        warningFlags.push(
+          "Surface déclarée nettement supérieure à l'emprise toiture 3D mesurée"
+        )
+      }
+    }
+  }
+
   return {
     emailMx,
     walloniaAddress,
+    googleSolar,
     cbeCompany,
     phoneAnalysis,
     identityAnalysis,

@@ -8,6 +8,7 @@ import {
   isWalloonPostalCode,
   normalizeBelgianVat,
 } from "../leads-validation"
+import { extractGoogleSolarFromMetadata, isGoogleSolarUsable } from "../google-solar"
 
 export { isWalloonPostalCode }
 
@@ -296,6 +297,28 @@ export function detectLeadRiskFlags(lead: LeadRiskInput): RiskFlag[] {
         label: "Ratio facture/surface atypique",
         severity: "warning",
         description: `Ratio ${ratio.toFixed(1)} €/m² très éloigné des standards tertiaires.`,
+      })
+    }
+  }
+
+  // 7. Contrôle Google Solar 3D (panneaux existants & cohérence surface)
+  const googleSolar = extractGoogleSolarFromMetadata(lead.qualificationMetadata)
+  if (isGoogleSolarUsable(googleSolar)) {
+    if (googleSolar.existingArrays.status === "detected") {
+      flags.push({
+        code: "EXISTING_SOLAR_DETECTED",
+        label: "Panneaux solaires déjà détectés",
+        severity: "critical",
+        description:
+          "L'analyse aérienne détecte des panneaux photovoltaïques déjà posés sur cette toiture. Vérifiez s'il s'agit d'une extension ou d'une erreur d'adresse avant publication.",
+      })
+    }
+    if (googleSolar.surfaceMismatchFlag === "declared_much_larger") {
+      flags.push({
+        code: "ROOF_SURFACE_MISMATCH",
+        label: "Surface déclarée > toiture 3D",
+        severity: "warning",
+        description: `La surface déclarée (${lead.surfaceArea ?? "?"} m²) dépasse nettement l'emprise toiture mesurée en 3D (${Math.round(googleSolar.wholeRoofAreaM2!)} m²).`,
       })
     }
   }

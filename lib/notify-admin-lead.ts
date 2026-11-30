@@ -17,6 +17,12 @@ import type {
   TwilioLookupSnapshot,
 } from "./lead-verification-engine"
 import {
+  formatGoogleSolarCompactSpec,
+  GOOGLE_SOLAR_ATTRIBUTION,
+  isGoogleSolarUsable,
+  type GoogleSolarRoofSnapshot,
+} from "./google-solar"
+import {
   getBatteryOptionLabel,
   getOwnershipLabel,
   getRoofMaterialLabel,
@@ -95,6 +101,7 @@ export type WalloniaAddressData = {
 export type LeadEnrichedData = {
   emailMx?: EmailMxData | null
   walloniaAddress?: WalloniaAddressData | null
+  googleSolar?: GoogleSolarRoofSnapshot | null
   cbeCompany?: CbeCompanyData | null
   phoneAnalysis?: { valid?: boolean; lineType?: string | null } | null
   phoneOtp?: PhoneOtpVerificationResult | null
@@ -685,6 +692,20 @@ Aegis Solaire · Notification interne`
   const techRows = [
     { label: "Surface & type", value: `${surfaceFormatted} (${surfaceTypeLabel})` },
     { label: "Matériau toiture", value: roofMaterialLabel },
+    ...(isGoogleSolarUsable(verifs?.googleSolar)
+      ? [
+          {
+            label: "Analyse toiture 3D",
+            value: `${formatGoogleSolarCompactSpec(verifs.googleSolar)} (${verifs.googleSolar.imageryQuality ?? "—"})${
+              verifs.googleSolar.existingArrays.status === "detected"
+                ? " · ⚠ Panneaux déjà détectés"
+                : verifs.googleSolar.existingArrays.status === "none_detected"
+                  ? " · Aucun panneau existant"
+                  : ""
+            } — ${GOOGLE_SOLAR_ATTRIBUTION}`,
+          },
+        ]
+      : []),
     { label: "Puissance estimée", value: `${powerFormatted} (${panelCountFormatted})` },
     { label: "Productible estimé", value: productionFormatted },
     { label: "Facture annuelle", value: billFormatted },

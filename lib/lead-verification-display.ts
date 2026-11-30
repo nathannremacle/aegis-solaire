@@ -5,6 +5,7 @@ import {
   isWalloonPostalCode,
 } from "./leads-validation"
 import type { PhoneOtpStatus } from "./lead-verification-engine"
+import { extractGoogleSolarFromMetadata, isGoogleSolarUsable } from "./google-solar"
 
 export type VerificationTier = "verified" | "plausible" | "none"
 
@@ -25,6 +26,7 @@ export interface LeadVerificationSummary {
   email: ChannelVerificationBadge
   address: ChannelVerificationBadge
   company: ChannelVerificationBadge | null
+  roof3d?: ChannelVerificationBadge | null
   verifiedCount: number
   plausibleCount: number
 }
@@ -722,7 +724,31 @@ export function getLeadVerificationSummary(
     }
   }
 
-  const allBadges = [phone, email, address, ...(company ? [company] : [])]
+  // ── 5. Relevé toiture 3D (Google Solar) ──
+  let roof3d: ChannelVerificationBadge | null = null
+  const googleSolar = extractGoogleSolarFromMetadata(lead)
+  if (isGoogleSolarUsable(googleSolar) && googleSolar.existingArrays.status !== "detected") {
+    const areaLabel = `${Math.round(googleSolar.wholeRoofAreaM2!)} m² mesurés`
+    const orientLabel = googleSolar.dominantOrientationLabel ?? "Orientation mesurée"
+    const powerLabel =
+      typeof googleSolar.estimatedMaxPowerKwc === "number" && googleSolar.estimatedMaxPowerKwc > 0
+        ? ` · max ${googleSolar.estimatedMaxPowerKwc.toFixed(1).replace(".", ",")} kWc`
+        : ""
+    roof3d = {
+      tier: googleSolar.imageryQuality === "HIGH" ? "verified" : "plausible",
+      compactLabel: "Toiture 3D mesurée",
+      shortLabel: "Toiture analysée en 3D",
+      detailLabel: `${areaLabel} · ${orientLabel}${powerLabel}`,
+    }
+  }
+
+  const allBadges = [
+    phone,
+    email,
+    address,
+    ...(company ? [company] : []),
+    ...(roof3d ? [roof3d] : []),
+  ]
   const verifiedCount = allBadges.filter((b) => b.tier === "verified").length
   const plausibleCount = allBadges.filter((b) => b.tier === "plausible").length
 
@@ -731,6 +757,7 @@ export function getLeadVerificationSummary(
     email,
     address,
     company,
+    roof3d,
     verifiedCount,
     plausibleCount,
   }

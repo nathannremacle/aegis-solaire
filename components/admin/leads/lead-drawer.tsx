@@ -60,6 +60,9 @@ import {
   RotateCcw,
   Box,
   Info,
+  Sun,
+  Compass,
+  RefreshCw,
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -84,6 +87,11 @@ import {
 } from "@/lib/lead-display-helpers"
 import { getPhoneVerificationDiagnostic } from "@/lib/lead-verification-display"
 import { detectLeadRiskFlags } from "@/lib/admin/lead-risk"
+import {
+  extractGoogleSolarFromMetadata,
+  GOOGLE_SOLAR_ATTRIBUTION,
+  isGoogleSolarUsable,
+} from "@/lib/google-solar"
 import {
   AI_PROJECTION_BADGE_SHORT,
   AI_PROJECTION_EXPLANATION_BODY,
@@ -232,6 +240,7 @@ export function LeadDrawer({
   const [editPostalCode, setEditPostalCode] = useState(lead?.postal_code ?? "")
   const [editCity, setEditCity] = useState(lead?.city ?? "")
   const [isSavingAddress, setIsSavingAddress] = useState(false)
+  const [isAnalyzingSolar, setIsAnalyzingSolar] = useState(false)
 
   const [isComposingAddressEmail, setIsComposingAddressEmail] = useState(false)
   const [reqEmailSubject, setReqEmailSubject] = useState("")
@@ -276,6 +285,7 @@ export function LeadDrawer({
       setUrlInputOpen(false)
       setAddressPatch(null)
       setIsEditingAddress(false)
+      setIsAnalyzingSolar(false)
       setEditSiteAddress(lead.site_address ?? "")
       setEditPostalCode(lead.postal_code ?? "")
       setEditCity(lead.city ?? "")
@@ -480,6 +490,7 @@ export function LeadDrawer({
         qualification_metadata: json.qualification_metadata,
       })
       setIsEditingAddress(false)
+      setIsAnalyzingSolar(false)
       const spwOk = (json.qualification_metadata?.verifications?.walloniaAddress as Record<string, unknown> | undefined)?.houseVerified
       toast.success(
         spwOk
@@ -491,6 +502,55 @@ export function LeadDrawer({
       toast.error("Erreur réseau lors de l'enregistrement de l'adresse")
     } finally {
       setIsSavingAddress(false)
+    }
+  }
+
+  async function handleAnalyzeGoogleSolar() {
+    if (!lead) return
+    setIsAnalyzingSolar(true)
+    try {
+      const res = await fetch(`/api/admin/leads/${lead.id}/solar`, {
+        method: "POST",
+        headers: { "x-admin-request": "true" },
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        toast.error(json?.error || "Impossible d'exécuter l'analyse Google Solar")
+        return
+      }
+      if (json?.qualification_metadata) {
+        setAddressPatch((prev) => ({
+          ...(prev ?? {}),
+          qualification_metadata: json.qualification_metadata,
+        }))
+      }
+      const s = json?.googleSolar
+      if (s?.status === "ok") {
+        if (s.existingArrays?.status === "detected") {
+          toast.warning(
+            "Analyse 3D terminée : panneaux solaires déjà détectés sur cette toiture !"
+          )
+        } else {
+          toast.success(
+            `Analyse 3D terminée : ${Math.round(s.wholeRoofAreaM2 ?? 0)} m² · ${s.dominantOrientationLabel ?? "—"}`
+          )
+        }
+      } else if (s?.status === "not_configured") {
+        toast.info("Clé GOOGLE_SOLAR_API_KEY non configurée sur l'environnement serveur.")
+      } else if (s?.status === "skipped_non_roof") {
+        toast.info("Google Solar ignoré : implantation hors toiture (parking ou terrain).")
+      } else if (s?.status === "skipped_low_precision") {
+        toast.info("Coordonnées bâtiment trop imprécises : complétez d'abord la rue et le numéro.")
+      } else if (s?.status === "not_found") {
+        toast.info("Aucun modèle 3D Google Solar disponible pour ce bâtiment.")
+      } else {
+        toast.error(s?.error || "Échec temporaire de l'analyse Google Solar")
+      }
+      router.refresh()
+    } catch {
+      toast.error("Erreur réseau lors de l'analyse Google Solar")
+    } finally {
+      setIsAnalyzingSolar(false)
     }
   }
 
@@ -1850,6 +1910,202 @@ export function LeadDrawer({
                         </div>
                       )}
                     </div>
+                  )}
+                </div>
+              )
+            })()}
+
+            {/* Analyse Toiture 3D (Google Solar) */}
+            {(() => {
+              const solar = extractGoogleSolarFromMetadata({ qualification_metadata: effectiveMeta })
+              const hasSolarData = isGoogleSolarUsable(solar)
+              const qualityLabel =
+                solar?.imageryQuality === "HIGH"
+                  ? "HIGH · 0,1 m/px"
+                  : solar?.imageryQuality === "MEDIUM"
+                    ? "MEDIUM · 0,25 m/px"
+                    : solar?.imageryQuality === "BASE"
+                      ? "BASE"
+                      : null
+
+              const statusExplanation =
+                solar?.status === "not_configured"
+                  ? "Clé serveur GOOGLE_SOLAR_API_KEY non configurée."
+                  : solar?.status === "skipped_non_roof"
+                    ? "Analyse 3D non applicable aux implantations hors toiture (parking ou terrain)."
+                    : solar?.status === "skipped_low_precision"
+                      ? "Coordonnées bâtiment insuffisantes pour interroger le modèle 3D (vérifiez la rue et le numéro)."
+                      : solar?.status === "not_found"
+                        ? "Aucun modèle 3D Google Solar répertorié sur ce bâtiment (construction neuve ou zone non couverte)."
+                        : solar?.status === "error"
+                          ? solar.error || "Erreur temporaire lors de l'appel Google Solar."
+                          : "Aucune analyse 3D encore enregistrée pour ce dossier."
+
+              return (
+                <div className="rounded-lg bg-secondary/50 border border-border p-3 flex flex-col gap-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Sun className="h-3.5 w-3.5 text-accent-solar shrink-0" />
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground font-mono">
+                        Analyse Toiture 3D (Google Solar)
+                      </span>
+                      {hasSolarData && qualityLabel && (
+                        <span
+                          className={cn(
+                            "text-[10px] font-mono tabular-nums font-semibold px-1.5 py-0.5 rounded border",
+                            solar.imageryQuality === "HIGH"
+                              ? "bg-primary/10 text-primary border-primary/25"
+                              : "bg-card text-muted-foreground border-border"
+                          )}
+                        >
+                          {qualityLabel}
+                          {solar.imageryDate ? ` · ${solar.imageryDate}` : ""}
+                        </span>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleAnalyzeGoogleSolar}
+                      disabled={isAnalyzingSolar}
+                      className="h-7 px-2.5 text-[11px] gap-1.5 bg-card"
+                    >
+                      {isAnalyzingSolar ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3 w-3" />
+                      )}
+                      {hasSolarData ? "Actualiser 3D" : "Analyser 3D"}
+                    </Button>
+                  </div>
+
+                  {hasSolarData ? (
+                    <div className="flex flex-col gap-2">
+                      {solar.existingArrays.status === "detected" && (
+                        <div className="rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-xs text-destructive flex items-start gap-2">
+                          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                          <div className="flex flex-col gap-0.5">
+                            <span className="font-semibold">
+                              Panneaux solaires déjà détectés sur la toiture
+                              {solar.existingArrays.count > 0
+                                ? ` (${solar.existingArrays.count} zone${solar.existingArrays.count > 1 ? "s" : ""})`
+                                : ""}
+                            </span>
+                            <span className="text-[11px] text-foreground/85">
+                              Vérifiez s&apos;il s&apos;agit d&apos;une extension souhaitée ou d&apos;une erreur d&apos;adresse avant publication
+                              {solar.existingArrays.latestCaptureDate
+                                ? ` (imagerie ${solar.existingArrays.latestCaptureDate}).`
+                                : "."}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {solar.surfaceMismatchFlag === "declared_much_larger" && (
+                        <div className="rounded-md border border-accent-solar/40 bg-accent-solar/10 px-2.5 py-1.5 text-[11px] text-foreground flex items-center gap-2">
+                          <AlertTriangle className="h-3.5 w-3.5 text-accent-solar shrink-0" />
+                          <span>
+                            Écart de surface : le prospect a déclaré{" "}
+                            <strong className="font-mono tabular-nums">{lead.surface_area ?? "?"} m²</strong> alors que la toiture 3D mesure{" "}
+                            <strong className="font-mono tabular-nums">{Math.round(solar.wholeRoofAreaM2!)} m²</strong>.
+                          </span>
+                        </div>
+                      )}
+
+                      {solar.surfaceMismatchFlag === "declared_much_smaller" && (
+                        <div className="rounded-md border border-border bg-card px-2.5 py-1.5 text-[11px] text-muted-foreground flex items-center gap-2">
+                          <Info className="h-3.5 w-3.5 text-primary shrink-0" />
+                          <span>
+                            Potentiel sous-estimé par le prospect : déclaré{" "}
+                            <strong className="font-mono tabular-nums text-foreground">{lead.surface_area ?? "?"} m²</strong> vs{" "}
+                            <strong className="font-mono tabular-nums text-foreground">{Math.round(solar.wholeRoofAreaM2!)} m²</strong> mesurés en 3D.
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-0.5">
+                          <span className="text-[10px] text-muted-foreground">Surface toit 3D</span>
+                          <span className="text-xs font-bold font-mono tabular-nums text-foreground">
+                            {Math.round(solar.wholeRoofAreaM2!)} m²
+                          </span>
+                          <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                            {solar.maxArrayAreaM2 ? `Utile ${Math.round(solar.maxArrayAreaM2)} m²` : "—"}
+                          </span>
+                        </div>
+
+                        <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-0.5">
+                          <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                            <Compass className="h-3 w-3 text-primary shrink-0" />
+                            Orientation &amp; pente
+                          </span>
+                          <span className="text-xs font-bold text-foreground">
+                            {solar.dominantOrientationLabel ?? "—"}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                            {solar.dominantAzimuthDegrees != null ? `${solar.dominantAzimuthDegrees}°` : "—"}
+                            {solar.dominantPitchDegrees != null ? ` · ${solar.dominantPitchDegrees}° pente` : ""}
+                          </span>
+                        </div>
+
+                        <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-0.5">
+                          <span className="text-[10px] text-muted-foreground">Potentiel max 480 Wc</span>
+                          <span className="text-xs font-bold font-mono tabular-nums text-foreground">
+                            {solar.estimatedMaxPowerKwc != null
+                              ? `${solar.estimatedMaxPowerKwc.toFixed(1).replace(".", ",")} kWc`
+                              : "—"}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                            {solar.estimatedMaxPanels480Wc != null
+                              ? `${solar.estimatedMaxPanels480Wc} panneaux`
+                              : "—"}
+                          </span>
+                        </div>
+
+                        <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-0.5">
+                          <span className="text-[10px] text-muted-foreground">Ensoleillement &amp; AC</span>
+                          <span className="text-xs font-bold font-mono tabular-nums text-foreground">
+                            {solar.maxSunshineHoursPerYear != null
+                              ? `${solar.maxSunshineHoursPerYear.toLocaleString("fr-BE")} h/an`
+                              : "—"}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                            {solar.estimatedAnnualAcKwhPerKwc != null
+                              ? `~${solar.estimatedAnnualAcKwhPerKwc} kWh/kWc`
+                              : "—"}
+                          </span>
+                        </div>
+                      </div>
+
+                      {solar.topSegments.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {solar.topSegments.map((seg, idx) => (
+                            <span
+                              key={`${seg.azimuthDegrees}-${seg.pitchDegrees}-${idx}`}
+                              className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-0.5 text-[10px] font-mono tabular-nums text-foreground"
+                            >
+                              Pan {idx + 1} : {seg.orientationLabel} · {seg.pitchDegrees}° · {Math.round(seg.areaM2)} m²
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60 text-[10px] text-muted-foreground">
+                        <span>
+                          {solar.existingArrays.status === "none_detected"
+                            ? "Détection ML : aucun panneau existant"
+                            : solar.existingArrays.status === "detected"
+                              ? "Détection ML : installation existante détectée"
+                              : "Détection panneaux existants indisponible"}
+                        </span>
+                        <span>{GOOGLE_SOLAR_ATTRIBUTION}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      {statusExplanation}
+                    </p>
                   )}
                 </div>
               )

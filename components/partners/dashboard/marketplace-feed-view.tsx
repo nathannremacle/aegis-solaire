@@ -78,6 +78,11 @@ import {
   type LeadBatteryInterest,
 } from "@/lib/lead-display-helpers"
 import { getLeadVerificationSummary } from "@/lib/lead-verification-display"
+import {
+  extractGoogleSolarFromMetadata,
+  GOOGLE_SOLAR_ATTRIBUTION,
+  isGoogleSolarUsable,
+} from "@/lib/google-solar"
 import { LeadInspectionDrawer } from "./lead-inspection-drawer"
 import { MarketplaceInteractiveTour } from "./marketplace-interactive-tour"
 import { LeadGeoRadarMap } from "./lead-geo-radar-map"
@@ -1301,6 +1306,8 @@ export function MarketplaceFeedView({
                     email_delivery_status: lead.email_delivery_status,
                     qualification_metadata: lead.qualification_metadata,
                   })
+                  const mobileSolar = extractGoogleSolarFromMetadata(lead)
+                  const hasMobileSolar = isGoogleSolarUsable(mobileSolar)
                   const compactTierLabel = isQuoteAudit
                     ? `Contre-Offre · ${remainingSlots}/${maxSlots}`
                     : `${tierMeta.label} · ${remainingSlots}/${maxSlots}`
@@ -1395,6 +1402,14 @@ export function MarketplaceFeedView({
                           <span className="font-medium text-foreground truncate block">
                             {surfaceArea > 0 ? `${surfaceArea} m² · ` : ""}{getRoofMaterialLabel(lead.roof_material)}
                           </span>
+                          {hasMobileSolar && mobileSolar && (
+                            <span
+                              title={GOOGLE_SOLAR_ATTRIBUTION}
+                              className="text-[10px] font-mono tabular-nums text-primary truncate block"
+                            >
+                              3D · {Math.round(mobileSolar.wholeRoofAreaM2!)} m² · {mobileSolar.dominantOrientationLabel ?? "Mesuré"}
+                            </span>
+                          )}
                         </div>
                         <div>
                           <span className="text-[10px] text-muted-foreground block font-mono">MARGE NETTE EST.</span>
@@ -1596,6 +1611,8 @@ export function MarketplaceFeedView({
                         email_delivery_status: lead.email_delivery_status,
                         qualification_metadata: lead.qualification_metadata,
                       })
+                      const tableSolar = extractGoogleSolarFromMetadata(lead)
+                      const hasTableSolar = isGoogleSolarUsable(tableSolar)
                       const rowTierLabel = isQuoteAudit
                         ? "Contre-Offre"
                         : isB2B && maxSlots <= 1
@@ -1706,6 +1723,14 @@ export function MarketplaceFeedView({
                             <div className="text-[11px] text-muted-foreground truncate max-w-[150px]">
                               {getRoofMaterialLabel(lead.roof_material)}
                             </div>
+                            {hasTableSolar && tableSolar && (
+                              <div
+                                title={GOOGLE_SOLAR_ATTRIBUTION}
+                                className="text-[10px] font-mono tabular-nums text-primary truncate max-w-[170px]"
+                              >
+                                3D · {Math.round(tableSolar.wholeRoofAreaM2!)} m² · {tableSolar.dominantOrientationLabel ?? "Mesuré"}
+                              </div>
+                            )}
                           </td>
 
                           {/* Marge nette est. */}
@@ -1788,6 +1813,11 @@ export function MarketplaceFeedView({
                 </table>
               </div>
             </div>
+          )}
+          {filteredLeads.some((lead) => isGoogleSolarUsable(extractGoogleSolarFromMetadata(lead))) && (
+            <p className="text-[11px] text-muted-foreground text-right">
+              {GOOGLE_SOLAR_ATTRIBUTION}
+            </p>
           )}
           {/* ── 2a. Carte Parrainage Mobile (< lg) placée après le flux de chantiers (zéro troncature) ── */}
           {onOpenReferral && (
@@ -2500,6 +2530,8 @@ function MarketplaceLeadCard({
     email_delivery_status: lead.email_delivery_status,
     qualification_metadata: lead.qualification_metadata,
   })
+  const cardSolar = extractGoogleSolarFromMetadata(lead)
+  const hasCardSolar = isGoogleSolarUsable(cardSolar)
 
   const tierBadgeLabel = isQuoteAudit
     ? `Contre-Offre · ${remainingSlots}/${maxSlots}`
@@ -2638,6 +2670,14 @@ function MarketplaceLeadCard({
                   <span>Toiture standard</span>
                 )}
               </span>
+              {hasCardSolar && cardSolar && (
+                <span
+                  title={GOOGLE_SOLAR_ATTRIBUTION}
+                  className="text-[10.5px] font-mono tabular-nums text-primary truncate block leading-tight"
+                >
+                  3D · {Math.round(cardSolar.wholeRoofAreaM2!)} m² · {cardSolar.dominantOrientationLabel ?? "Mesuré"}
+                </span>
+              )}
             </div>
 
             {/* 2. Facture Élec */}
