@@ -59,6 +59,35 @@ export interface GoogleSolarVisualsMetadata {
   isolatedMaskAreaM2: number | null
   fluxMinKwh: number | null
   fluxMaxKwh: number | null
+  modelPath?: string | null
+  has3dModel?: boolean
+  aerialTexturePath?: string | null
+  hasAerialTexture?: boolean
+  panelsCount?: number | null
+  defaultPanelsCount?: number | null
+}
+
+export interface RawGoogleSolarSegmentGeometry {
+  pitchDegrees: number
+  azimuthDegrees: number
+  planeHeightAtCenterMeters: number | null
+  areaMeters2: number | null
+}
+
+export interface RawGoogleSolarPanelItem {
+  lat: number
+  lng: number
+  orientation: "PORTRAIT" | "LANDSCAPE"
+  yearlyEnergyDcKwh: number
+  segmentIndex: number
+}
+
+export interface RawGoogleSolarPanelLayout {
+  panelWidthMeters: number
+  panelHeightMeters: number
+  panelCapacityWatts: number
+  segments: RawGoogleSolarSegmentGeometry[]
+  panels: RawGoogleSolarPanelItem[]
 }
 
 export interface GoogleSolarRoofSnapshot {
@@ -422,11 +451,75 @@ export function normalizeGoogleSolarBuildingInsights(
 }
 
 /**
- * Interroge Google Solar API (`buildingInsights:findClosest`) côté serveur uniquement.
- * Court-circuite les implantations hors toiture (parking, terrain) et les coordonnées peu précises.
- * Ne jette jamais d'exception et ne journalise jamais la clé API.
+ * Extrait la géométrie brute des segments et des panneaux individuels depuis `buildingInsights`
+ * (exclusivement en mémoire serveur pour construire le modèle 3D local ; jamais stocké en base).
  */
-export async function analyzeRoofWithGoogleSolar(params: {
+export function extractRawGoogleSolarPanelLayout(raw: any): RawGoogleSolarPanelLayout | null {
+  const sp = raw?.solarPotential && typeof raw.solarPotential === "object" ? raw.solarPotential : null
+  if (!sp) return null
+
+  const panelWidthMeters = toFinitePositive(sp.panelWidthMeters) ?? 1.045
+  const panelHeightMeters = toFinitePositive(sp.panelHeightMeters) ?? 1.879
+  const panelCapacityWatts = toFinitePositive(sp.panelCapacityWatts) ?? 400
+
+  const rawSegments = Array.isArray(sp.roofSegmentStats) ? sp.roofSegmentStats : []
+  const segments: RawGoogleSolarSegmentGeometry[] = rawSegments.map((seg: any) => {
+    const pitchRaw = Number(seg?.pitchDegrees)
+    const azRaw = Number(seg?.azimuthDegrees)
+    const planeHeightRaw = Number(seg?.planeHeightAtCenterMeters)
+    const areaRaw = toFinitePositive(seg?.stats?.areaMeters2)
+    return {
+      pitchDegrees: Number.isFinite(pitchRaw) ? Math.max(0, Math.min(85, pitchRaw)) : 0,
+      azimuthDegrees: Number.isFinite(azRaw) ? ((azRaw % 360) + 360) % 360 : 180,
+      planeHeightAtCenterMeters: Number.isFinite(planeHeightRaw) ? planeHeightRaw : null,
+      areaMeters2: areaRaw,
+    }
+  })
+
+  const rawPanels = Array.isArray(sp.solarPanels) ? sp.solarPanels : []
+  const panels: RawGoogleSolarPanelItem[] = []
+  for (const p of rawPanels) {
+    if (panels.length >= 200) break
+    const lat = Number(p?.center?.latitude)
+    const lng = Number(p?.center?.longitude)
+    const yearlyEnergyDcKwh = Number(p?.yearlyEnergyDcKwh)
+    const segmentIndex = Number(p?.segmentIndex)
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      !Number.isFinite(yearlyEnergyDcKwh) ||
+      yearlyEnergyDcKwh <= 0 ||
+      !Number.isInteger(segmentIndex) ||
+      segmentIndex < 0 ||
+      segmentIndex >= segments.length
+    ) {
+      continue
+    }
+    const orientation: "PORTRAIT" | "LANDSCAPE" =
+      p?.orientation === "LANDSCAPE" ? "LANDSCAPE" : "PORTRAIT"
+    panels.push({
+      lat,
+      lng,
+      orientation,
+      yearlyEnergyDcKwh,
+      segmentIndex,
+    })
+  }
+
+  return {
+    panelWidthMeters,
+    panelHeightMeters,
+    panelCapacityWatts,
+    segments,
+    panels,
+  }
+}
+
+/**
+ * Interroge Google Solar API (`buildingInsights:findClosest`) côté serveur et retourne
+ * à la fois le snapshot normalisé et la géométrie brute des panneaux en mémoire.
+ */
+export async function analyzeRoofWithGoogleSolarDetailed(params: {
   coordinates?: { lat: number; lng: number } | null
   coordinatesPrecision?: AddressCoordinatesPrecision | null
   surfaceType?: string | null
@@ -437,12 +530,18 @@ export async function analyzeRoofWithGoogleSolar(params: {
   apiKeyOverride?: string
   fetchImpl?: typeof fetch
   existingVisuals?: GoogleSolarVisualsMetadata | null
-}): Promise<GoogleSolarRoofSnapshot> {
+}): Promise<{
+  snapshot: GoogleSolarRoofSnapshot
+  rawPanelLayout: RawGoogleSolarPanelLayout | null
+}> {
   const checkedAt = new Date().toISOString()
 
   const normSurfaceType = (params.surfaceType ?? "").trim().toLowerCase()
   if (normSurfaceType && normSurfaceType !== "toiture") {
-    return buildEmptySnapshot("skipped_non_roof", { checkedAt })
+    return {
+      snapshot: buildEmptySnapshot("skipped_non_roof", { checkedAt }),
+      rawPanelLayout: null,
+    }
   }
 
   const coords = params.coordinates
@@ -455,12 +554,18 @@ export async function analyzeRoofWithGoogleSolar(params: {
     precision === "locality" ||
     precision === "none"
   ) {
-    return buildEmptySnapshot("skipped_low_precision", { checkedAt })
+    return {
+      snapshot: buildEmptySnapshot("skipped_low_precision", { checkedAt }),
+      rawPanelLayout: null,
+    }
   }
 
   const apiKey = (params.apiKeyOverride ?? process.env.GOOGLE_SOLAR_API_KEY ?? "").trim()
   if (!apiKey) {
-    return buildEmptySnapshot("not_configured", { checkedAt })
+    return {
+      snapshot: buildEmptySnapshot("not_configured", { checkedAt }),
+      rawPanelLayout: null,
+    }
   }
 
   const fetchFn = params.fetchImpl ?? fetch
@@ -481,32 +586,65 @@ export async function analyzeRoofWithGoogleSolar(params: {
     })
 
     if (res.status === 404) {
-      return buildEmptySnapshot("not_found", { checkedAt })
+      return {
+        snapshot: buildEmptySnapshot("not_found", { checkedAt }),
+        rawPanelLayout: null,
+      }
     }
 
     if (!res.ok) {
-      return buildEmptySnapshot("error", {
-        checkedAt,
-        error: `Google Solar HTTP ${res.status}`,
-      })
+      return {
+        snapshot: buildEmptySnapshot("error", {
+          checkedAt,
+          error: `Google Solar HTTP ${res.status}`,
+        }),
+        rawPanelLayout: null,
+      }
     }
 
     const json = await res.json()
-    return normalizeGoogleSolarBuildingInsights(json, {
-      segment: params.segment,
-      roofMaterial: params.roofMaterial,
-      declaredSurfaceAreaM2: params.surfaceArea,
-      checkedAt,
-      existingVisuals: params.existingVisuals ?? null,
-    })
+    return {
+      snapshot: normalizeGoogleSolarBuildingInsights(json, {
+        segment: params.segment,
+        roofMaterial: params.roofMaterial,
+        declaredSurfaceAreaM2: params.surfaceArea,
+        checkedAt,
+        existingVisuals: params.existingVisuals ?? null,
+      }),
+      rawPanelLayout: extractRawGoogleSolarPanelLayout(json),
+    }
   } catch (err: any) {
     const rawMsg = typeof err?.message === "string" ? err.message : "Erreur réseau Google Solar"
     const safeMsg = rawMsg.replace(/key=[^&\s]+/gi, "key=***").slice(0, 160)
-    return buildEmptySnapshot("error", {
-      checkedAt,
-      error: safeMsg,
-    })
+    return {
+      snapshot: buildEmptySnapshot("error", {
+        checkedAt,
+        error: safeMsg,
+      }),
+      rawPanelLayout: null,
+    }
   }
+}
+
+/**
+ * Interroge Google Solar API (`buildingInsights:findClosest`) côté serveur uniquement.
+ * Court-circuite les implantations hors toiture (parking, terrain) et les coordonnées peu précises.
+ * Ne jette jamais d'exception et ne journalise jamais la clé API.
+ */
+export async function analyzeRoofWithGoogleSolar(params: {
+  coordinates?: { lat: number; lng: number } | null
+  coordinatesPrecision?: AddressCoordinatesPrecision | null
+  surfaceType?: string | null
+  surfaceArea?: number | null
+  roofMaterial?: string | null
+  segment?: string | null
+  timeoutMs?: number
+  apiKeyOverride?: string
+  fetchImpl?: typeof fetch
+  existingVisuals?: GoogleSolarVisualsMetadata | null
+}): Promise<GoogleSolarRoofSnapshot> {
+  const { snapshot } = await analyzeRoofWithGoogleSolarDetailed(params)
+  return snapshot
 }
 
 export function extractGoogleSolarFromMetadata(leadOrMeta: unknown): GoogleSolarRoofSnapshot | null {

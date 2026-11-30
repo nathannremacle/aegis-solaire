@@ -70,6 +70,7 @@ import {
   isGoogleSolarUsable,
 } from "@/lib/google-solar"
 import { LeadGeoRadarMap } from "./lead-geo-radar-map"
+import { SolarRoof3DCard } from "@/components/solar/solar-roof-3d-card"
 import { downloadLeadVCard } from "./lib/vcard-export"
 import { DirectLeadPaymentModal } from "./modals/direct-lead-payment-modal"
 import { useLeadInspectionTimer } from "@/lib/client/partner-tracker"
@@ -1087,7 +1088,13 @@ export function LeadInspectionDrawer({
                 </div>
               </div>
 
-              {googleSolar.visuals?.fluxAnonymizedUrl && (
+              {googleSolar.visuals?.has3dModel ? (
+                <SolarRoof3DCard
+                  leadId={lead.id}
+                  visuals={googleSolar.visuals}
+                  canViewAerial={Boolean(isPurchased && googleSolar.visuals.hasAerialTexture)}
+                />
+              ) : googleSolar.visuals?.fluxAnonymizedUrl ? (
                 <div className="rounded-lg border border-border/60 bg-secondary/25 p-2.5 flex flex-col gap-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-[11px] font-semibold text-foreground">
@@ -1111,7 +1118,7 @@ export function LeadInspectionDrawer({
                     Toiture isolée — adresse protégée avant déblocage · Flèche Nord en haut à droite
                   </span>
                 </div>
-              )}
+              ) : null}
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60 text-[10px] text-muted-foreground">
                 <span>
@@ -1236,7 +1243,7 @@ export function LeadInspectionDrawer({
               {googleSolar?.visuals?.hasPrivateAerial && (
                 <li className="flex items-center gap-2 text-foreground">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                  <span>Vue aérienne haute résolution de la toiture avec contour 3D</span>
+                  <span>Maquette 3D interactive + vue aérienne haute résolution de la toiture</span>
                 </li>
               )}
               <li className="flex items-center gap-2 text-foreground">

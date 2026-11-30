@@ -72,6 +72,7 @@ const pricing = loadTs("lib/marketplace-pricing.ts")
 const addressSpw = loadTs("lib/address-spw.ts")
 const googleSolar = loadTs("lib/google-solar.ts")
 const googleSolarLayers = loadTs("lib/google-solar-layers.ts")
+const solar3dTypes = loadTs("lib/solar-3d-types.ts")
 
 test("Téléphone BE/FR : rejette +32470102030 et toutes les suites/répétitions factices", () => {
   const fakeNumbers = [
@@ -1576,8 +1577,8 @@ test("Google Solar Lot 2 : calibration pan favorable (158 m² total / 72 m² SE 
     fluxHeight: h,
   })
   assert.equal(fluxRes.png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
-  assert.equal(fluxRes.png.readUInt32BE(16), 600)
-  assert.equal(fluxRes.png.readUInt32BE(20), 400)
+  assert.equal(fluxRes.png.readUInt32BE(16), 800)
+  assert.equal(fluxRes.png.readUInt32BE(20), 534)
   assert.ok(fluxRes.fluxMaxKwh > fluxRes.fluxMinKwh)
 
   // 4. Rendu PNG vue aérienne RGB avec dimensions RGB != masque (80x80 vs 40x40)
@@ -1598,8 +1599,158 @@ test("Google Solar Lot 2 : calibration pan favorable (158 m² total / 72 m² SE 
     bbox: isolated.bbox,
   })
   assert.equal(aerialPng.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
-  assert.equal(aerialPng.readUInt32BE(16), 600)
-  assert.equal(aerialPng.readUInt32BE(20), 400)
+  assert.equal(aerialPng.readUInt32BE(16), 800)
+  assert.equal(aerialPng.readUInt32BE(20), 534)
+})
+
+test("Google Solar Lot 2.5 : projection UTM, codecs 3D, buildSolar3DModelPayload sans GPS et rendu HD", () => {
+  // 1. Précision projection WGS84 -> UTM Zone 31N (EPSG:32631) sur Liège
+  const utmCenter = googleSolarLayers.latLngToUtm(50.6388, 5.5653, 32631)
+  assert.ok(utmCenter)
+  assert.ok(Math.abs(utmCenter.easting - 681388.25) < 1.5, `easting inattendu: ${utmCenter.easting}`)
+  assert.ok(Math.abs(utmCenter.northing - 5612799.8) < 1.5, `northing inattendu: ${utmCenter.northing}`)
+  const utmBuilding = googleSolarLayers.latLngToUtm(50.6388027, 5.5654331, 32631)
+  assert.ok(utmBuilding && utmBuilding.easting > 681360.3 && utmBuilding.easting < 681416.2)
+  assert.equal(googleSolarLayers.latLngToUtm(50.63, 5.56, 4326), null)
+
+  // 2. Round-trip codecs base64 Uint8 / Uint16 little-endian
+  const u8In = new Uint8Array([0, 17, 128, 255, 42])
+  const u8Out = solar3dTypes.decodeBase64ToUint8(solar3dTypes.encodeUint8ToBase64(u8In))
+  assert.deepEqual(Array.from(u8Out), Array.from(u8In))
+
+  const u16In = new Uint16Array([0, 255, 256, 4250, 65535])
+  const u16Out = solar3dTypes.decodeBase64ToUint16(solar3dTypes.encodeUint16ToBase64(u16In))
+  assert.deepEqual(Array.from(u16Out), Array.from(u16In))
+
+  // 3. Projection panneaux + buildSolar3DModelPayload + exclusion voisin + zéro fuite GPS
+  const w = 60
+  const h = 60
+  const maskGrid = new Uint8Array(w * h)
+  const fluxGrid = new Float32Array(w * h).fill(650)
+  const dsmGrid = new Float32Array(w * h).fill(70.0)
+
+  // Bâtiment central : x [20..39], y [20..39]
+  for (let y = 20; y <= 39; y++) {
+    for (let x = 20; x <= 39; x++) {
+      maskGrid[y * w + x] = 1
+      fluxGrid[y * w + x] = y >= 30 ? 1080 : 740
+      dsmGrid[y * w + x] = 74.5 + (y >= 30 ? (39 - y) * 0.25 : (y - 20) * 0.25)
+    }
+  }
+  // Voisin séparé : x [4..10], y [4..10]
+  for (let y = 4; y <= 10; y++) {
+    for (let x = 4; x <= 10; x++) {
+      maskGrid[y * w + x] = 1
+    }
+  }
+
+  const isolated = googleSolarLayers.isolateCenterBuildingMask(maskGrid, w, h)
+  assert.ok(isolated.bbox)
+  const smoothMask = googleSolarLayers.smoothBuildingMask(isolated.mask, w, h)
+  const smoothDsm = googleSolarLayers.smoothDsmInsideMask(dsmGrid, w, h)
+  const cropWindow = googleSolarLayers.computeWorldCropWindow({
+    bbox: isolated.bbox,
+    maskWidth: w,
+    maskHeight: h,
+    paddingRatio: 0.22,
+  })
+
+  // Centre (50.6388, 5.5654), 0.1 m/px -> +0.5 m Est / -0.4 m Nord tombe dans le masque central,
+  // tandis que -2.3 m Ouest / +2.3 m Nord tombe hors du masque isolé (voisin exclu)
+  const rawPanelLayout = {
+    panelWidthMeters: 1.045,
+    panelHeightMeters: 1.879,
+    panelCapacityWatts: 400,
+    segments: [{ pitchDegrees: 30, azimuthDegrees: 180, planeHeightAtCenterMeters: 75, areaMeters2: 72 }],
+    panels: [
+      { lat: 50.638796, lng: 5.565407, orientation: "LANDSCAPE", yearlyEnergyDcKwh: 410, segmentIndex: 0 },
+      { lat: 50.638822, lng: 5.565367, orientation: "PORTRAIT", yearlyEnergyDcKwh: 380, segmentIndex: 0 },
+    ],
+  }
+
+  const projected = googleSolarLayers.projectPanelsToMask({
+    rawPanelLayout,
+    targetMask: isolated.mask,
+    maskWidth: w,
+    maskHeight: h,
+    geoBbox: null,
+    projectedCrs: null,
+    centerCoords: { lat: 50.6388, lng: 5.5654 },
+    pixelSizeMeters: 0.1,
+  })
+  assert.equal(projected.length, 1, "Seul le panneau sur le bâtiment isolé doit être conservé")
+
+  const model3d = googleSolarLayers.buildSolar3DModelPayload({
+    targetMask: isolated.mask,
+    smoothMask,
+    maskWidth: w,
+    maskHeight: h,
+    bbox: isolated.bbox,
+    cropWindow,
+    smoothDsm,
+    dsmWidth: w,
+    dsmHeight: h,
+    fluxData: fluxGrid,
+    fluxWidth: w,
+    fluxHeight: h,
+    fluxMinKwh: 550,
+    fluxMaxKwh: 1120,
+    spanMetersX: (cropWindow.cropW / w) * 6,
+    spanMetersZ: (cropWindow.cropH / h) * 6,
+    projectedPanels: projected,
+    rawPanelLayout,
+    segment: "B2C",
+    imageryQuality: "HIGH",
+    imageryDate: "2025-06-21",
+  })
+
+  assert.equal(model3d.version, 1)
+  assert.equal(model3d.panels.length, 1)
+  assert.equal(model3d.defaultPanelsCount, 1)
+  assert.equal(solar3dTypes.decodeBase64ToUint16(model3d.heightsU16Base64).length, model3d.gridWidth * model3d.gridHeight)
+  assert.equal(solar3dTypes.decodeBase64ToUint8(model3d.maskU8Base64).length, model3d.gridWidth * model3d.gridHeight)
+  assert.equal(solar3dTypes.decodeBase64ToUint8(model3d.fluxU8Base64).length, model3d.gridWidth * model3d.gridHeight)
+
+  const serialized = JSON.stringify(model3d)
+  for (const forbidden of ['"lat"', '"lng"', '"latitude"', '"longitude"', '"easting"', '"northing"']) {
+    assert.equal(serialized.includes(forbidden), false, `Clé GPS interdite trouvée: ${forbidden}`)
+  }
+
+  // 4. PNGs HD + texture aérienne pure avec en-tête PNG valide
+  const fluxHd = googleSolarLayers.renderFluxHeatmapPng({
+    targetMask: isolated.mask,
+    smoothMask,
+    maskWidth: w,
+    maskHeight: h,
+    bbox: isolated.bbox,
+    fluxData: fluxGrid,
+    fluxWidth: w,
+    fluxHeight: h,
+    dsmData: smoothDsm,
+    dsmWidth: w,
+    dsmHeight: h,
+    panels: projected,
+    defaultPanelsCount: model3d.defaultPanelsCount,
+    pixelSizeMeters: 0.1,
+  })
+  assert.equal(fluxHd.png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
+  assert.equal(fluxHd.png.readUInt32BE(16), 800)
+  assert.equal(fluxHd.png.readUInt32BE(20), 534)
+
+  const rgbR = new Uint8Array(w * h).fill(110)
+  const rgbG = new Uint8Array(w * h).fill(120)
+  const rgbB = new Uint8Array(w * h).fill(130)
+  const texPng = googleSolarLayers.renderAerialTexturePng({
+    rgbR,
+    rgbG,
+    rgbB,
+    rgbWidth: w,
+    rgbHeight: h,
+    maskWidth: w,
+    maskHeight: h,
+    cropWindow,
+  })
+  assert.equal(texPng.subarray(0, 8).toString("hex"), "89504e470d0a1a0a")
 })
 
 

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic"
 const PRIVATE_BUCKET = "lead-solar-private"
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ leadId: string }> }
 ) {
   const { leadId } = await params
@@ -17,6 +17,7 @@ export async function GET(
     return NextResponse.json({ error: "Identifiant manquant" }, { status: 400 })
   }
 
+  const mode = request.nextUrl.searchParams.get("mode")
   const supabase = createServiceRoleClient()
 
   // Contrôle d'accès strict : admin OU partenaire ayant effectivement acheté ce lead
@@ -54,7 +55,8 @@ export async function GET(
   }
 
   const solar = extractGoogleSolarFromMetadata(lead)
-  const aerialPath = solar?.visuals?.aerialPrivatePath
+  const aerialPath =
+    mode === "texture" ? solar?.visuals?.aerialTexturePath : solar?.visuals?.aerialPrivatePath
   if (!aerialPath) {
     return NextResponse.json({ error: "Vue aérienne 3D indisponible" }, { status: 404 })
   }

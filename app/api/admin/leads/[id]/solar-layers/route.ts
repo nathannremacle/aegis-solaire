@@ -4,10 +4,11 @@ import { getAdminUser } from "@/lib/admin-auth"
 import { createServiceRoleClient } from "@/lib/supabase/admin"
 import { verifyWalloniaAddressSpw } from "@/lib/lead-verification-engine"
 import {
-  analyzeRoofWithGoogleSolar,
+  analyzeRoofWithGoogleSolarDetailed,
   isGoogleSolarConfigured,
   type GoogleSolarRoofSnapshot,
   type GoogleSolarVisualsMetadata,
+  type RawGoogleSolarPanelLayout,
 } from "@/lib/google-solar"
 import { generateGoogleSolarVisualBuffers } from "@/lib/google-solar-layers"
 import {
@@ -25,12 +26,16 @@ export const maxDuration = 60
 
 const PUBLIC_BUCKET = "lead-media"
 const PRIVATE_BUCKET = "lead-solar-private"
+const MODEL_BUCKET = "lead-solar-models"
 const MAX_PNG_BYTES = 10 * 1024 * 1024
+const MAX_MODEL_BYTES = 2 * 1024 * 1024
 
 async function ensureStorageBucket(
   supabase: ReturnType<typeof createServiceRoleClient>,
   bucketName: string,
-  isPublic: boolean
+  isPublic: boolean,
+  allowedMimeTypes: string[],
+  fileSizeLimit: number
 ) {
   try {
     const { data: buckets } = await supabase.storage.listBuckets()
@@ -38,10 +43,8 @@ async function ensureStorageBucket(
     if (!found) {
       await supabase.storage.createBucket(bucketName, {
         public: isPublic,
-        fileSizeLimit: MAX_PNG_BYTES,
-        allowedMimeTypes: isPublic
-          ? ["image/jpeg", "image/png", "image/webp", "image/jpg"]
-          : ["image/png", "image/webp"],
+        fileSizeLimit,
+        allowedMimeTypes,
       })
     }
   } catch (err) {
@@ -143,29 +146,40 @@ export async function POST(
     return NextResponse.json(
       {
         error:
-          "Coordonnées bâtiment trop imprécises pour générer les visuels 3D (vérifiez la rue et le numéro).",
+          "Coordonnées bâtiment trop imprécises pour générer la maquette 3D (vérifiez la rue et le numéro).",
       },
       { status: 400 }
     )
   }
 
-  let googleSolar = existingVerifs.googleSolar as GoogleSolarRoofSnapshot | undefined
-  if (!googleSolar || googleSolar.status !== "ok") {
-    googleSolar = await analyzeRoofWithGoogleSolar({
-      coordinates: spwVerif.coordinates,
-      coordinatesPrecision: spwVerif.coordinatesPrecision ?? null,
-      surfaceType: lead.surface_type,
-      surfaceArea: lead.surface_area,
-      roofMaterial: lead.roof_material,
-      segment: lead.segment,
-      timeoutMs: 6000,
-    })
+  const existingGoogleSolar = existingVerifs.googleSolar as GoogleSolarRoofSnapshot | undefined
+  const detailed = await analyzeRoofWithGoogleSolarDetailed({
+    coordinates: spwVerif.coordinates,
+    coordinatesPrecision: spwVerif.coordinatesPrecision ?? null,
+    surfaceType: lead.surface_type,
+    surfaceArea: lead.surface_area,
+    roofMaterial: lead.roof_material,
+    segment: lead.segment,
+    timeoutMs: 6500,
+    existingVisuals: existingGoogleSolar?.visuals ?? null,
+  })
+
+  let googleSolar: GoogleSolarRoofSnapshot
+  let rawPanelLayout: RawGoogleSolarPanelLayout | null = null
+  if (detailed.snapshot.status === "ok") {
+    googleSolar = detailed.snapshot
+    rawPanelLayout = detailed.rawPanelLayout
+  } else if (existingGoogleSolar && existingGoogleSolar.status === "ok") {
+    googleSolar = existingGoogleSolar
+  } else {
+    googleSolar = detailed.snapshot
   }
 
   const layersRes = await generateGoogleSolarVisualBuffers({
     coordinates: spwVerif.coordinates,
     segment: lead.segment,
     expectedGroundAreaM2: googleSolar.groundFootprintM2 ?? null,
+    rawPanelLayout,
     timeoutMs: 25000,
   })
 
@@ -175,15 +189,42 @@ export async function POST(
         error:
           layersRes.status === "not_found"
             ? layersRes.error || "Couches Google Solar indisponibles sur cette parcelle."
-            : layersRes.error || "Erreur lors de la génération des visuels Google Solar.",
+            : layersRes.error || "Erreur lors de la génération de la maquette 3D Google Solar.",
       },
       { status: layersRes.status === "not_found" ? 404 : 500 }
     )
   }
 
   await Promise.all([
-    ensureStorageBucket(supabase, PUBLIC_BUCKET, true),
-    ...(layersRes.aerialPng ? [ensureStorageBucket(supabase, PRIVATE_BUCKET, false)] : []),
+    ensureStorageBucket(
+      supabase,
+      PUBLIC_BUCKET,
+      true,
+      ["image/jpeg", "image/png", "image/webp", "image/jpg"],
+      MAX_PNG_BYTES
+    ),
+    ...(layersRes.aerialPng || layersRes.aerialTexturePng
+      ? [
+          ensureStorageBucket(
+            supabase,
+            PRIVATE_BUCKET,
+            false,
+            ["image/png", "image/webp"],
+            MAX_PNG_BYTES
+          ),
+        ]
+      : []),
+    ...(layersRes.model3d
+      ? [
+          ensureStorageBucket(
+            supabase,
+            MODEL_BUCKET,
+            false,
+            ["application/json"],
+            MAX_MODEL_BYTES
+          ),
+        ]
+      : []),
   ])
 
   const ts = Date.now()
@@ -225,6 +266,41 @@ export async function POST(
     }
   }
 
+  let aerialTexturePath: string | null = null
+  if (layersRes.aerialTexturePng) {
+    const candidateTexPath = `leads/${leadId}/solar-aerial-tex-${ts}.png`
+    const { error: texUploadError } = await supabase.storage
+      .from(PRIVATE_BUCKET)
+      .upload(candidateTexPath, layersRes.aerialTexturePng, {
+        contentType: "image/png",
+        upsert: true,
+      })
+
+    if (texUploadError) {
+      console.error("[solar-layers] private aerial texture upload error:", texUploadError)
+    } else {
+      aerialTexturePath = candidateTexPath
+    }
+  }
+
+  let modelPath: string | null = null
+  if (layersRes.model3d) {
+    const candidateModelPath = `leads/${leadId}/solar-model-${ts}.json`
+    const modelJsonBuf = Buffer.from(JSON.stringify(layersRes.model3d), "utf8")
+    const { error: modelUploadError } = await supabase.storage
+      .from(MODEL_BUCKET)
+      .upload(candidateModelPath, modelJsonBuf, {
+        contentType: "application/json",
+        upsert: true,
+      })
+
+    if (modelUploadError) {
+      console.error("[solar-layers] 3D model upload error:", modelUploadError)
+    } else {
+      modelPath = candidateModelPath
+    }
+  }
+
   const visuals: GoogleSolarVisualsMetadata = {
     generatedAt: new Date().toISOString(),
     imageryQuality: layersRes.imageryQuality ?? googleSolar.imageryQuality ?? null,
@@ -236,6 +312,12 @@ export async function POST(
     isolatedMaskAreaM2: layersRes.isolatedMaskAreaM2 ?? null,
     fluxMinKwh: layersRes.fluxMinKwh ?? null,
     fluxMaxKwh: layersRes.fluxMaxKwh ?? null,
+    modelPath,
+    has3dModel: Boolean(modelPath),
+    aerialTexturePath,
+    hasAerialTexture: Boolean(aerialTexturePath),
+    panelsCount: layersRes.panelsCount ?? null,
+    defaultPanelsCount: layersRes.defaultPanelsCount ?? null,
   }
 
   const nextGoogleSolar: GoogleSolarRoofSnapshot = {
@@ -259,7 +341,6 @@ export async function POST(
     (requestedAttach !== false && existingImages.length === 0)
 
   if (shouldAttach && existingImages.length < MAX_LEAD_IMAGES) {
-    // Nettoyer d'éventuelles anciennes cartes thermiques générées précédemment si besoin
     const withoutOldSolarFlux = existingImages.filter((u) => !/\/solar-flux-\d+\.png$/i.test(u))
     const nextImages = appendLeadImages(withoutOldSolarFlux, [fluxAnonymizedUrl], {
       makeFirst: withoutOldSolarFlux.length === 0,
@@ -302,6 +383,8 @@ export async function POST(
         imageryQuality: visuals.imageryQuality,
         isolatedMaskAreaM2: visuals.isolatedMaskAreaM2,
         hasPrivateAerial: visuals.hasPrivateAerial,
+        has3dModel: visuals.has3dModel,
+        panelsCount: visuals.panelsCount,
         attachedToGallery: shouldAttach,
       },
     })

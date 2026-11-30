@@ -72,6 +72,7 @@ import { LeadScoreBreakdown } from "./lead-score-breakdown"
 import { DispatchPanel, type CompatiblePartner } from "./dispatch-panel"
 import { LeadRelanceStatus } from "./lead-relance-status"
 import { LeadPartnerViewsPanel } from "./lead-partner-views-panel"
+import { SolarRoof3DCard } from "@/components/solar/solar-roof-3d-card"
 import {
   BelgianLocalityField,
   BelgianStreetNumberFields,
@@ -2029,7 +2030,7 @@ export function LeadDrawer({
                         ) : (
                           <ImageIcon className="h-3 w-3 text-primary" />
                         )}
-                        {solar?.visuals ? "Regénérer visuels" : "Générer visuels 3D"}
+                        {solar?.visuals?.has3dModel ? "Regénérer 3D" : "Générer maquette 3D"}
                       </Button>
                     </div>
                   </div>
@@ -2165,67 +2166,77 @@ export function LeadDrawer({
                       )}
 
                       {solar.visuals && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                          {solar.visuals.hasPrivateAerial && (
+                        <div className="flex flex-col gap-2 pt-1">
+                          {solar.visuals.has3dModel && (
+                            <SolarRoof3DCard
+                              leadId={lead.id}
+                              visuals={solar.visuals}
+                              canViewAerial={Boolean(solar.visuals.hasAerialTexture)}
+                            />
+                          )}
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {solar.visuals.hasPrivateAerial && (
+                              <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span className="text-[10px] font-semibold text-foreground">
+                                    Vue aérienne de contrôle
+                                  </span>
+                                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground border border-border">
+                                    Privé · Masqué avant achat
+                                  </span>
+                                </div>
+                                <div className="relative rounded overflow-hidden border border-border aspect-[3/2] bg-secondary">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={`/api/solar/aerial/${lead.id}?v=${encodeURIComponent(solar.visuals.generatedAt)}`}
+                                    alt="Vue aérienne de contrôle avec contour 3D"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                                <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
+                                  Contour isolé :{" "}
+                                  {solar.visuals.isolatedMaskAreaM2
+                                    ? `${Math.round(solar.visuals.isolatedMaskAreaM2)} m²`
+                                    : "—"}
+                                </span>
+                              </div>
+                            )}
+
                             <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-1.5">
                               <div className="flex items-center justify-between gap-1.5">
                                 <span className="text-[10px] font-semibold text-foreground">
-                                  Vue aérienne de contrôle
+                                  Carte thermique anonymisée
                                 </span>
-                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground border border-border">
-                                  Privé · Masqué avant achat
+                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                                  Marketplace
                                 </span>
                               </div>
                               <div className="relative rounded overflow-hidden border border-border aspect-[3/2] bg-secondary">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
-                                  src={`/api/solar/aerial/${lead.id}?v=${encodeURIComponent(solar.visuals.generatedAt)}`}
-                                  alt="Vue aérienne de contrôle avec contour 3D"
+                                  src={solar.visuals.fluxAnonymizedUrl}
+                                  alt="Carte thermique d'ensoleillement anonymisée"
                                   className="w-full h-full object-cover"
                                 />
                               </div>
-                              <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                                Contour isolé :{" "}
-                                {solar.visuals.isolatedMaskAreaM2
-                                  ? `${Math.round(solar.visuals.isolatedMaskAreaM2)} m²`
-                                  : "—"}
-                              </span>
-                            </div>
-                          )}
-
-                          <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-1.5">
-                            <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-[10px] font-semibold text-foreground">
-                                Carte thermique anonymisée
-                              </span>
-                              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                                Marketplace
-                              </span>
-                            </div>
-                            <div className="relative rounded overflow-hidden border border-border aspect-[3/2] bg-secondary">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={solar.visuals.fluxAnonymizedUrl}
-                                alt="Carte thermique d'ensoleillement anonymisée"
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                            <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground font-mono tabular-nums">
-                              <span>
-                                {solar.visuals.fluxMinKwh && solar.visuals.fluxMaxKwh
-                                  ? `${solar.visuals.fluxMinKwh} → ${solar.visuals.fluxMaxKwh} kWh/kW/an`
-                                  : "Ensoleillement relatif"}
-                              </span>
-                              {!leadImages.includes(solar.visuals.fluxAnonymizedUrl) && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleGenerateSolarLayers(true)}
-                                  disabled={isGeneratingSolarLayers}
-                                  className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
-                                >
-                                  + Galerie marketplace
-                                </button>
-                              )}
+                              <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground font-mono tabular-nums">
+                                <span>
+                                  {solar.visuals.fluxMinKwh && solar.visuals.fluxMaxKwh
+                                    ? `${solar.visuals.fluxMinKwh} → ${solar.visuals.fluxMaxKwh} kWh/kW/an`
+                                    : "Ensoleillement relatif"}
+                                </span>
+                                {!leadImages.includes(solar.visuals.fluxAnonymizedUrl) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleGenerateSolarLayers(true)}
+                                    disabled={isGeneratingSolarLayers}
+                                    className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
+                                  >
+                                    + Galerie marketplace
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </div>
