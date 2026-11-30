@@ -41,6 +41,11 @@ export interface Solar3DModelPayload {
   panels: Solar3DPanelPlacement[]
 }
 
+export interface SolarModelApiResponse extends Solar3DModelPayload {
+  /** Présent uniquement pour les admins et les partenaires ayant débloqué le lead */
+  unlockedCoordinates?: { lat: number; lng: number } | null
+}
+
 /**
  * Encode un Uint8Array en base64 (compatible Node.js et navigateur).
  */

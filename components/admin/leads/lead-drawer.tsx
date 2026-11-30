@@ -2030,7 +2030,7 @@ export function LeadDrawer({
                         ) : (
                           <ImageIcon className="h-3 w-3 text-primary" />
                         )}
-                        {solar?.visuals?.has3dModel ? "Regénérer 3D" : "Générer maquette 3D"}
+                        {solar?.visuals?.has3dModel ? "Regénérer Sunroof" : "Générer Sunroof & 3D"}
                       </Button>
                     </div>
                   </div>
@@ -2172,6 +2172,7 @@ export function LeadDrawer({
                               leadId={lead.id}
                               visuals={solar.visuals}
                               canViewAerial={Boolean(solar.visuals.hasAerialTexture)}
+                              dominantAzimuthDegrees={solar.dominantAzimuthDegrees}
                             />
                           )}
 

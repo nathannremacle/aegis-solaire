@@ -1093,6 +1093,7 @@ export function LeadInspectionDrawer({
                   leadId={lead.id}
                   visuals={googleSolar.visuals}
                   canViewAerial={Boolean(isPurchased && googleSolar.visuals.hasAerialTexture)}
+                  dominantAzimuthDegrees={googleSolar.dominantAzimuthDegrees}
                 />
               ) : googleSolar.visuals?.fluxAnonymizedUrl ? (
                 <div className="rounded-lg border border-border/60 bg-secondary/25 p-2.5 flex flex-col gap-1.5">
@@ -1243,7 +1244,7 @@ export function LeadInspectionDrawer({
               {googleSolar?.visuals?.hasPrivateAerial && (
                 <li className="flex items-center gap-2 text-foreground">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                  <span>Maquette 3D interactive + vue aérienne haute résolution de la toiture</span>
+                  <span>Vue Sunroof HD, calepinage interactif &amp; accès 3D Google Earth</span>
                 </li>
               )}
               <li className="flex items-center gap-2 text-foreground">

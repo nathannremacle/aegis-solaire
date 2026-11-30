@@ -1097,7 +1097,7 @@ export function renderAerialTexturePng(params: {
   maxSide?: number
 }): Buffer {
   const { cropX0, cropY0, cropW, cropH } = params.cropWindow
-  const maxSide = params.maxSide ?? 512
+  const maxSide = params.maxSide ?? 768
   const aspect = cropW / Math.max(1, cropH)
   const outWidth = aspect >= 1 ? maxSide : Math.max(128, Math.round(maxSide * aspect))
   const outHeight = aspect >= 1 ? Math.max(128, Math.round(maxSide / aspect)) : maxSide
@@ -1762,10 +1762,6 @@ export async function generateGoogleSolarVisualBuffers(params: {
       dsmData: smoothDsm ?? (dsmLayer ? (dsmLayer.rasters[0] as ArrayLike<number>) : null),
       dsmWidth: dsmLayer?.width,
       dsmHeight: dsmLayer?.height,
-      panels: projectedPanels,
-      defaultPanelsCount: model3d.defaultPanelsCount,
-      panelWidthMeters: model3d.panelWidthMeters,
-      panelHeightMeters: model3d.panelHeightMeters,
       pixelSizeMeters: pxSizeM,
     })
 
@@ -1787,10 +1783,6 @@ export async function generateGoogleSolarVisualBuffers(params: {
         maskWidth: maskLayer.width,
         maskHeight: maskLayer.height,
         bbox: isolated.bbox,
-        panels: projectedPanels,
-        defaultPanelsCount: model3d.defaultPanelsCount,
-        panelWidthMeters: model3d.panelWidthMeters,
-        panelHeightMeters: model3d.panelHeightMeters,
         pixelSizeMeters: pxSizeM,
       })
 

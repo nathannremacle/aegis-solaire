@@ -1,12 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import dynamic from "next/dynamic"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import {
-  Box,
-  Compass,
   Expand,
   Flame,
+  Globe,
+  Grid2x2,
   Loader2,
   MapPinOff,
   RotateCcw,
@@ -15,11 +14,9 @@ import {
   Sun,
 } from "lucide-react"
 import type { GoogleSolarVisualsMetadata } from "@/lib/google-solar"
-import type { Solar3DModelPayload } from "@/lib/solar-3d-types"
-import type {
-  Solar3DCameraPreset,
-  Solar3DViewMode,
-} from "./solar-roof-3d-viewer"
+import type { SolarModelApiResponse } from "@/lib/solar-3d-types"
+import { SolarSunroofCanvas } from "./solar-sunroof-canvas"
+import { GoogleMaps3DView } from "./google-maps-3d-view"
 import { Slider } from "@/components/ui/slider"
 import {
   Dialog,
@@ -30,57 +27,60 @@ import {
 } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
-const SolarRoof3DViewer = dynamic(
-  () => import("./solar-roof-3d-viewer").then((m) => m.SolarRoof3DViewer),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="w-full h-full flex items-center justify-center bg-secondary/40 text-xs text-muted-foreground gap-2">
-        <Loader2 className="h-4 w-4 animate-spin text-primary" />
-        <span>Initialisation du moteur 3D…</span>
-      </div>
-    ),
-  }
-)
+type ActiveStudioTab = "sunroof" | "thermal_isolated" | "earth3d"
 
 export interface SolarRoof3DCardProps {
   leadId: string
   visuals: GoogleSolarVisualsMetadata
   canViewAerial: boolean
+  dominantAzimuthDegrees?: number | null
   className?: string
-}
-
-function formatHourFr(hour: number): string {
-  const whole = Math.floor(hour)
-  const mins = hour % 1 >= 0.5 ? "30" : "00"
-  return `${String(whole).padStart(2, "0")} h ${mins}`
 }
 
 export function SolarRoof3DCard({
   leadId,
   visuals,
   canViewAerial,
+  dominantAzimuthDegrees,
   className,
 }: SolarRoof3DCardProps) {
   const modelKey = `${leadId}:${visuals.generatedAt}`
   const [fetchState, setFetchState] = useState<{
     key: string
-    model: Solar3DModelPayload | null
+    model: SolarModelApiResponse | null
     error: boolean
   } | null>(null)
 
-  const [viewMode, setViewMode] = useState<Solar3DViewMode>("thermal")
+  const defaultTab: ActiveStudioTab =
+    canViewAerial && visuals.hasAerialTexture ? "sunroof" : "thermal_isolated"
+  const [requestedTab, setRequestedTab] = useState<ActiveStudioTab | null>(null)
+  const [thermalOpacity, setThermalOpacity] = useState<number>(0.52)
+  const [showPanels, setShowPanels] = useState<boolean>(false)
   const [panelCount, setPanelCount] = useState<number | null>(null)
-  const [sunHour, setSunHour] = useState<number>(14)
-  const [cameraPreset, setCameraPreset] = useState<Solar3DCameraPreset>("iso")
-  const [cameraResetNonce, setCameraResetNonce] = useState<number>(0)
+  const [excludedIndices, setExcludedIndices] = useState<Set<number>>(() => new Set())
   const [isExpanded, setIsExpanded] = useState(false)
 
   const isLoading = fetchState?.key !== modelKey
   const loadError = fetchState?.key === modelKey ? fetchState.error : false
   const model = fetchState?.key === modelKey ? fetchState.model : null
-  const effectiveViewMode: Solar3DViewMode =
-    !canViewAerial && viewMode === "aerial" ? "thermal" : viewMode
+
+  const hasUnlockedCoords = Boolean(
+    canViewAerial &&
+      model?.unlockedCoordinates &&
+      Number.isFinite(model.unlockedCoordinates.lat) &&
+      Number.isFinite(model.unlockedCoordinates.lng)
+  )
+
+  const effectiveTab: ActiveStudioTab = useMemo(() => {
+    const candidate = requestedTab ?? defaultTab
+    if (candidate === "earth3d" && !hasUnlockedCoords) {
+      return defaultTab
+    }
+    if (candidate === "sunroof" && !(canViewAerial && visuals.hasAerialTexture)) {
+      return "thermal_isolated"
+    }
+    return candidate
+  }, [requestedTab, defaultTab, hasUnlockedCoords, canViewAerial, visuals.hasAerialTexture])
 
   const aerialTextureUrl =
     canViewAerial && visuals.hasAerialTexture
@@ -91,16 +91,17 @@ export function SolarRoof3DCard({
     let cancelled = false
 
     fetch(`/api/solar/model/${leadId}?v=${encodeURIComponent(visuals.generatedAt)}`, {
-      cache: "force-cache",
+      cache: "no-store",
     })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return (await res.json()) as Solar3DModelPayload
+        return (await res.json()) as SolarModelApiResponse
       })
       .then((payload) => {
         if (cancelled) return
         setFetchState({ key: modelKey, model: payload, error: false })
         setPanelCount(payload.defaultPanelsCount)
+        setExcludedIndices(new Set())
       })
       .catch(() => {
         if (cancelled) return
@@ -112,134 +113,173 @@ export function SolarRoof3DCard({
     }
   }, [leadId, visuals.generatedAt, modelKey])
 
+  const handleTogglePanelExclude = useCallback((index: number) => {
+    setExcludedIndices((prev) => {
+      const next = new Set(prev)
+      if (next.has(index)) {
+        next.delete(index)
+      } else {
+        next.add(index)
+      }
+      return next
+    })
+  }, [])
+
   const metrics = useMemo(() => {
-    if (!model) return { panels: 0, kwc: 0, acKwhYear: 0, maxPanels: 0 }
+    if (!model) {
+      return {
+        rawSelected: 0,
+        activePanels: 0,
+        excludedInRange: 0,
+        kwc: 0,
+        acKwhYear: 0,
+        maxPanels: 0,
+      }
+    }
     const requested = panelCount ?? model.defaultPanelsCount
-    const active = Math.max(0, Math.min(requested, model.panels.length))
-    const kwc = (active * model.panelPowerWc) / 1000
+    const rawSelected = Math.max(0, Math.min(requested, model.panels.length))
+    let activePanels = 0
+    let excludedInRange = 0
     let acKwhYear = 0
-    for (let i = 0; i < active; i++) {
+
+    for (let i = 0; i < rawSelected; i++) {
+      if (excludedIndices.has(i)) {
+        excludedInRange++
+        continue
+      }
+      activePanels++
       acKwhYear += model.panels[i]?.acKwhYear ?? 0
     }
+
+    const kwc = (activePanels * model.panelPowerWc) / 1000
     return {
-      panels: active,
+      rawSelected,
+      activePanels,
+      excludedInRange,
       kwc: Math.round(kwc * 10) / 10,
       acKwhYear: Math.round(acKwhYear),
       maxPanels: model.panels.length,
     }
-  }, [model, panelCount])
+  }, [model, panelCount, excludedIndices])
 
-  const renderInteractiveStage = (stageHeightClass: string) => (
+  const renderStudioStage = (stageHeightClass: string) => (
     <div className="flex flex-col gap-2.5">
-      {/* Barre d'outils mode + caméra */}
+      {/* Barre d'onglets & actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
-          className="inline-flex items-center rounded-md border border-border bg-secondary/50 p-0.5 gap-0.5"
-          role="group"
-          aria-label="Mode d'affichage 3D"
+          className="inline-flex flex-wrap items-center rounded-md border border-border bg-secondary/50 p-0.5 gap-0.5"
+          role="tablist"
+          aria-label="Mode d'inspection solaire"
         >
-          <button
-            type="button"
-            onClick={() => setViewMode("thermal")}
-            className={cn(
-              "inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
-              effectiveViewMode === "thermal"
-                ? "bg-card text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Flame className="h-3 w-3 text-accent-solar" />
-            <span>Thermique 3D</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode("maquette")}
-            className={cn(
-              "inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
-              effectiveViewMode === "maquette"
-                ? "bg-card text-foreground shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <Box className="h-3 w-3 text-primary" />
-            <span>Maquette</span>
-          </button>
-
-          {aerialTextureUrl && (
+          {canViewAerial && visuals.hasAerialTexture && (
             <button
               type="button"
-              onClick={() => setViewMode("aerial")}
+              role="tab"
+              aria-selected={effectiveTab === "sunroof"}
+              onClick={() => setRequestedTab("sunroof")}
               className={cn(
                 "inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
-                effectiveViewMode === "aerial"
+                effectiveTab === "sunroof"
                   ? "bg-card text-foreground shadow-2xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
               <Satellite className="h-3 w-3 text-primary" />
-              <span>Aérienne 3D</span>
+              <span>Sunroof HD</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={effectiveTab === "thermal_isolated"}
+            onClick={() => setRequestedTab("thermal_isolated")}
+            className={cn(
+              "inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+              effectiveTab === "thermal_isolated"
+                ? "bg-card text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Flame className="h-3 w-3 text-accent-solar" />
+            <span>Thermique isolée</span>
+          </button>
+
+          {hasUnlockedCoords && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveTab === "earth3d"}
+              onClick={() => setRequestedTab("earth3d")}
+              className={cn(
+                "inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                effectiveTab === "earth3d"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Globe className="h-3 w-3 text-primary" />
+              <span>3D Google Earth</span>
             </button>
           )}
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setCameraPreset((prev) => (prev === "iso" ? "top" : "iso"))
-              setCameraResetNonce((n) => n + 1)
-            }}
-            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[10px] font-medium text-foreground hover:bg-secondary cursor-pointer"
-            title="Basculer vue isométrique / vue de dessus"
-          >
-            <Compass className="h-3 w-3 text-primary" />
-            <span>{cameraPreset === "iso" ? "Vue dessus" : "Vue 3D"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setCameraPreset("iso")
-              setCameraResetNonce((n) => n + 1)
-            }}
-            className="inline-flex items-center justify-center rounded-md border border-border bg-card p-1 text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
-            title="Recentrer la caméra"
-            aria-label="Recentrer la caméra 3D"
-          >
-            <RotateCcw className="h-3 w-3" />
-          </button>
+          {effectiveTab !== "earth3d" && metrics.maxPanels > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowPanels((v) => !v)}
+              aria-pressed={showPanels}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                showPanels
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-card text-foreground border-border hover:bg-secondary"
+              )}
+            >
+              <Grid2x2 className="h-3 w-3" />
+              <span>{showPanels ? "Masquer calepinage" : "Simuler calepinage"}</span>
+            </button>
+          )}
 
           {!isExpanded && (
             <button
               type="button"
               onClick={() => setIsExpanded(true)}
               className="inline-flex items-center justify-center rounded-md border border-border bg-card p-1 text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
-              title="Agrandir la maquette 3D"
-              aria-label="Agrandir la maquette 3D"
+              title="Agrandir le studio solaire"
+              aria-label="Agrandir le studio solaire"
             >
-              <Expand className="h-3 w-3" />
+              <Expand className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
       </div>
 
-      {/* Canvas 3D WebGL */}
+      {/* Zone visuelle principale */}
       <div className={cn("relative rounded-lg border border-border overflow-hidden bg-secondary/40", stageHeightClass)}>
-        {model ? (
-          <SolarRoof3DViewer
+        {effectiveTab === "earth3d" && model?.unlockedCoordinates ? (
+          <GoogleMaps3DView
+            key={`${model.unlockedCoordinates.lat}-${model.unlockedCoordinates.lng}`}
+            lat={model.unlockedCoordinates.lat}
+            lng={model.unlockedCoordinates.lng}
+            dominantAzimuthDegrees={dominantAzimuthDegrees}
+          />
+        ) : model ? (
+          <SolarSunroofCanvas
             model={model}
-            viewMode={effectiveViewMode}
+            mode={effectiveTab === "sunroof" ? "sunroof" : "thermal_isolated"}
             aerialTextureUrl={aerialTextureUrl}
-            panelCount={metrics.panels}
-            sunHour={sunHour}
-            cameraPreset={cameraPreset}
-            cameraResetNonce={cameraResetNonce}
+            thermalOpacity={thermalOpacity}
+            showPanels={showPanels}
+            panelCount={metrics.rawSelected}
+            excludedIndices={excludedIndices}
+            onTogglePanelExclude={handleTogglePanelExclude}
           />
         ) : null}
 
-        {/* Légende thermique discrète en bas à gauche */}
-        {effectiveViewMode === "thermal" && model && (
+        {/* Légende thermique en bas à gauche */}
+        {effectiveTab !== "earth3d" && model && (effectiveTab === "thermal_isolated" || thermalOpacity > 0.05) && (
           <div className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-md border border-border bg-card/90 backdrop-blur-xs px-2 py-1 flex items-center gap-2">
             <span className="text-[10px] font-mono tabular-nums text-muted-foreground">
               {model.fluxMinKwh}
@@ -248,7 +288,7 @@ export function SolarRoof3DCard({
               className="h-2 w-16 rounded-xs"
               style={{
                 background:
-                  "linear-gradient(90deg, #1E3A5F 0%, #2563EB 25%, #0EA5E9 50%, #F59E0B 78%, #FDE047 100%)",
+                  "linear-gradient(90deg, #1E3A5F 0%, #2563EB 25%, #0EA5E9 52%, #F59E0B 78%, #FDE047 100%)",
               }}
             />
             <span className="text-[10px] font-mono tabular-nums text-foreground font-semibold">
@@ -256,47 +296,79 @@ export function SolarRoof3DCard({
             </span>
           </div>
         )}
-
-        {/* Indice d'interaction en bas à droite */}
-        <div className="pointer-events-none absolute bottom-2.5 right-2.5 rounded-md border border-border bg-card/90 backdrop-blur-xs px-2 py-0.5 text-[10px] text-muted-foreground">
-          Glisser pour pivoter · Molette pour zoomer
-        </div>
       </div>
 
-      {/* KPI temps réel + Curseurs de calepinage & course solaire */}
-      {model && (
+      {/* Contrôles calque solaire + calepinage interactif avec exclusion Velux */}
+      {effectiveTab !== "earth3d" && model && (
         <div className="rounded-lg border border-border bg-secondary/35 p-2.5 flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
-              <span className="font-bold text-foreground">
-                {metrics.panels} panneau{metrics.panels > 1 ? "x" : ""} ({model.panelPowerWc} Wc)
-              </span>
-              <span className="text-muted-foreground">·</span>
-              <span className="font-semibold text-primary">
-                {metrics.kwc.toFixed(1).replace(".", ",")} kWc
-              </span>
-              {metrics.acKwhYear > 0 && (
-                <>
-                  <span className="text-muted-foreground">·</span>
-                  <span className="text-foreground">
-                    ~{metrics.acKwhYear.toLocaleString("fr-BE")} kWh/an AC
+          {showPanels && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2 font-mono tabular-nums">
+                <span className="font-bold text-foreground">
+                  {metrics.activePanels} panneau{metrics.activePanels > 1 ? "x" : ""} ({model.panelPowerWc} Wc)
+                </span>
+                <span className="text-muted-foreground">·</span>
+                <span className="font-semibold text-primary">
+                  {metrics.kwc.toFixed(1).replace(".", ",")} kWc
+                </span>
+                {metrics.acKwhYear > 0 && (
+                  <>
+                    <span className="text-muted-foreground">·</span>
+                    <span className="text-foreground">
+                      ~{metrics.acKwhYear.toLocaleString("fr-BE")} kWh/an AC
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {excludedIndices.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setExcludedIndices(new Set())}
+                  className="inline-flex items-center gap-1 rounded border border-border bg-card px-2 py-0.5 text-[10px] font-medium text-foreground hover:bg-secondary cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3 text-primary" />
+                  <span className="font-mono tabular-nums">
+                    Réactiver {excludedIndices.size} exclu{excludedIndices.size > 1 ? "s" : ""}
                   </span>
-                </>
+                </button>
               )}
             </div>
-          </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {metrics.maxPanels > 0 && (
+            {effectiveTab === "sunroof" && (
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted-foreground">Calepinage panneaux</span>
+                  <span className="text-muted-foreground flex items-center gap-1">
+                    <Sun className="h-3 w-3 text-accent-solar" />
+                    <span>Calque d&apos;ensoleillement</span>
+                  </span>
                   <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {metrics.panels} / {metrics.maxPanels}
+                    {Math.round(thermalOpacity * 100)} %
                   </span>
                 </div>
                 <Slider
-                  value={[metrics.panels]}
+                  value={[Math.round(thermalOpacity * 100)]}
+                  min={0}
+                  max={100}
+                  step={5}
+                  onValueChange={(vals) => setThermalOpacity((vals[0] ?? 52) / 100)}
+                  aria-label="Opacité du calque d'ensoleillement"
+                />
+              </div>
+            )}
+
+            {showPanels && metrics.maxPanels > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-muted-foreground">Calepinage indicatif</span>
+                  <span className="font-mono tabular-nums font-semibold text-foreground">
+                    {metrics.rawSelected} / {metrics.maxPanels}
+                  </span>
+                </div>
+                <Slider
+                  value={[metrics.rawSelected]}
                   min={0}
                   max={metrics.maxPanels}
                   step={1}
@@ -305,27 +377,13 @@ export function SolarRoof3DCard({
                 />
               </div>
             )}
-
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="text-muted-foreground flex items-center gap-1">
-                  <Sun className="h-3 w-3 text-accent-solar" />
-                  <span>Course du soleil &amp; ombres</span>
-                </span>
-                <span className="font-mono tabular-nums font-semibold text-foreground">
-                  {formatHourFr(sunHour)}
-                </span>
-              </div>
-              <Slider
-                value={[sunHour]}
-                min={8}
-                max={20}
-                step={0.5}
-                onValueChange={(vals) => setSunHour(vals[0] ?? 14)}
-                aria-label="Heure d'ensoleillement pour la simulation d'ombre"
-              />
-            </div>
           </div>
+
+          {showPanels && (
+            <p className="text-[10px] text-muted-foreground leading-snug">
+              Calepinage indicatif — cliquez directement sur un module pour exclure un Velux ou une cheminée.
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -335,8 +393,8 @@ export function SolarRoof3DCard({
     <div className={cn("rounded-lg border border-border bg-card p-3 flex flex-col gap-2.5", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-          <Box className="h-3.5 w-3.5 text-primary shrink-0" />
-          <span>Maquette 3D interactive &amp; calepinage</span>
+          <Sun className="h-3.5 w-3.5 text-accent-solar shrink-0" />
+          <span>Studio Solaire HD &amp; Calepinage</span>
         </span>
         <span
           className={cn(
@@ -349,12 +407,12 @@ export function SolarRoof3DCard({
           {canViewAerial ? (
             <>
               <ShieldCheck className="h-3 w-3 shrink-0" />
-              <span>Vue 3D complète débloquée</span>
+              <span>Vue HD &amp; 3D débloquées</span>
             </>
           ) : (
             <>
               <MapPinOff className="h-3 w-3 shrink-0" />
-              <span>Maquette isolée · Adresse protégée</span>
+              <span>Toiture isolée · Adresse protégée</span>
             </>
           )}
         </span>
@@ -363,7 +421,7 @@ export function SolarRoof3DCard({
       {isLoading ? (
         <div className="h-72 rounded-lg border border-border bg-secondary/40 flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          <span>Chargement de la maquette 3D…</span>
+          <span>Chargement du studio solaire…</span>
         </div>
       ) : loadError || !model ? (
         <div className="flex flex-col gap-1.5">
@@ -376,25 +434,25 @@ export function SolarRoof3DCard({
             />
           </div>
           <span className="text-[10px] text-muted-foreground">
-            Aperçu 2.5D affiché (modèle 3D interactif indisponible).
+            Aperçu 2.5D affiché (données interactives indisponibles).
           </span>
         </div>
       ) : (
-        renderInteractiveStage("h-72 sm:h-80")
+        renderStudioStage("h-72 sm:h-80")
       )}
 
       <Dialog open={isExpanded} onOpenChange={setIsExpanded}>
         <DialogContent className="max-w-4xl w-[95vw]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-sm">
-              <Box className="h-4 w-4 text-primary" />
-              <span>Inspection 3D interactive de la toiture</span>
+              <Sun className="h-4 w-4 text-accent-solar" />
+              <span>Studio Solaire HD &amp; Calepinage interactif</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Faites pivoter la maquette à 360°, ajustez le calepinage de panneaux 480 Wc et simulez la course solaire.
+              Ajustez le calque d&apos;ensoleillement, activez le calepinage pour exclure les Velux/obstacles en 1 clic ou inspectez la 3D Google Earth.
             </DialogDescription>
           </DialogHeader>
-          {model ? renderInteractiveStage("h-[62vh] min-h-[380px]") : null}
+          {model ? renderStudioStage("h-[62vh] min-h-[380px]") : null}
         </DialogContent>
       </Dialog>
     </div>

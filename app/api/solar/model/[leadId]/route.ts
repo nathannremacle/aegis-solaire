@@ -17,16 +17,30 @@ export async function GET(
     return NextResponse.json({ error: "Identifiant manquant" }, { status: 400 })
   }
 
-  // Contrôle d'accès : admin ou partenaire authentifié (le modèle est strictement anonymisé)
+  const supabase = createServiceRoleClient()
+
+  // Contrôle d'accès : admin ou partenaire authentifié (l'accès aux coordonnées exactes est réservé aux admins et acheteurs)
+  let canAccessPrivate = false
   const admin = await getAdminUser()
-  if (!admin) {
+  if (admin) {
+    canAccessPrivate = true
+  } else {
     const partner = await getPartner()
     if (!partner) {
       return NextResponse.json({ error: "Non autorisé" }, { status: 401 })
     }
+
+    const { data: purchase } = await supabase
+      .from("lead_purchases")
+      .select("id")
+      .eq("lead_id", leadId)
+      .eq("partner_id", partner.id)
+      .limit(1)
+      .maybeSingle()
+
+    canAccessPrivate = Boolean(purchase)
   }
 
-  const supabase = createServiceRoleClient()
   const { data: lead, error: leadErr } = await supabase
     .from("leads")
     .select("id, qualification_metadata")
@@ -55,11 +69,35 @@ export async function GET(
     )
   }
 
-  const jsonText = await fileBlob.text()
-  return new NextResponse(jsonText, {
+  const rawText = await fileBlob.text()
+  let payload: Record<string, unknown>
+  try {
+    payload = JSON.parse(rawText) as Record<string, unknown>
+  } catch {
+    return NextResponse.json({ error: "Modèle 3D corrompu" }, { status: 500 })
+  }
+
+  if (canAccessPrivate) {
+    const meta = lead.qualification_metadata as Record<string, any> | null
+    const coords = meta?.verifications?.walloniaAddress?.coordinates as
+      | { lat?: unknown; lng?: unknown }
+      | undefined
+    if (
+      coords &&
+      typeof coords.lat === "number" &&
+      typeof coords.lng === "number" &&
+      Number.isFinite(coords.lat) &&
+      Number.isFinite(coords.lng)
+    ) {
+      payload.unlockedCoordinates = { lat: coords.lat, lng: coords.lng }
+    }
+  } else {
+    delete payload.unlockedCoordinates
+  }
+
+  return NextResponse.json(payload, {
     status: 200,
     headers: {
-      "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",
     },
