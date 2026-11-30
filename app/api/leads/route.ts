@@ -215,11 +215,6 @@ export async function POST(request: NextRequest) {
       qualificationMetadata: (data.qualificationMetadata as Record<string, unknown>) ?? null,
     })
 
-    const estimatedPowerKwc = financials.estimatedPowerKwc
-    const computedRoiYears = data.estimatedROIYears ?? financials.estimatedRoiYears
-    const computedAutoconsumption = data.autoconsumptionRate ?? financials.autoconsumptionRate
-    const computedSavings = data.estimatedSavings ?? financials.revenueEstimatePerYear
-
     const extractedPostalCode =
       data.postalCode ??
       data.provinceFreeText?.match(/\b[1-9][0-9]{3}\b/)?.[0] ??
@@ -492,6 +487,37 @@ export async function POST(request: NextRequest) {
           ? sanitizeString(data.siteAddress, 255)
           : null
 
+    const refinedFinancials = verifications.googleSolar
+      ? calculateMarketplaceFinancials({
+          segment: data.segment,
+          surfaceArea: data.surfaceArea,
+          surfaceType: data.surfaceType,
+          roofMaterial: safeRoofMaterial,
+          annualBill: data.annualElectricityBill,
+          creditCost: credit_cost,
+          wantsIrve: Boolean(
+            data.projectDriver === "flotte_irve" ||
+            (data.qualificationMetadata as Record<string, unknown> | undefined)?.wants_irve
+          ),
+          timeframe: data.timeframe || null,
+          projectDetails: rawProjectDetailsText,
+          qualificationMetadata: {
+            ...((data.qualificationMetadata as Record<string, unknown>) ?? {}),
+            verifications: {
+              ...(((data.qualificationMetadata as Record<string, unknown>)?.verifications as
+                | Record<string, unknown>
+                | undefined) ?? {}),
+              googleSolar: verifications.googleSolar,
+            },
+          },
+        })
+      : financials
+
+    const estimatedPowerKwc = refinedFinancials.estimatedPowerKwc
+    const computedRoiYears = data.estimatedROIYears ?? refinedFinancials.estimatedRoiYears
+    const computedAutoconsumption = data.autoconsumptionRate ?? refinedFinancials.autoconsumptionRate
+    const computedSavings = data.estimatedSavings ?? refinedFinancials.revenueEstimatePerYear
+
     let existingSessionLead: {
       id: string
       status: string | null
@@ -603,12 +629,13 @@ export async function POST(request: NextRequest) {
         ...(data.qualificationMetadata ?? {}),
         ...adminAlertTrackingMeta,
         allocation_mode: resolvedAllocationMode,
-        estimatedPanelCount: financials.estimatedPanelCount,
-        annualProductionKwh: financials.annualProductionKwh,
-        usableSurfaceM2: financials.usableSurfaceM2,
-        estimatedNetMarginEur: financials.estimatedInstallerMargin,
-        installerMarginPercent: financials.installerMarginPercent,
-        sizingLimiter: financials.sizingLimiter,
+        estimatedPanelCount: refinedFinancials.estimatedPanelCount,
+        annualProductionKwh: refinedFinancials.annualProductionKwh,
+        usableSurfaceM2: refinedFinancials.usableSurfaceM2,
+        estimatedNetMarginEur: refinedFinancials.estimatedInstallerMargin,
+        installerMarginPercent: refinedFinancials.installerMarginPercent,
+        sizingLimiter: refinedFinancials.sizingLimiter,
+        googleSolarRefined: Boolean(refinedFinancials.googleSolarRefined),
         verifications: {
           emailMx: verifications.emailMx,
           walloniaAddress: verifications.walloniaAddress,
