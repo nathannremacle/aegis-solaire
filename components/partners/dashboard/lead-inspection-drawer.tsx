@@ -70,7 +70,6 @@ import {
   isGoogleSolarUsable,
 } from "@/lib/google-solar"
 import { LeadGeoRadarMap } from "./lead-geo-radar-map"
-import { SolarRoof3DCard } from "@/components/solar/solar-roof-3d-card"
 import { downloadLeadVCard } from "./lib/vcard-export"
 import { DirectLeadPaymentModal } from "./modals/direct-lead-payment-modal"
 import { useLeadInspectionTimer } from "@/lib/client/partner-tracker"
@@ -78,7 +77,7 @@ import {
   AI_PROJECTION_BADGE_SHORT,
   AI_PROJECTION_EXPLANATION_BODY,
   AI_PROJECTION_EXPLANATION_TITLE,
-  getLeadImageItems,
+  getMarketplaceLeadImageItems,
 } from "@/lib/lead-images"
 
 interface LeadInspectionDrawerProps {
@@ -113,7 +112,7 @@ export function LeadInspectionDrawer({
   const [showMicroFeedback, setShowMicroFeedback] = React.useState(false)
   const [microFeedbackSent, setMicroFeedbackSent] = React.useState(false)
 
-  const roofImageItems = getLeadImageItems(lead)
+  const roofImageItems = getMarketplaceLeadImageItems(lead)
   const safeImageIndexHook =
     roofImageItems.length > 0 ? Math.min(activeImageIndex, roofImageItems.length - 1) : 0
 
@@ -770,9 +769,20 @@ export function LeadInspectionDrawer({
 
           {/* C. Estimation Financière, Rentabilité Client & Marge Installateur */}
           <div className="rounded-xl border border-border bg-secondary/50 p-3.5 flex flex-col gap-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <span className="text-xs font-bold text-foreground">Dimensionnement &amp; Rentabilité</span>
-              <span className="text-[11px] font-mono tabular-nums text-muted-foreground whitespace-nowrap">Wallonie 2026</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {financials.googleSolarRefined && (
+                  <span
+                    title={GOOGLE_SOLAR_ATTRIBUTION}
+                    className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap"
+                  >
+                    <Sun className="h-3 w-3 shrink-0" />
+                    <span>Vérifié Google Solar</span>
+                  </span>
+                )}
+                <span className="text-[11px] font-mono tabular-nums text-muted-foreground whitespace-nowrap">Wallonie 2026</span>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 pt-1.5 border-t border-border text-xs">
@@ -861,15 +871,34 @@ export function LeadInspectionDrawer({
 
           {/* D. Fiche Technique Déduite & Spécifications Structurées (Zéro Redondance) */}
           <div className="rounded-xl border border-border bg-secondary/20 p-4 flex flex-col gap-3.5 shadow-2xs">
-            <div className="flex items-center justify-between pb-2 border-b border-border/70">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/70">
               <span className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5 font-mono">
                 <Sliders className="h-3.5 w-3.5 text-primary" />
                 Spécifications du Dossier
               </span>
-              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
-                Audit Technique Vérifié
-              </span>
+              {hasGoogleSolar ? (
+                <span
+                  title={GOOGLE_SOLAR_ATTRIBUTION}
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200"
+                >
+                  <Sun className="h-3 w-3 shrink-0" />
+                  <span>Vérifié Google Solar</span>
+                </span>
+              ) : (
+                <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                  Audit Technique Vérifié
+                </span>
+              )}
             </div>
+
+            {hasGoogleSolar && googleSolar?.existingArrays.status === "detected" && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 flex items-center gap-2">
+                <AlertCircle className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                <span>
+                  Installation existante détectée sur la toiture — projet probable d&apos;extension ou de remplacement.
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               {/* Type de bien */}
@@ -901,9 +930,44 @@ export function LeadInspectionDrawer({
                   Surface toiture
                 </span>
                 <span className="font-mono font-semibold text-foreground text-xs mt-1 tabular-nums leading-snug">
-                  {roofSurfaceDisplay}
+                  {hasGoogleSolar && googleSolar?.wholeRoofAreaM2
+                    ? googleSolar.favorableRoofAreaM2 &&
+                      googleSolar.favorableRoofAreaM2 > 0 &&
+                      Math.round(googleSolar.favorableRoofAreaM2) < Math.round(googleSolar.wholeRoofAreaM2)
+                      ? `${Math.round(googleSolar.favorableRoofAreaM2)} m² favorables (${Math.round(googleSolar.wholeRoofAreaM2)} m² tot.)`
+                      : `${Math.round(googleSolar.wholeRoofAreaM2)} m² mesurés`
+                    : roofSurfaceDisplay}
                 </span>
               </div>
+
+              {/* Exposition & pente mesurées Google Solar */}
+              {hasGoogleSolar && googleSolar && (
+                <div className="flex flex-col p-2.5 rounded-lg bg-card border border-border/60">
+                  <span className="text-muted-foreground text-[11px] flex items-center gap-1.5 font-medium">
+                    <Compass className="h-3 w-3 text-primary shrink-0" />
+                    Exposition &amp; pente
+                  </span>
+                  <span className="font-mono font-semibold text-foreground text-xs mt-1 tabular-nums leading-snug">
+                    {googleSolar.dominantOrientationLabel ?? "Mesurée"}
+                    {googleSolar.dominantPitchDegrees != null
+                      ? ` · ${googleSolar.dominantPitchDegrees}°`
+                      : ""}
+                  </span>
+                </div>
+              )}
+
+              {/* Productible AC mesuré Google Solar */}
+              {hasGoogleSolar && googleSolar?.estimatedAnnualAcKwhPerKwc != null && (
+                <div className="flex flex-col p-2.5 rounded-lg bg-card border border-border/60">
+                  <span className="text-muted-foreground text-[11px] flex items-center gap-1.5 font-medium">
+                    <Sun className="h-3 w-3 text-accent-solar shrink-0" />
+                    Productible mesuré
+                  </span>
+                  <span className="font-mono font-semibold text-foreground text-xs mt-1 tabular-nums leading-snug">
+                    ~{googleSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc/an
+                  </span>
+                </div>
+              )}
 
               {/* Décisionnaire */}
               <div className="flex flex-col p-2.5 rounded-lg bg-card border border-border/60">
@@ -1002,135 +1066,13 @@ export function LeadInspectionDrawer({
                 </p>
               </div>
             )}
-          </div>
 
-          {/* D1b. Relevé toiture 3D mesuré (Google Solar) */}
-          {hasGoogleSolar && googleSolar && (
-            <div className="rounded-xl border border-border bg-card p-3.5 flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                  <Sun className="h-4 w-4 text-accent-solar shrink-0" />
-                  <span>Relevé toiture 3D (mesuré)</span>
-                </span>
-                {googleSolar.existingArrays.status === "none_detected" ? (
-                  <span className="rounded px-2 py-0.5 text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
-                    Aucun panneau existant détecté
-                  </span>
-                ) : googleSolar.existingArrays.status === "detected" ? (
-                  <span className="rounded px-2 py-0.5 text-[10px] font-semibold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
-                    Panneaux existants à vérifier (extension)
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <div className="rounded-lg border border-border/60 bg-secondary/35 p-2 flex flex-col gap-0.5">
-                  <span className="text-[10px] text-muted-foreground">Surface 3D</span>
-                  <span className="text-xs font-bold font-mono tabular-nums text-foreground">
-                    {googleSolar.favorableRoofAreaM2 &&
-                    googleSolar.favorableRoofAreaM2 > 0 &&
-                    googleSolar.favorableRoofAreaM2 < googleSolar.wholeRoofAreaM2!
-                      ? `${Math.round(googleSolar.favorableRoofAreaM2)} m² favorables`
-                      : `${Math.round(googleSolar.wholeRoofAreaM2!)} m²`}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                    {googleSolar.favorableRoofAreaM2 &&
-                    googleSolar.favorableRoofAreaM2 > 0 &&
-                    googleSolar.favorableRoofAreaM2 < googleSolar.wholeRoofAreaM2!
-                      ? `Total ${Math.round(googleSolar.wholeRoofAreaM2!)} m²`
-                      : googleSolar.maxArrayAreaM2
-                        ? `Utile ${Math.round(googleSolar.maxArrayAreaM2)} m²`
-                        : "Mesurée"}
-                  </span>
-                </div>
-
-                <div className="rounded-lg border border-border/60 bg-secondary/35 p-2 flex flex-col gap-0.5">
-                  <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                    <Compass className="h-3 w-3 text-primary shrink-0" />
-                    Orientation
-                  </span>
-                  <span className="text-xs font-bold text-foreground">
-                    {googleSolar.dominantOrientationLabel ?? "—"}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                    {googleSolar.dominantPitchDegrees != null
-                      ? `Pente ${googleSolar.dominantPitchDegrees}°`
-                      : "—"}
-                  </span>
-                </div>
-
-                <div className="rounded-lg border border-border/60 bg-secondary/35 p-2 flex flex-col gap-0.5">
-                  <span className="text-[10px] text-muted-foreground">Potentiel max 480 Wc</span>
-                  <span className="text-xs font-bold font-mono tabular-nums text-foreground">
-                    {googleSolar.estimatedMaxPowerKwc != null
-                      ? `${googleSolar.estimatedMaxPowerKwc.toFixed(1).replace(".", ",")} kWc`
-                      : "—"}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                    {googleSolar.estimatedMaxPanels480Wc != null
-                      ? `${googleSolar.estimatedMaxPanels480Wc} panneaux`
-                      : "—"}
-                  </span>
-                </div>
-
-                <div className="rounded-lg border border-border/60 bg-secondary/35 p-2 flex flex-col gap-0.5">
-                  <span className="text-[10px] text-muted-foreground">Productible AC</span>
-                  <span className="text-xs font-bold font-mono tabular-nums text-foreground">
-                    {googleSolar.maxSunshineHoursPerYear != null
-                      ? `${googleSolar.maxSunshineHoursPerYear.toLocaleString("fr-BE")} h/an`
-                      : "—"}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                    {googleSolar.estimatedAnnualAcKwhPerKwc != null
-                      ? `~${googleSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc`
-                      : "—"}
-                  </span>
-                </div>
-              </div>
-
-              {googleSolar.visuals?.has3dModel ? (
-                <SolarRoof3DCard
-                  leadId={lead.id}
-                  visuals={googleSolar.visuals}
-                  canViewAerial={Boolean(isPurchased && googleSolar.visuals.hasAerialTexture)}
-                  dominantAzimuthDegrees={googleSolar.dominantAzimuthDegrees}
-                />
-              ) : googleSolar.visuals?.fluxAnonymizedUrl ? (
-                <div className="rounded-lg border border-border/60 bg-secondary/25 p-2.5 flex flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-[11px] font-semibold text-foreground">
-                      Carte thermique d&apos;ensoleillement (toiture isolée)
-                    </span>
-                    <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                      {googleSolar.visuals.fluxMinKwh && googleSolar.visuals.fluxMaxKwh
-                        ? `${googleSolar.visuals.fluxMinKwh} → ${googleSolar.visuals.fluxMaxKwh} kWh/kW/an`
-                        : "Adresse protégée avant déblocage"}
-                    </span>
-                  </div>
-                  <div className="relative rounded-md overflow-hidden border border-border aspect-[3/2] bg-secondary">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={googleSolar.visuals.fluxAnonymizedUrl}
-                      alt="Carte thermique d'ensoleillement de la toiture isolée"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">
-                    Toiture isolée — adresse protégée avant déblocage · Flèche Nord en haut à droite
-                  </span>
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border/60 text-[10px] text-muted-foreground">
-                <span>
-                  {googleSolar.roofSegmentsCount > 0
-                    ? `${googleSolar.roofSegmentsCount} pan${googleSolar.roofSegmentsCount > 1 ? "s" : ""} de toiture analysé${googleSolar.roofSegmentsCount > 1 ? "s" : ""}`
-                    : "Modèle 3D toiture"}
-                </span>
+            {hasGoogleSolar && (
+              <div className="flex items-center justify-end pt-1 border-t border-border/60 text-[10px] text-muted-foreground">
                 <span>{GOOGLE_SOLAR_ATTRIBUTION}</span>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* D2. Niveau factuel de vérification (Vérifié vs Plausible — transparence totale) */}
           {(() => {
@@ -1241,12 +1183,6 @@ export function LeadInspectionDrawer({
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 <span>Adresse exacte du chantier (numéro et rue)</span>
               </li>
-              {googleSolar?.visuals?.hasPrivateAerial && (
-                <li className="flex items-center gap-2 text-foreground">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                  <span>Vue Sunroof HD, calepinage interactif &amp; accès 3D Google Earth</span>
-                </li>
-              )}
               <li className="flex items-center gap-2 text-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 <span>Export vCard en 1 clic + intégration directe dans votre CRM</span>
@@ -1311,31 +1247,6 @@ export function LeadInspectionDrawer({
                   <span className="text-foreground truncate">{lead.site_address || `${location.city} (${location.postalCode})`}</span>
                 </div>
               </div>
-
-              {googleSolar?.visuals?.hasPrivateAerial && (
-                <div className="rounded-lg border border-border bg-card p-2.5 flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
-                      <Camera className="h-3.5 w-3.5 text-primary shrink-0" />
-                      <span>Vue aérienne de contrôle (débloquée)</span>
-                    </span>
-                    <span className="text-[10px] font-mono text-muted-foreground">
-                      Contour 3D + repère
-                    </span>
-                  </div>
-                  <div className="relative rounded-md overflow-hidden border border-border aspect-[3/2] bg-secondary">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`/api/solar/aerial/${lead.id}?v=${encodeURIComponent(googleSolar.visuals.generatedAt)}`}
-                      alt="Vue aérienne de la toiture avec contour 3D"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <span className="text-[10px] text-muted-foreground">
-                    {GOOGLE_SOLAR_ATTRIBUTION}
-                  </span>
-                </div>
-              )}
             </div>
           )}
 

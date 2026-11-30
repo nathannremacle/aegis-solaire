@@ -182,6 +182,19 @@ export function getLeadImageItems(leadOrMeta: unknown): LeadImageItem[] {
   })
 }
 
+export function isGoogleSolarFluxImageUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== "string") return false
+  return /\/solar-flux-\d+\.png(\?|$)/i.test(url.trim())
+}
+
+/**
+ * Retourne la liste ordonnée des images destinées à la marketplace partenaires et aux e-mails,
+ * en excluant les anciennes cartes thermiques Google Solar (`solar-flux-*.png`).
+ */
+export function getMarketplaceLeadImageItems(leadOrMeta: unknown): LeadImageItem[] {
+  return getLeadImageItems(leadOrMeta).filter((item) => !isGoogleSolarFluxImageUrl(item.url))
+}
+
 /**
  * Retourne l'élément image principal (index 0) avec son type, ou null s'il n'y a aucune image.
  */

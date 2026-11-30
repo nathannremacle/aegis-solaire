@@ -19,6 +19,7 @@ import {
   SOLAR_CONSTANTS,
 } from "./solar-assumptions"
 import { resolveLeadBatteryInterest } from "./lead-display-helpers"
+import { extractGoogleSolarFromMetadata, isGoogleSolarUsable } from "./google-solar"
 
 // Prix de référence unitaire moyen constaté sur les recharges installateurs (3 crédits = 29,50 € HTVA)
 export const REFERENCE_CREDIT_PRICE_EUR = CREDIT_UNIT_PRICE_EUR
@@ -52,6 +53,12 @@ export interface FinancialEstimates {
   dataQuality: "complete" | "partial"
   includesBattery: boolean
   includesEv: boolean
+  googleSolarRefined?: boolean
+  specificYieldKwhPerKwc?: number
+  measuredRoofAreaM2?: number | null
+  measuredFavorableAreaM2?: number | null
+  measuredOrientationLabel?: string | null
+  measuredPitchDegrees?: number | null
 }
 
 /**
@@ -492,6 +499,49 @@ export function calculateMarketplaceFinancials(lead: {
   const dataQuality: "complete" | "partial" =
     rawArea > 0 && rawAnnualBill > 0 ? "complete" : "partial"
 
+  const googleSolar = extractGoogleSolarFromMetadata({
+    qualification_metadata: lead.qualificationMetadata,
+  })
+  const normSurfaceType = (lead.surfaceType || "").trim().toLowerCase()
+  const useGoogleSolar =
+    isGoogleSolarUsable(googleSolar) && (!normSurfaceType || normSurfaceType === "toiture")
+
+  const measuredWholeRoofAreaM2 =
+    useGoogleSolar && googleSolar?.wholeRoofAreaM2 && googleSolar.wholeRoofAreaM2 > 0
+      ? Math.round(googleSolar.wholeRoofAreaM2)
+      : null
+  const measuredFavorableAreaM2 =
+    useGoogleSolar && googleSolar?.favorableRoofAreaM2 && googleSolar.favorableRoofAreaM2 > 0
+      ? Math.round(googleSolar.favorableRoofAreaM2)
+      : null
+  const measuredMaxPowerKwc =
+    useGoogleSolar && googleSolar
+      ? googleSolar.estimatedFavorablePowerKwc && googleSolar.estimatedFavorablePowerKwc > 0
+        ? googleSolar.estimatedFavorablePowerKwc
+        : googleSolar.estimatedMaxPowerKwc && googleSolar.estimatedMaxPowerKwc > 0
+          ? googleSolar.estimatedMaxPowerKwc
+          : undefined
+      : undefined
+  const measuredSpecificYield =
+    useGoogleSolar &&
+    googleSolar?.estimatedAnnualAcKwhPerKwc &&
+    googleSolar.estimatedAnnualAcKwhPerKwc > 0
+      ? googleSolar.estimatedAnnualAcKwhPerKwc
+      : undefined
+
+  if (useGoogleSolar) {
+    normalizedSurfaceAreaM2 =
+      measuredFavorableAreaM2 ?? measuredWholeRoofAreaM2 ?? normalizedSurfaceAreaM2
+  }
+
+  const googleSolarSummaryFields = {
+    googleSolarRefined: Boolean(useGoogleSolar),
+    measuredRoofAreaM2: measuredWholeRoofAreaM2,
+    measuredFavorableAreaM2,
+    measuredOrientationLabel: useGoogleSolar ? (googleSolar?.dominantOrientationLabel ?? null) : null,
+    measuredPitchDegrees: useGoogleSolar ? (googleSolar?.dominantPitchDegrees ?? null) : null,
+  }
+
   if (isB2C) {
     const b2cCalc = calculateB2CSolarROI({
       annualBill: normalizedAnnualBill,
@@ -503,6 +553,14 @@ export function calculateMarketplaceFinancials(lead: {
       householdSize: signals.householdSize,
       hasBattery: signals.hasBattery,
       hasEv: signals.hasEv,
+      ...(useGoogleSolar
+        ? {
+            googleSolarMaxPowerKwc: measuredMaxPowerKwc,
+            googleSolarSpecificYieldKwhPerKwc: measuredSpecificYield,
+            googleSolarFavorableAreaM2: measuredFavorableAreaM2 ?? undefined,
+            googleSolarIsFlatRoof: googleSolar?.isFlatRoofDetected ?? false,
+          }
+        : {}),
     })
 
     // Marge nette chantier installateur résidentiel en Wallonie (~34 % sur devis HTVA, coûts directs inclus)
@@ -519,6 +577,7 @@ export function calculateMarketplaceFinancials(lead: {
       normalizedAnnualBill,
       estimatedAnnualConsumptionKwh: b2cCalc.estimatedConsumptionKwh,
       annualProductionKwh: b2cCalc.annualProductionKwh,
+      specificYieldKwhPerKwc: b2cCalc.specificYieldKwhPerKwc,
       autoconsumptionRate: b2cCalc.autoconsumptionRate,
       selfConsumedKwh: b2cCalc.selfConsumedKwh,
       injectedKwh: b2cCalc.injectedKwh,
@@ -543,6 +602,7 @@ export function calculateMarketplaceFinancials(lead: {
       dataQuality,
       includesBattery: signals.hasBattery,
       includesEv: signals.hasEv,
+      ...googleSolarSummaryFields,
     }
   } else {
     const b2bCalc = calculateB2BSolarROI({
@@ -550,6 +610,14 @@ export function calculateMarketplaceFinancials(lead: {
       surfaceType: (lead.surfaceType as "toiture" | "parking" | "friche") || "toiture",
       roofMaterial: signals.roofMaterial,
       annualElectricityBill: normalizedAnnualBill,
+      ...(useGoogleSolar
+        ? {
+            googleSolarMaxPowerKwc: measuredMaxPowerKwc,
+            googleSolarSpecificYieldKwhPerKwc: measuredSpecificYield,
+            googleSolarFavorableAreaM2: measuredFavorableAreaM2 ?? undefined,
+            googleSolarIsFlatRoof: googleSolar?.isFlatRoofDetected ?? false,
+          }
+        : {}),
     })
 
     // Marge nette chantier installateur B2B dégressive selon la taille (calibrée sur cas réels : 30–33 %)
@@ -567,6 +635,7 @@ export function calculateMarketplaceFinancials(lead: {
       normalizedAnnualBill,
       estimatedAnnualConsumptionKwh: b2bCalc.estimatedConsumptionKwh,
       annualProductionKwh: b2bCalc.annualProductionKwh,
+      specificYieldKwhPerKwc: b2bCalc.specificYieldKwhPerKwc,
       autoconsumptionRate: b2bCalc.autoconsumptionRate,
       selfConsumedKwh: b2bCalc.selfConsumedKwh,
       injectedKwh: b2bCalc.injectedKwh,
@@ -591,6 +660,7 @@ export function calculateMarketplaceFinancials(lead: {
       dataQuality,
       includesBattery: false,
       includesEv: signals.hasEv,
+      ...googleSolarSummaryFields,
     }
   }
 }

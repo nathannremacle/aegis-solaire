@@ -728,17 +728,31 @@ export function getLeadVerificationSummary(
   let roof3d: ChannelVerificationBadge | null = null
   const googleSolar = extractGoogleSolarFromMetadata(lead)
   if (isGoogleSolarUsable(googleSolar) && googleSolar.existingArrays.status !== "detected") {
-    const areaLabel = `${Math.round(googleSolar.wholeRoofAreaM2!)} m² mesurés`
+    const favorableArea =
+      typeof googleSolar.favorableRoofAreaM2 === "number" && googleSolar.favorableRoofAreaM2 > 0
+        ? Math.round(googleSolar.favorableRoofAreaM2)
+        : null
+    const wholeArea = Math.round(googleSolar.wholeRoofAreaM2!)
+    const areaLabel =
+      favorableArea && favorableArea < wholeArea
+        ? `${favorableArea} m² favorables (${wholeArea} m² tot.)`
+        : `${wholeArea} m² mesurés`
     const orientLabel = googleSolar.dominantOrientationLabel ?? "Orientation mesurée"
-    const powerLabel =
-      typeof googleSolar.estimatedMaxPowerKwc === "number" && googleSolar.estimatedMaxPowerKwc > 0
-        ? ` · max ${googleSolar.estimatedMaxPowerKwc.toFixed(1).replace(".", ",")} kWc`
+    const pitchLabel =
+      typeof googleSolar.dominantPitchDegrees === "number"
+        ? ` · ${googleSolar.dominantPitchDegrees}°`
         : ""
+    const yieldLabel =
+      typeof googleSolar.estimatedAnnualAcKwhPerKwc === "number" && googleSolar.estimatedAnnualAcKwhPerKwc > 0
+        ? ` · ~${googleSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc/an`
+        : ""
+    const qualitySuffix =
+      googleSolar.imageryQuality === "HIGH" ? " · Haute précision" : " · Précision standard"
     roof3d = {
-      tier: googleSolar.imageryQuality === "HIGH" ? "verified" : "plausible",
-      compactLabel: "Toiture 3D mesurée",
-      shortLabel: "Toiture analysée en 3D",
-      detailLabel: `${areaLabel} · ${orientLabel}${powerLabel}`,
+      tier: "verified",
+      compactLabel: "Vérifié Google Solar",
+      shortLabel: "Toiture vérifiée · Google Solar",
+      detailLabel: `${areaLabel} · ${orientLabel}${pitchLabel}${yieldLabel}${qualitySuffix}`,
     }
   }
 

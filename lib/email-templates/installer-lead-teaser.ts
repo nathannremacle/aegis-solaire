@@ -24,7 +24,9 @@ import {
   AI_PROJECTION_BADGE_SHORT,
   AI_PROJECTION_EMAIL_CAPTION,
   getLeadImages,
+  getMarketplaceLeadImageItems,
   getPrimaryLeadImageItem,
+  isGoogleSolarFluxImageUrl,
 } from "@/lib/lead-images"
 import {
   extractGoogleSolarFromMetadata,
@@ -547,7 +549,7 @@ export function renderInstallerLeadTeaserEmail(data: InstallerLeadTeaserData): {
     ...(hasGoogleSolar && googleSolar
       ? [
           {
-            label: "Relevé toiture 3D",
+            label: "Vérifié Google Solar",
             value: formatGoogleSolarCompactSpec(googleSolar),
           },
         ]
@@ -629,19 +631,27 @@ export function renderInstallerLeadTeaserEmail(data: InstallerLeadTeaserData): {
     })
     .join("")
 
+  const safeLeadImages = getMarketplaceLeadImageItems(data.lead)
+  const safeRoofImageUrl =
+    data.lead.roofImageUrl && !isGoogleSolarFluxImageUrl(data.lead.roofImageUrl)
+      ? data.lead.roofImageUrl
+      : (safeLeadImages[0]?.url ?? null)
+
   const resolvedRoofImagesCount =
     typeof data.lead.roofImagesCount === "number"
       ? data.lead.roofImagesCount
-      : data.lead.roofImageUrl
-        ? Math.max(1, getLeadImages(data.lead).length)
+      : safeRoofImageUrl
+        ? Math.max(1, getLeadImages(data.lead).filter((u) => !isGoogleSolarFluxImageUrl(u)).length)
         : 0
   const extraRoofImagesCount =
-    data.lead.roofImageUrl && resolvedRoofImagesCount > 1
+    safeRoofImageUrl && resolvedRoofImagesCount > 1
       ? resolvedRoofImagesCount - 1
       : 0
   const isPrimaryAiProjection = Boolean(
-    data.lead.roofImageUrl &&
-      (data.lead.roofImageIsAiProjection ?? getPrimaryLeadImageItem(data.lead)?.isAiProjection)
+    safeRoofImageUrl &&
+      (isGoogleSolarFluxImageUrl(data.lead.roofImageUrl)
+        ? safeLeadImages[0]?.isAiProjection
+        : (data.lead.roofImageIsAiProjection ?? getPrimaryLeadImageItem(data.lead)?.isAiProjection))
   )
 
   // Version texte brut sobre et structurée
@@ -856,9 +866,9 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
                     </h2>
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse;">
                       <tr>
-                        ${data.lead.roofImageUrl ? `
+                        ${safeRoofImageUrl ? `
                         <td class="photo-cell" width="42%" style="width: 42%; padding-right: 15px; vertical-align: top;">
-                          <img src="${escapeHtml(data.lead.roofImageUrl)}" alt="Façade du bâtiment concerné par le projet" width="230" style="display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 7px; border: 1px solid #e2eaf0;" />
+                          <img src="${escapeHtml(safeRoofImageUrl)}" alt="Façade du bâtiment concerné par le projet" width="230" style="display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 7px; border: 1px solid #e2eaf0;" />
                           ${
                             isPrimaryAiProjection
                               ? `<p style="margin: 6px 0 0 0; padding: 5px 8px; background-color: #fff5df; border-left: 3px solid #d69729; border-radius: 0 5px 5px 0; font-size: 11px; line-height: 1.4; color: #684916;">

@@ -73,6 +73,8 @@ const addressSpw = loadTs("lib/address-spw.ts")
 const googleSolar = loadTs("lib/google-solar.ts")
 const googleSolarLayers = loadTs("lib/google-solar-layers.ts")
 const solar3dTypes = loadTs("lib/solar-3d-types.ts")
+const leadImages = loadTs("lib/lead-images.ts")
+const googleSolarAnnouncement = loadTs("lib/email-templates/installer-google-solar-announcement.ts")
 
 test("Téléphone BE/FR : rejette +32470102030 et toutes les suites/répétitions factices", () => {
   const fakeNumbers = [
@@ -1453,7 +1455,8 @@ test("Google Solar Lot 1 : orientation, recalage 480 Wc/AC, toit plat B2B, DETEC
   })
   assert.ok(solarSummary.roof3d)
   assert.equal(solarSummary.roof3d.tier, "verified")
-  assert.match(solarSummary.roof3d.detailLabel, /68 m² mesurés/)
+  assert.equal(solarSummary.roof3d.compactLabel, "Vérifié Google Solar")
+  assert.match(solarSummary.roof3d.detailLabel, /42 m² favorables \(68 m² tot\.\)/)
   const devJargonRegex = /\b(otp|lookup|mx|mod\s?97|modulo|icar|syntax|rebond)\b/i
   for (const lbl of [
     solarSummary.roof3d.compactLabel,
@@ -1494,9 +1497,9 @@ test("Google Solar Lot 1 : orientation, recalage 480 Wc/AC, toit plat B2B, DETEC
   }
 
   const teaserWithSolar = installerTeaser.renderInstallerLeadTeaserEmail(baseLeadInput)
-  assert.match(teaserWithSolar.html, /Relevé toiture 3D/)
+  assert.match(teaserWithSolar.html, /Vérifié Google Solar/)
   assert.match(teaserWithSolar.html, /Source: Includes solar data from Google/)
-  assert.match(teaserWithSolar.text, /Relevé toiture 3D/)
+  assert.match(teaserWithSolar.text, /Vérifié Google Solar/)
   assert.match(teaserWithSolar.text, /Source: Includes solar data from Google/)
 
   const teaserWithoutSolar = installerTeaser.renderInstallerLeadTeaserEmail({
@@ -1504,7 +1507,7 @@ test("Google Solar Lot 1 : orientation, recalage 480 Wc/AC, toit plat B2B, DETEC
     lead: { ...baseLeadInput.lead, qualificationMetadata: {} },
   })
   assert.equal(/Source: Includes solar data from Google/.test(teaserWithoutSolar.html), false)
-  assert.equal(/Relevé toiture 3D/.test(teaserWithoutSolar.html), false)
+  assert.equal(/Vérifié Google Solar/.test(teaserWithoutSolar.html), false)
 })
 
 test("Google Solar Lot 2 : calibration pan favorable (158 m² total / 72 m² SE vs 65 m² déclarés), isolation masque BFS et rendu PNG", () => {
@@ -1843,6 +1846,147 @@ test("Google Solar Sunroof HD : utmToLatLng, clipping mitoyenneté, palettes Iro
   assert.equal(privateGeo.panelCorners.length, 1)
   assert.equal(privateGeo.panelCorners[0].length, 4)
 })
+
+test("Affinage Google Solar : calculs kWc/marge/ROI, badge Vérifié Google Solar, filtrage flux et e-mail annonce", () => {
+  // 1. Invariance sans Google Solar
+  const baselineB2C = pricing.calculateMarketplaceFinancials({
+    segment: "B2C",
+    surfaceArea: 65,
+    surfaceType: "toiture",
+    annualBill: 3200,
+    creditCost: 3,
+    qualificationMetadata: {},
+  })
+  assert.equal(baselineB2C.googleSolarRefined, false)
+  assert.equal(baselineB2C.normalizedSurfaceAreaM2, 65)
+
+  // 2. Affinage B2C avec Google Solar (toiture partiellement exploitable + productible mesuré)
+  const googleMeta = {
+    verifications: {
+      googleSolar: {
+        status: "ok",
+        checkedAt: "2026-11-30T10:00:00Z",
+        imageryQuality: "MEDIUM",
+        imageryDate: "2025-05-01",
+        wholeRoofAreaM2: 72,
+        favorableRoofAreaM2: 34,
+        groundFootprintM2: 60,
+        maxArrayAreaM2: 26,
+        maxArrayPanelsCount: 14,
+        googlePanelCapacityWatts: 400,
+        estimatedMaxPowerKwc: 7.2,
+        estimatedFavorablePowerKwc: 4.3,
+        estimatedMaxPanels480Wc: 9,
+        maxSunshineHoursPerYear: 1090,
+        estimatedAnnualAcKwhPerKwc: 945,
+        isFlatRoofDetected: false,
+        dominantAzimuthDegrees: 215,
+        dominantPitchDegrees: 32,
+        dominantOrientationLabel: "Sud-Ouest",
+        roofSegmentsCount: 2,
+        topSegments: [],
+        existingArrays: { status: "none_detected", count: 0, latestCaptureDate: null },
+        surfaceMismatchFlag: "coherent",
+        attribution: "Source: Includes solar data from Google",
+      },
+    },
+  }
+
+  const refinedB2C = pricing.calculateMarketplaceFinancials({
+    segment: "B2C",
+    surfaceArea: 65,
+    surfaceType: "toiture",
+    annualBill: 3200,
+    creditCost: 3,
+    qualificationMetadata: googleMeta,
+  })
+  assert.equal(refinedB2C.googleSolarRefined, true)
+  assert.equal(refinedB2C.normalizedSurfaceAreaM2, 34)
+  assert.equal(refinedB2C.specificYieldKwhPerKwc, 945)
+  assert.ok(refinedB2C.estimatedPowerKwc <= 4.32, "La puissance doit être plafonnée par les pans favorables Google Solar")
+  assert.ok(refinedB2C.estimatedPowerKwc < baselineB2C.estimatedPowerKwc)
+  assert.equal(refinedB2C.annualProductionKwh, Math.round(refinedB2C.estimatedPowerKwc * 945))
+  assert.ok(refinedB2C.estimatedInstallerMargin < baselineB2C.estimatedInstallerMargin)
+
+  // 3. Affinage B2B avec Google Solar
+  const baselineB2B = pricing.calculateMarketplaceFinancials({
+    segment: "B2B",
+    surfaceArea: 850,
+    surfaceType: "toiture",
+    annualBill: 45000,
+    creditCost: 9,
+    qualificationMetadata: {},
+  })
+  const refinedB2B = pricing.calculateMarketplaceFinancials({
+    segment: "B2B",
+    surfaceArea: 850,
+    surfaceType: "toiture",
+    annualBill: 45000,
+    creditCost: 9,
+    qualificationMetadata: {
+      verifications: {
+        googleSolar: {
+          ...googleMeta.verifications.googleSolar,
+          wholeRoofAreaM2: 420,
+          favorableRoofAreaM2: 310,
+          estimatedMaxPowerKwc: 36,
+          estimatedFavorablePowerKwc: 28.8,
+          estimatedAnnualAcKwhPerKwc: 890,
+        },
+      },
+    },
+  })
+  assert.equal(refinedB2B.googleSolarRefined, true)
+  assert.equal(refinedB2B.normalizedSurfaceAreaM2, 310)
+  assert.equal(refinedB2B.specificYieldKwhPerKwc, 890)
+  assert.ok(refinedB2B.estimatedPowerKwc <= 28.8)
+  assert.ok(refinedB2B.estimatedPowerKwc < baselineB2B.estimatedPowerKwc)
+
+  // 4. Badge Vérifié Google Solar (HIGH et MEDIUM passent en verified)
+  const verif = display.getLeadVerificationSummary({
+    segment: "B2C",
+    postal_code: "5000",
+    qualification_metadata: googleMeta,
+  })
+  assert.ok(verif.roof3d)
+  assert.equal(verif.roof3d.tier, "verified")
+  assert.equal(verif.roof3d.compactLabel, "Vérifié Google Solar")
+  assert.equal(verif.roof3d.shortLabel, "Toiture vérifiée · Google Solar")
+
+  // 5. Filtrage strict des anciennes cartes thermiques solar-flux-*.png de la marketplace
+  assert.equal(
+    leadImages.isGoogleSolarFluxImageUrl("https://cdn.example.com/leads/abc/solar-flux-1796050.png"),
+    true
+  )
+  assert.equal(leadImages.isGoogleSolarFluxImageUrl("https://cdn.example.com/leads/abc/streetview.jpg"), false)
+  const filteredItems = leadImages.getMarketplaceLeadImageItems({
+    qualification_metadata: {
+      roof_images: [
+        "https://cdn.example.com/leads/abc/solar-flux-1796050.png",
+        "https://cdn.example.com/leads/abc/facade-real.jpg",
+      ],
+    },
+  })
+  assert.equal(filteredItems.length, 1)
+  assert.equal(filteredItems[0].url, "https://cdn.example.com/leads/abc/facade-real.jpg")
+
+  // 6. E-mail d'annonce Google Solar : design tokens, attribution, visuels IA et anonymat
+  const announcement = googleSolarAnnouncement.renderInstallerGoogleSolarAnnouncementEmail({
+    partnerCompanyName: "Installateur Test SPRL",
+  })
+  assert.match(announcement.subject, /Google Solar/)
+  assert.ok(announcement.html.includes("Vérifié Google Solar"))
+  assert.ok(announcement.html.includes("Source: Includes solar data from Google"))
+  assert.ok(announcement.html.includes("google-logo.png"))
+  assert.ok(announcement.html.includes("google-solar-official-example.jpg"))
+  assert.ok(announcement.html.includes("hero-google-solar-precision.jpg"))
+  assert.ok(announcement.html.includes("visual-before-after-sizing.jpg"))
+  assert.equal(/<code[\s>]/i.test(announcement.html), false, "Aucun tag <code> brut autorisé dans l'e-mail")
+  const bodyWithoutLegalFooter = announcement.html.split("Plateforme éditée par")[0]
+  assert.equal(/\b(Nathan|Fabrice)\b/i.test(bodyWithoutLegalFooter), false, "Anonymat strict requis hors pied légal")
+  assert.equal(/\b(Nathan|Fabrice)\b/i.test(announcement.text), false, "Anonymat strict requis dans la version texte")
+})
+
 
 
 

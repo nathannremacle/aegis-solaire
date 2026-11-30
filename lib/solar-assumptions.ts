@@ -4,7 +4,7 @@
  *
  * Principes d'ingénierie (Marché belge / wallon 2026) :
  * - Fin de la compensation ("compteur qui tourne à l'envers") en Wallonie depuis le 01/01/2024 :
- *   le surdimensionnement dégrade le ROI car le surplus injecté est valorisé ~0,045 €/kWh contre ~0,33 €/kWh autoconsommé.
+ *   le surdimensionnement dégrade le ROI car le surplus injecté est valorisé ~0,045 €/kWh contre ~0,35 €/kWh autoconsommé.
  * - Gisement solaire wallon réel : 920 kWh/kWc/an plein Sud 35° (moyenne réelle ~810 à 880 kWh/kWc/an selon orientation/inclinaison).
  * - Densité toiture réaliste tenant compte des zones de rive, cheminées, Velux, coupoles et espacements anti-ombrage :
  *   • Toiture inclinée résidentielle : ~7,5 m² bruts / kWc (~0,133 kWc/m²)
@@ -34,7 +34,7 @@ export const SOLAR_CONSTANTS = {
   B2B_FIXED_METER_FEES_HT: 650,
 
   /** B2C - Coût variable moyen de l'électricité résidentielle réseau évitée (€ TTC / kWh) */
-  B2C_ELECTRICITY_PRICE_TTC: 0.33,
+  B2C_ELECTRICITY_PRICE_TTC: 0.35,
 
   /** B2C - Redevances fixes annuelles compteur / réseau non évitables par le solaire (€ TTC / an) */
   B2C_FIXED_METER_FEES_TTC: 160,
@@ -42,6 +42,41 @@ export const SOLAR_CONSTANTS = {
   /** Facteur d'évitement carbone moyen du mix électrique belge (kg CO2 / kWh) */
   CO2_AVOIDED_KG_PER_KWH: 0.22,
 } as const
+
+/**
+ * Calcule le temps de retour sur investissement (payback) année par année
+ * en intégrant la dégradation linéaire annuelle des panneaux (-0,5 %/an) et l'OPEX éventuel.
+ */
+export function computeDegradedPaybackYears(params: {
+  investmentEur: number
+  year1GrossSavingsEur: number
+  annualOpexEur?: number
+  degradationRate?: number
+  maxYears?: number
+}): number {
+  const investment = Math.max(0, Number(params.investmentEur) || 0)
+  if (investment <= 0) return 0
+
+  const grossY1 = Math.max(0, Number(params.year1GrossSavingsEur) || 0)
+  const opex = Math.max(0, Number(params.annualOpexEur) || 0)
+  const deg = params.degradationRate ?? SOLAR_CONSTANTS.ANNUAL_DEGRADATION_RATE
+  const maxYears = params.maxYears ?? 30
+
+  if (grossY1 - opex <= 0) return maxYears
+
+  let cumulative = 0
+  for (let year = 1; year <= maxYears; year++) {
+    const yearlyGross = grossY1 * Math.pow(1 - deg, year - 1)
+    const yearlyNet = yearlyGross - opex
+    if (yearlyNet <= 0) return maxYears
+    if (cumulative + yearlyNet >= investment) {
+      return Math.round(((year - 1) + (investment - cumulative) / yearlyNet) * 10) / 10
+    }
+    cumulative += yearlyNet
+  }
+
+  return maxYears
+}
 
 /**
  * Calcule le facteur de productible selon l'orientation et le type de toiture
@@ -127,6 +162,10 @@ export type B2BCalculationInput = {
   roofMaterial?: string | null
   annualElectricityBill: number // € HT / an
   grd?: string
+  googleSolarMaxPowerKwc?: number
+  googleSolarSpecificYieldKwhPerKwc?: number
+  googleSolarFavorableAreaM2?: number
+  googleSolarIsFlatRoof?: boolean
 }
 
 export type B2BCalculationResult = {
@@ -136,6 +175,7 @@ export type B2BCalculationResult = {
   estimatedPanelCount: number
   estimatedConsumptionKwh: number
   annualProductionKwh: number
+  specificYieldKwhPerKwc: number
   autoconsumptionRate: number // % (ex: 71)
   selfConsumedKwh: number
   injectedKwh: number
@@ -160,9 +200,15 @@ export function calculateB2BSolarROI(input: B2BCalculationInput): B2BCalculation
     else surfaceM2 = 650
   }
 
-  // 2. Capacité maximale physique de la surface (kWc)
+  // 2. Capacité maximale physique de la surface (kWc), affinée par mesure 3D Google Solar si disponible
+  const hasGoogleSolarPowerCap =
+    typeof input.googleSolarMaxPowerKwc === "number" &&
+    Number.isFinite(input.googleSolarMaxPowerKwc) &&
+    input.googleSolarMaxPowerKwc > 0
   const kwcPerM2 = getUsableKwcPerM2("B2B", input.roofMaterial, input.surfaceType)
-  const maxRoofPowerKwc = Math.round(surfaceM2 * kwcPerM2 * 10) / 10
+  const maxRoofPowerKwc = hasGoogleSolarPowerCap
+    ? Math.round(input.googleSolarMaxPowerKwc! * 10) / 10
+    : Math.round(surfaceM2 * kwcPerM2 * 10) / 10
 
   // 3. Estimation de la consommation électrique réelle du site (kWh/an)
   const annualBill = Math.max(input.annualElectricityBill, 2500)
@@ -192,9 +238,15 @@ export function calculateB2BSolarROI(input: B2BCalculationInput): B2BCalculation
         : "balanced"
   const usableSurfaceM2 = Math.min(surfaceM2, Math.round(panelCount * 2.1))
 
-  // 5. Production annuelle (kWh) selon type de pose
+  // 5. Production annuelle (kWh) selon productible AC mesuré Google Solar ou type de pose
+  const hasGoogleSolarYield =
+    typeof input.googleSolarSpecificYieldKwhPerKwc === "number" &&
+    Number.isFinite(input.googleSolarSpecificYieldKwhPerKwc) &&
+    input.googleSolarSpecificYieldKwhPerKwc > 0
   const orientFactor = getOrientationAndTiltFactor(null, input.roofMaterial, input.surfaceType)
-  const yieldPerKwc = Math.round(SOLAR_CONSTANTS.BELGIUM_YIELD_KWH_PER_KWC * orientFactor)
+  const yieldPerKwc = hasGoogleSolarYield
+    ? Math.min(1150, Math.max(550, Math.round(input.googleSolarSpecificYieldKwhPerKwc!)))
+    : Math.round(SOLAR_CONSTANTS.BELGIUM_YIELD_KWH_PER_KWC * orientFactor)
   const annualProductionKwh = Math.round(installedPowerKwc * yieldPerKwc)
 
   // 6. Calcul du taux d'autoconsommation borné par la physique d'une PME (activité 5j/7 ou 6j/7)
@@ -232,7 +284,10 @@ export function calculateB2BSolarROI(input: B2BCalculationInput): B2BCalculation
   // Surcoût structurel acier & génie civil pour ombrières de parking
   if (input.surfaceType === "parking") {
     totalCapex = Math.round(totalCapex * 1.32)
-  } else if (input.roofMaterial === "plat_epdm") {
+  } else if (
+    input.roofMaterial === "plat_epdm" ||
+    (!input.roofMaterial && input.googleSolarIsFlatRoof && (!input.surfaceType || input.surfaceType === "toiture"))
+  ) {
     totalCapex = Math.round(totalCapex * 1.04) // Châssis aérodynamiques lestés
   }
 
@@ -246,9 +301,12 @@ export function calculateB2BSolarROI(input: B2BCalculationInput): B2BCalculation
   const annualOpex = totalCapex * 0.015
   const netAnnualSavings = Math.max(Math.round(grossSavings - annualOpex), 500)
 
-  // 9. Temps de retour sur investissement (ROI) réaliste
-  const rawRoi = totalCapex / netAnnualSavings
-  const estimatedRoiYears = Math.round(rawRoi * 10) / 10
+  // 9. Temps de retour sur investissement (ROI) réaliste avec dégradation annuelle (-0,5 %/an)
+  const estimatedRoiYears = computeDegradedPaybackYears({
+    investmentEur: totalCapex,
+    year1GrossSavingsEur: grossSavings,
+    annualOpexEur: annualOpex,
+  })
 
   // 10. Gain net cumulé sur 20 ans (intégrant la dégradation linéaire de 0.5%/an : facteur cumulé ~19.1)
   const totalNetCashflow20Y = grossSavings * 19.1 - annualOpex * 20 - totalCapex
@@ -264,7 +322,9 @@ export function calculateB2BSolarROI(input: B2BCalculationInput): B2BCalculation
 
   const sizingRationale =
     sizingLimiter === "roof"
-      ? `Limité par la surface exploitable (${usableSurfaceM2} m² utiles sur ${surfaceM2} m² bruts)`
+      ? hasGoogleSolarPowerCap
+        ? `Limité par la surface vérifiée Google Solar (${usableSurfaceM2} m² utiles sur ${surfaceM2} m² mesurés)`
+        : `Limité par la surface exploitable (${usableSurfaceM2} m² utiles sur ${surfaceM2} m² bruts)`
       : sizingLimiter === "balanced"
         ? `Équilibre optimal toiture & consommation (${panelCount} panneaux · ≈ ${Math.round(estimatedConsumptionKwh / 1000)} MWh/an)`
         : `Dimensionné sur la consommation diurne PME (≈ ${Math.round(estimatedConsumptionKwh / 1000)} MWh/an)`
@@ -276,6 +336,7 @@ export function calculateB2BSolarROI(input: B2BCalculationInput): B2BCalculation
     estimatedPanelCount: panelCount,
     estimatedConsumptionKwh,
     annualProductionKwh,
+    specificYieldKwhPerKwc: yieldPerKwc,
     autoconsumptionRate,
     selfConsumedKwh,
     injectedKwh,
@@ -307,6 +368,10 @@ export type B2CCalculationInput = {
   hasBattery: "oui" | "hesite" | "non" | boolean
   hasEv?: "oui" | "prevu" | "non" | boolean
   householdSize?: string | null
+  googleSolarMaxPowerKwc?: number
+  googleSolarSpecificYieldKwhPerKwc?: number
+  googleSolarFavorableAreaM2?: number
+  googleSolarIsFlatRoof?: boolean
 }
 
 export type B2CCalculationResult = {
@@ -315,6 +380,7 @@ export type B2CCalculationResult = {
   usableSurfaceM2: number
   estimatedConsumptionKwh: number
   annualProductionKwh: number
+  specificYieldKwhPerKwc: number
   autoconsumptionRate: number
   selfConsumedKwh: number
   injectedKwh: number
@@ -343,7 +409,7 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
   // 1. Estimation rigoureuse de la consommation annuelle du ménage (kWh/an)
   let consumptionKwh = input.consumptionKwh && input.consumptionKwh > 0 ? input.consumptionKwh : 0
   if (consumptionKwh <= 0) {
-    // On déduit la redevance fixe annuelle (~160 €/an) avant de diviser par le prix du kWh TTC (0,33 €)
+    // On déduit la redevance fixe annuelle (~160 €/an) avant de diviser par le prix du kWh TTC (0,35 €)
     const bill = Math.max(input.annualBill, 500)
     const variableBill = Math.max(bill * 0.82, bill - SOLAR_CONSTANTS.B2C_FIXED_METER_FEES_TTC)
     consumptionKwh = Math.round(variableBill / SOLAR_CONSTANTS.B2C_ELECTRICITY_PRICE_TTC)
@@ -355,8 +421,15 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
   }
 
   // 2. Capacité physique maximale de la toiture (kWc & nombre de panneaux 480 Wc)
+  const hasGoogleSolarPowerCap =
+    typeof input.googleSolarMaxPowerKwc === "number" &&
+    Number.isFinite(input.googleSolarMaxPowerKwc) &&
+    input.googleSolarMaxPowerKwc > 0
+
   let maxRoofKwc = 10
-  if (input.surfaceAreaM2 && input.surfaceAreaM2 > 0) {
+  if (hasGoogleSolarPowerCap) {
+    maxRoofKwc = input.googleSolarMaxPowerKwc!
+  } else if (input.surfaceAreaM2 && input.surfaceAreaM2 > 0) {
     const kwcPerM2 = getUsableKwcPerM2("B2C", input.roofMaterial, "toiture", input.propertyType)
     maxRoofKwc = Math.round(input.surfaceAreaM2 * kwcPerM2 * 10) / 10
   } else if (input.roofKwc && input.roofKwc > 0) {
@@ -365,7 +438,10 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
 
   const maxRoofPanels = Math.min(
     21,
-    Math.max(5, Math.floor((maxRoofKwc * 1000) / SOLAR_CONSTANTS.STANDARD_PANEL_POWER_WC))
+    Math.max(
+      hasGoogleSolarPowerCap ? 4 : 5,
+      Math.floor((maxRoofKwc * 1000) / SOLAR_CONSTANTS.STANDARD_PANEL_POWER_WC)
+    )
   )
 
   // 3. Dimensionnement dynamique strict : min(capacité physique toiture, besoin consommation)
@@ -389,10 +465,19 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
         : "balanced"
   const usableSurfaceM2 = Math.round(panelCount * 2.0)
 
-  // 4. Production annuelle réelle en Wallonie (kWh/an)
-  const annualProductionKwh = Math.round(
-    installedPowerKwc * SOLAR_CONSTANTS.BELGIUM_YIELD_KWH_PER_KWC * orientFactor
-  )
+  // 4. Production annuelle réelle en Wallonie (kWh/an), affinée par productible mesuré Google Solar
+  const hasGoogleSolarYield =
+    typeof input.googleSolarSpecificYieldKwhPerKwc === "number" &&
+    Number.isFinite(input.googleSolarSpecificYieldKwhPerKwc) &&
+    input.googleSolarSpecificYieldKwhPerKwc > 0
+  const specificYieldKwhPerKwc = hasGoogleSolarYield
+    ? Math.min(1150, Math.max(550, Math.round(input.googleSolarSpecificYieldKwhPerKwc!)))
+    : Math.round(SOLAR_CONSTANTS.BELGIUM_YIELD_KWH_PER_KWC * orientFactor)
+  const annualProductionKwh = hasGoogleSolarYield
+    ? Math.round(installedPowerKwc * specificYieldKwhPerKwc)
+    : Math.round(
+        installedPowerKwc * SOLAR_CONSTANTS.BELGIUM_YIELD_KWH_PER_KWC * orientFactor
+      )
 
   // 5. Modélisation physique du taux d'autoconsommation résidentiel (%)
   const prodToConsoRatio = annualProductionKwh / Math.max(consumptionKwh, 1)
@@ -437,7 +522,13 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
   let roofComplexityMultiplier = 1.0
   const roofLower = (input.roofMaterial || "").toLowerCase()
   if (roofLower.includes("ardoise")) roofComplexityMultiplier = 1.06 // Crochets ardoises spécifiques
-  else if (roofLower.includes("plat") || roofLower.includes("epdm")) roofComplexityMultiplier = 1.05 // Châssis lestés
+  else if (
+    roofLower.includes("plat") ||
+    roofLower.includes("epdm") ||
+    (!input.roofMaterial && input.googleSolarIsFlatRoof)
+  ) {
+    roofComplexityMultiplier = 1.05 // Châssis lestés
+  }
 
   let installCostHT = Math.round(
     (fixedCostHT + installedPowerKwc * variablePerKwcHT) * roofComplexityMultiplier
@@ -457,11 +548,11 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
   // TVA réduite 6% (standard rénovation résidentielle > 10 ans en Belgique)
   const totalNetCost = Math.round(totalNetCostHT * 1.06)
 
-  // 8. Amortissement (ROI) réaliste
-  // Intègre une légère hausse tendancielle de l'énergie / optimisation diurne (+8% en moyenne sur la période d'amortissement)
-  const effectiveAnnualReturnForPayback = Math.max(annualSavings * 1.06, 1)
-  const rawRoi = totalNetCost / effectiveAnnualReturnForPayback
-  const roiYears = Math.round(rawRoi * 10) / 10
+  // 8. Amortissement (ROI) réaliste sur coût réel TTC avec dégradation annuelle (-0,5 %/an)
+  const roiYears = computeDegradedPaybackYears({
+    investmentEur: totalNetCost,
+    year1GrossSavingsEur: annualSavings,
+  })
 
   const co2AvoidedTons =
     Math.round(annualProductionKwh * SOLAR_CONSTANTS.CO2_AVOIDED_KG_PER_KWH * 0.001 * 10) / 10
@@ -486,7 +577,9 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
 
   const sizingRationale =
     sizingLimiter === "roof"
-      ? `Plafonné par la surface utile toiture (${usableSurfaceM2} m² utiles)`
+      ? hasGoogleSolarPowerCap
+        ? `Plafonné par la toiture vérifiée Google Solar (${usableSurfaceM2} m² utiles)`
+        : `Plafonné par la surface utile toiture (${usableSurfaceM2} m² utiles)`
       : sizingLimiter === "balanced"
         ? `Équilibre optimal toiture & consommation (${panelCount} panneaux · ${consumptionKwh.toLocaleString("fr-BE")} kWh/an)`
         : `Calibré pour ${consumptionKwh.toLocaleString("fr-BE")} kWh/an (${finalAutoconsumptionRate}% autoconso.)`
@@ -497,6 +590,7 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
     usableSurfaceM2,
     estimatedConsumptionKwh: consumptionKwh,
     annualProductionKwh,
+    specificYieldKwhPerKwc,
     autoconsumptionRate: finalAutoconsumptionRate,
     selfConsumedKwh,
     injectedKwh,

@@ -46,6 +46,7 @@ import {
   Users2,
   ArrowRight,
   BatteryCharging,
+  Sun,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -62,7 +63,7 @@ import {
 } from "@/lib/credit-pricing"
 import { getProvinceDisplayLabel } from "@/lib/belgium-regions"
 import { isShowcaseOnlyLeadId } from "@/lib/regional-leads-catalog"
-import { getLeadImages, getLeadImageItems, type LeadImageItem } from "@/lib/lead-images"
+import { getMarketplaceLeadImageItems, type LeadImageItem } from "@/lib/lead-images"
 import {
   getLeadLocationInfo,
   formatRoundedCurrency,
@@ -183,7 +184,7 @@ function getCompactFreshnessLabel(label: string): string {
  * suivies des projections 3D ("Projection 3D"), en préservant l'ordre relatif.
  */
 function getOrderedLeadImageItems(lead: any): LeadImageItem[] {
-  const items = getLeadImageItems(lead)
+  const items = getMarketplaceLeadImageItems(lead)
   if (items.length <= 1) return items
   const realPhotos = items.filter((item) => !item.isAiProjection)
   const projections = items.filter((item) => item.isAiProjection)
@@ -1370,6 +1371,15 @@ export function MarketplaceFeedView({
                             <span>Batterie à étudier</span>
                           </span>
                         )}
+                        {hasMobileSolar && (
+                          <span
+                            title={mobileVerif.roof3d?.detailLabel || GOOGLE_SOLAR_ATTRIBUTION}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                          >
+                            <Sun className="h-3 w-3 shrink-0" />
+                            <span>Vérifié Google Solar</span>
+                          </span>
+                        )}
                         {mobileVerif.phone.compactLabel && (
                           <span
                             title={mobileVerif.phone.detailLabel || undefined}
@@ -1400,14 +1410,16 @@ export function MarketplaceFeedView({
                         <div>
                           <span className="text-[10px] text-muted-foreground block font-mono">TOITURE</span>
                           <span className="font-medium text-foreground truncate block">
-                            {surfaceArea > 0 ? `${surfaceArea} m² · ` : ""}{getRoofMaterialLabel(lead.roof_material)}
+                            {financials.normalizedSurfaceAreaM2 > 0 ? `${financials.normalizedSurfaceAreaM2} m² · ` : ""}{getRoofMaterialLabel(lead.roof_material)}
                           </span>
                           {hasMobileSolar && mobileSolar && (
                             <span
                               title={GOOGLE_SOLAR_ATTRIBUTION}
                               className="text-[10px] font-mono tabular-nums text-primary truncate block"
                             >
-                              3D · {Math.round(mobileSolar.wholeRoofAreaM2!)} m² · {mobileSolar.dominantOrientationLabel ?? "Mesuré"}
+                              {mobileSolar.dominantOrientationLabel ?? "Mesuré"}
+                              {mobileSolar.dominantPitchDegrees != null ? ` · ${mobileSolar.dominantPitchDegrees}°` : ""}
+                              {mobileSolar.estimatedAnnualAcKwhPerKwc ? ` · ~${mobileSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc` : ""}
                             </span>
                           )}
                         </div>
@@ -1678,6 +1690,15 @@ export function MarketplaceFeedView({
                                   <span>Batterie ?</span>
                                 </span>
                               )}
+                              {hasTableSolar && (
+                                <span
+                                  title={tableVerif.roof3d?.detailLabel || GOOGLE_SOLAR_ATTRIBUTION}
+                                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                >
+                                  <Sun className="h-2.5 w-2.5 shrink-0" />
+                                  <span>Vérifié Google Solar</span>
+                                </span>
+                              )}
                               {tableVerif.phone.compactLabel && (
                                 <span
                                   title={tableVerif.phone.detailLabel || undefined}
@@ -1718,7 +1739,7 @@ export function MarketplaceFeedView({
                           {/* Toiture & Surface */}
                           <td className="px-3.5 py-3 text-foreground">
                             <div className="font-mono tabular-nums font-semibold">
-                              {surfaceArea > 0 ? `${surfaceArea} m²` : "À dimensionner"}
+                              {financials.normalizedSurfaceAreaM2 > 0 ? `${financials.normalizedSurfaceAreaM2} m²` : "À dimensionner"}
                             </div>
                             <div className="text-[11px] text-muted-foreground truncate max-w-[150px]">
                               {getRoofMaterialLabel(lead.roof_material)}
@@ -1726,9 +1747,11 @@ export function MarketplaceFeedView({
                             {hasTableSolar && tableSolar && (
                               <div
                                 title={GOOGLE_SOLAR_ATTRIBUTION}
-                                className="text-[10px] font-mono tabular-nums text-primary truncate max-w-[170px]"
+                                className="text-[10px] font-mono tabular-nums text-primary truncate max-w-[175px]"
                               >
-                                3D · {Math.round(tableSolar.wholeRoofAreaM2!)} m² · {tableSolar.dominantOrientationLabel ?? "Mesuré"}
+                                {tableSolar.dominantOrientationLabel ?? "Mesuré"}
+                                {tableSolar.dominantPitchDegrees != null ? ` · ${tableSolar.dominantPitchDegrees}°` : ""}
+                                {tableSolar.estimatedAnnualAcKwhPerKwc ? ` · ~${tableSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc` : ""}
                               </div>
                             )}
                           </td>
@@ -2595,9 +2618,18 @@ function MarketplaceLeadCard({
             </span>
           </div>
 
-          {/* Ligne 3 : Batterie demandée & Vérifications SMS / E-mail mises en valeur (Lucide, zéro emoji) */}
-          {(batteryStatus === "oui" || batteryStatus === "hesite" || verifSummary.phone.compactLabel || verifSummary.email.compactLabel) && (
+          {/* Ligne 3 : Batterie demandée, Google Solar & Vérifications SMS / E-mail mises en valeur (Lucide, zéro emoji) */}
+          {(batteryStatus === "oui" || batteryStatus === "hesite" || hasCardSolar || verifSummary.phone.compactLabel || verifSummary.email.compactLabel) && (
             <div className="flex flex-wrap items-center gap-1.5">
+              {hasCardSolar && (
+                <div
+                  title={verifSummary.roof3d?.detailLabel || GOOGLE_SOLAR_ATTRIBUTION}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold whitespace-nowrap"
+                >
+                  <Sun className="h-3.5 w-3.5 shrink-0" />
+                  <span>Vérifié Google Solar</span>
+                </div>
+              )}
               {batteryStatus === "oui" && (
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent-solar/15 text-accent-solar border border-accent-solar/30 text-xs font-bold whitespace-nowrap">
                   <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
@@ -2675,7 +2707,9 @@ function MarketplaceLeadCard({
                   title={GOOGLE_SOLAR_ATTRIBUTION}
                   className="text-[10.5px] font-mono tabular-nums text-primary truncate block leading-tight"
                 >
-                  3D · {Math.round(cardSolar.wholeRoofAreaM2!)} m² · {cardSolar.dominantOrientationLabel ?? "Mesuré"}
+                  {cardSolar.dominantOrientationLabel ?? "Mesuré"}
+                  {cardSolar.dominantPitchDegrees != null ? ` · ${cardSolar.dominantPitchDegrees}°` : ""}
+                  {cardSolar.estimatedAnnualAcKwhPerKwc ? ` · ~${cardSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc` : ""}
                 </span>
               )}
             </div>

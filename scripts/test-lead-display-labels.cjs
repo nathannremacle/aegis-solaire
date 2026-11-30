@@ -18,6 +18,15 @@ function loadTs(relPath, mocks = {}) {
       if (name.startsWith("@/")) {
         return loadTs(name.slice(2) + ".ts", mocks)
       }
+      if (name.startsWith("./") || name.startsWith("../")) {
+        const resolved = path.resolve(path.dirname(fullPath), name)
+        const target = fs.existsSync(resolved + ".ts")
+          ? resolved + ".ts"
+          : fs.existsSync(resolved + ".tsx")
+            ? resolved + ".tsx"
+            : resolved
+        return loadTs(path.relative(path.join(__dirname, ".."), target), mocks)
+      }
       return require(name)
     },
   }

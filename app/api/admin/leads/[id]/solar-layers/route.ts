@@ -354,11 +354,9 @@ export async function POST(
     },
   }
 
-  // Attache la carte thermique anonymisée à la galerie si demandé explicitement ou si galerie vide
+  // N'attache la carte thermique à la galerie publique que sur demande explicite admin (jamais en automatique)
   const existingImages = getLeadImagesFromMetadata(nextMeta)
-  const shouldAttach =
-    requestedAttach === true ||
-    (requestedAttach !== false && existingImages.length === 0)
+  const shouldAttach = requestedAttach === true
 
   if (shouldAttach && existingImages.length < MAX_LEAD_IMAGES) {
     const withoutOldSolarFlux = existingImages.filter((u) => !/\/solar-flux-\d+\.png$/i.test(u))
