@@ -38,6 +38,7 @@ async function run() {
     "r.delrue@rdsystems.be",
     "philippe.defever@gmail.com",
     "peb@energytips.be",
+    "info@mposolution.com",
   ]
   for (const email of mustBeBlocked) {
     assert.ok(blacklist.has(email), `Adresse manquante de la liste noire : ${email}`)
