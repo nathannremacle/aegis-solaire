@@ -25,7 +25,7 @@ export async function GET() {
     const withPipeline = await admin
       .from("lead_purchases")
       .select(
-        "id, credits_spent, purchased_at, pipeline_status, notes, next_action_at, leads(id, first_name, last_name, email, phone, company, company_vat, province, segment, surface_type, surface_area, annual_electricity_bill, grd, project_details, message)"
+        "id, credits_spent, purchased_at, pipeline_status, notes, next_action_at, leads(id, first_name, last_name, email, phone, company, company_vat, province, city, postal_code, site_address, segment, surface_type, surface_area, roof_material, annual_electricity_bill, estimated_power_kwc, grd, project_details, message, qualification_metadata)"
       )
       .eq("partner_id", partner.id)
       .order("purchased_at", { ascending: false })
@@ -39,7 +39,7 @@ export async function GET() {
     const fallback = await admin
       .from("lead_purchases")
       .select(
-        "id, credits_spent, purchased_at, leads(id, first_name, last_name, email, phone, company, company_vat, province, segment, surface_type, surface_area, annual_electricity_bill, grd, project_details, message)"
+        "id, credits_spent, purchased_at, leads(id, first_name, last_name, email, phone, company, company_vat, province, city, postal_code, site_address, segment, surface_type, surface_area, roof_material, annual_electricity_bill, estimated_power_kwc, grd, project_details, message, qualification_metadata)"
       )
       .eq("partner_id", partner.id)
       .order("purchased_at", { ascending: false })

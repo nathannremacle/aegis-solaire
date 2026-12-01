@@ -31,6 +31,7 @@ import {
   Sparkles,
   Check,
   BatteryCharging,
+  Sun,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -45,6 +46,11 @@ import {
   resolveLeadBatteryInterest,
 } from "@/lib/lead-display-helpers"
 import { getLeadVerificationSummary } from "@/lib/lead-verification-display"
+import {
+  extractGoogleSolarFromMetadata,
+  GOOGLE_SOLAR_ATTRIBUTION,
+  isGoogleSolarUsable,
+} from "@/lib/google-solar"
 import { LeadInspectionDrawer } from "./lead-inspection-drawer"
 import { CrmInteractiveTour } from "./crm-interactive-tour"
 import { downloadLeadVCard, buildWhatsAppLink } from "./lib/vcard-export"
@@ -1059,6 +1065,8 @@ export function CrmPortfolioView({
               const batteryStatus = financials.includesBattery
                 ? "oui"
                 : resolveLeadBatteryInterest(item)
+              const mobileSolar = extractGoogleSolarFromMetadata(item)
+              const hasMobileSolar = isGoogleSolarUsable(mobileSolar)
 
               return (
                 <div
@@ -1086,6 +1094,15 @@ export function CrmPortfolioView({
                         >
                           {isB2B ? "B2B Débloqué" : "B2C Débloqué"}
                         </span>
+                        {hasMobileSolar && (
+                          <span
+                            title={GOOGLE_SOLAR_ATTRIBUTION}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                          >
+                            <Sun className="h-3 w-3 shrink-0" />
+                            <span>Vérifié Google Solar</span>
+                          </span>
+                        )}
                         {batteryStatus === "oui" && (
                           <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
                             <BatteryCharging className="h-3 w-3 shrink-0" />
@@ -1106,6 +1123,16 @@ export function CrmPortfolioView({
                       <p className="text-xs text-muted-foreground truncate">
                         {location.fullTitle} · {location.provinceLabel}
                       </p>
+                      {hasMobileSolar && mobileSolar && (
+                        <p
+                          title={GOOGLE_SOLAR_ATTRIBUTION}
+                          className="text-[10.5px] font-mono tabular-nums text-primary truncate mt-0.5"
+                        >
+                          {financials.normalizedSurfaceAreaM2} m² · {mobileSolar.dominantOrientationLabel ?? "Mesuré"}
+                          {mobileSolar.dominantPitchDegrees != null ? ` · ${mobileSolar.dominantPitchDegrees}°` : ""}
+                          {mobileSolar.estimatedAnnualAcKwhPerKwc ? ` · ~${mobileSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc` : ""}
+                        </p>
+                      )}
                     </div>
                     <div className="text-right shrink-0">
                       <span className="text-xl font-extrabold font-mono text-foreground tabular-nums">
@@ -1218,6 +1245,8 @@ export function CrmPortfolioView({
                   const batteryStatus = financials.includesBattery
                     ? "oui"
                     : resolveLeadBatteryInterest(item)
+                  const tableSolar = extractGoogleSolarFromMetadata(item)
+                  const hasTableSolar = isGoogleSolarUsable(tableSolar)
 
                   return (
                     <tr
@@ -1253,6 +1282,16 @@ export function CrmPortfolioView({
                       <td className="px-4 py-3 text-foreground">
                         <div className="font-semibold">{location.fullTitle}</div>
                         <div className="text-[11px] text-muted-foreground">{location.provinceLabel}</div>
+                        {hasTableSolar && tableSolar && (
+                          <div
+                            title={GOOGLE_SOLAR_ATTRIBUTION}
+                            className="text-[10px] font-mono tabular-nums text-primary truncate max-w-[195px]"
+                          >
+                            {financials.normalizedSurfaceAreaM2} m² · {tableSolar.dominantOrientationLabel ?? "Mesuré"}
+                            {tableSolar.dominantPitchDegrees != null ? ` · ${tableSolar.dominantPitchDegrees}°` : ""}
+                            {tableSolar.estimatedAnnualAcKwhPerKwc ? ` · ~${tableSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc` : ""}
+                          </div>
+                        )}
                       </td>
 
                       {/* Puissance */}
@@ -1265,18 +1304,29 @@ export function CrmPortfolioView({
                             kWc
                           </span>
                         </div>
-                        {batteryStatus === "oui" && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
-                            <BatteryCharging className="h-2.5 w-2.5 shrink-0" />
-                            <span>Batterie</span>
-                          </span>
-                        )}
-                        {batteryStatus === "hesite" && (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-secondary text-muted-foreground border border-border">
-                            <BatteryCharging className="h-2.5 w-2.5 shrink-0" />
-                            <span>Batterie ?</span>
-                          </span>
-                        )}
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {hasTableSolar && (
+                            <span
+                              title={GOOGLE_SOLAR_ATTRIBUTION}
+                              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                            >
+                              <Sun className="h-2.5 w-2.5 shrink-0" />
+                              <span>Vérifié Google Solar</span>
+                            </span>
+                          )}
+                          {batteryStatus === "oui" && (
+                            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
+                              <BatteryCharging className="h-2.5 w-2.5 shrink-0" />
+                              <span>Batterie</span>
+                            </span>
+                          )}
+                          {batteryStatus === "hesite" && (
+                            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold bg-secondary text-muted-foreground border border-border">
+                              <BatteryCharging className="h-2.5 w-2.5 shrink-0" />
+                              <span>Batterie ?</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Marge Estimée */}
@@ -1363,6 +1413,11 @@ export function CrmPortfolioView({
       )}
 
       {/* ── 3. Tiroir Latéral d'Inspection Rapide (Slide-over) ── */}
+      {filteredPurchases.some((item) => isGoogleSolarUsable(extractGoogleSolarFromMetadata(item))) && (
+        <p className="text-[11px] text-muted-foreground text-right">
+          {GOOGLE_SOLAR_ATTRIBUTION}
+        </p>
+      )}
       {selectedLeadForDrawer && (
         <LeadInspectionDrawer
           lead={selectedLeadForDrawer}
@@ -1626,6 +1681,8 @@ function CrmPortfolioCard({
   const batteryStatus = financials.includesBattery
     ? "oui"
     : resolveLeadBatteryInterest(item)
+  const cardSolar = extractGoogleSolarFromMetadata(item)
+  const hasCardSolar = isGoogleSolarUsable(cardSolar)
 
   // Trouver l'étape actuelle
   const currentStage =
@@ -1733,14 +1790,24 @@ function CrmPortfolioCard({
             </span>
           </p>
 
-          {(batteryStatus === "oui" || batteryStatus === "hesite") && (
+          {(hasCardSolar || batteryStatus === "oui" || batteryStatus === "hesite") && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {batteryStatus === "oui" ? (
+              {hasCardSolar && (
+                <span
+                  title={verifSummary.roof3d?.detailLabel || GOOGLE_SOLAR_ATTRIBUTION}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap"
+                >
+                  <Sun className="h-3.5 w-3.5 shrink-0" />
+                  <span>Vérifié Google Solar</span>
+                </span>
+              )}
+              {batteryStatus === "oui" && (
                 <span className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold bg-accent-solar/15 text-accent-solar border border-accent-solar/30">
                   <BatteryCharging className="h-3.5 w-3.5 shrink-0" />
                   <span>Batterie demandée</span>
                 </span>
-              ) : (
+              )}
+              {batteryStatus === "hesite" && (
                 <span className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-secondary text-foreground border border-border">
                   <BatteryCharging className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span>Batterie à étudier</span>
@@ -1853,6 +1920,16 @@ function CrmPortfolioCard({
                   <span>Toiture standard</span>
                 )}
               </span>
+              {hasCardSolar && cardSolar && (
+                <span
+                  title={GOOGLE_SOLAR_ATTRIBUTION}
+                  className="text-[10.5px] font-mono tabular-nums text-primary truncate block leading-tight"
+                >
+                  {cardSolar.dominantOrientationLabel ?? "Mesuré"}
+                  {cardSolar.dominantPitchDegrees != null ? ` · ${cardSolar.dominantPitchDegrees}°` : ""}
+                  {cardSolar.estimatedAnnualAcKwhPerKwc ? ` · ~${cardSolar.estimatedAnnualAcKwhPerKwc} kWh/kWc` : ""}
+                </span>
+              )}
             </div>
 
             {/* 4. Facture Élec */}
