@@ -285,6 +285,8 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
   const [hasCopiedLink, setHasCopiedLink] = useState(false)
   const hasTrackedStep5 = useRef(false)
   const hasCapturedDraft = useRef(false)
+  const isSubmittingRef = useRef(false)
+  const draftAbortRef = useRef<AbortController | null>(null)
   const hasTrackedStart = useRef(false)
   const hasTrackedOwner = useRef(false)
   const hasTrackedContact = useRef(false)
@@ -644,7 +646,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
 
   // Capture silencieuse onBlur du champ e-mail
   const handleEmailBlur = async () => {
-    if (!email || hasCapturedDraft.current) return
+    if (!email || hasCapturedDraft.current || isSubmittingRef.current || submitted) return
     const err = getEmailError(email)
     if (err) return
 
@@ -661,10 +663,12 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
 
     try {
       hasCapturedDraft.current = true
+      const controller = new AbortController()
+      draftAbortRef.current = controller
       void fetch("/api/leads/draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        keepalive: true,
+        signal: controller.signal,
         body: JSON.stringify({
           sessionId: sessionIdRef.current,
           fullName: fullName || `${firstName} ${lastName}`.trim(),
@@ -688,7 +692,13 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
           utmContent: utmData.utm_content,
           utmTerm: utmData.utm_term,
         }),
-      }).catch(() => { })
+      })
+        .catch(() => { })
+        .finally(() => {
+          if (draftAbortRef.current === controller) {
+            draftAbortRef.current = null
+          }
+        })
     } catch { }
   }
 
@@ -728,6 +738,10 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
   const submitFinalLead = async (
     phoneVerificationToken?: string
   ): Promise<{ ok: true; leadId: string } | { ok: false }> => {
+    isSubmittingRef.current = true
+    hasCapturedDraft.current = true
+    draftAbortRef.current?.abort()
+    draftAbortRef.current = null
     setIsSubmitting(true)
     setErrorMessage(null)
 
@@ -829,6 +843,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
       setErrorMessage(err instanceof Error ? err.message : "Une erreur est survenue")
       return { ok: false }
     } finally {
+      isSubmittingRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -881,6 +896,9 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
     }
 
     setErrorMessage(null)
+    hasCapturedDraft.current = true
+    draftAbortRef.current?.abort()
+    draftAbortRef.current = null
 
     const parts = fullName.trim() ? fullName.trim().split(/\s+/) : [firstName.trim(), lastName.trim()]
     const finalFirstName = parts[0] || firstName.trim() || "Particulier"

@@ -143,15 +143,71 @@ export async function POST(request: NextRequest) {
       updated_at: new Date().toISOString(),
     }
 
-    const { data: upserted, error: upsertErr } = await supabase
-      .from("leads")
-      .upsert(draftPayload, { onConflict: "session_id" })
-      .select("id")
-      .single()
+    let draftLeadId: string | null = null
+    let fallbackLeadId: string | null = existing?.id ?? null
 
-    if (upsertErr) {
-      console.error("[Leads Draft] Erreur d'enregistrement du brouillon:", upsertErr)
-      return NextResponse.json({ error: "Erreur enregistrement brouillon" }, { status: 500 })
+    if (!existing) {
+      const { data: insertedDraft, error: insertErr } = await supabase
+        .from("leads")
+        .upsert(draftPayload, { onConflict: "session_id", ignoreDuplicates: true })
+        .select("id")
+        .maybeSingle()
+
+      if (insertErr) {
+        console.error("[Leads Draft] Erreur d'insertion du brouillon:", insertErr)
+        return NextResponse.json({ error: "Erreur enregistrement brouillon" }, { status: 500 })
+      }
+
+      if (insertedDraft?.id) {
+        draftLeadId = insertedDraft.id
+      } else {
+        // Conflit concurrent sur session_id : relire l'état réel avant toute mise à jour
+        const { data: refetched, error: refetchErr } = await supabase
+          .from("leads")
+          .select("id, status")
+          .eq("session_id", sessionId)
+          .maybeSingle()
+
+        if (refetchErr) {
+          console.error("[Leads Draft] Erreur de relecture après conflit:", refetchErr)
+          return NextResponse.json({ error: "Erreur enregistrement brouillon" }, { status: 500 })
+        }
+
+        if (refetched && refetched.status !== "draft_email_only") {
+          return NextResponse.json({
+            success: true,
+            message: "Lead déjà finalisé",
+            leadId: refetched.id,
+          })
+        }
+
+        fallbackLeadId = refetched?.id ?? null
+      }
+    }
+
+    if (!draftLeadId) {
+      const { data: updatedDraft, error: updateErr } = await supabase
+        .from("leads")
+        .update(draftPayload)
+        .eq("session_id", sessionId)
+        .eq("status", "draft_email_only")
+        .select("id")
+        .maybeSingle()
+
+      if (updateErr) {
+        console.error("[Leads Draft] Erreur de mise à jour du brouillon:", updateErr)
+        return NextResponse.json({ error: "Erreur enregistrement brouillon" }, { status: 500 })
+      }
+
+      if (!updatedDraft) {
+        return NextResponse.json({
+          success: true,
+          message: "Lead déjà finalisé",
+          leadId: fallbackLeadId,
+        })
+      }
+
+      draftLeadId = updatedDraft.id
     }
 
     // 4. Télémétrie d'entonnoir sans PII
@@ -209,7 +265,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      leadId: upserted.id,
+      leadId: draftLeadId,
       status: "draft_email_only",
     })
   } catch (err) {
