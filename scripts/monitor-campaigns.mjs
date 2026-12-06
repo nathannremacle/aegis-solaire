@@ -49,9 +49,9 @@ function fmtPct(n) {
 function classifyAdVerdict({ adName, status, spend, linkCtr, linkCpc, lpv, linkClicks, leads }) {
   const isPaused = String(status || "").startsWith("PAUSED")
   const lpvRate = linkClicks > 0 ? (lpv / linkClicks) * 100 : 0
-  const isV4 = /^V4_/i.test(String(adName || ""))
-  if (isV4 && ((spend >= 35 && leads < 2 && linkCtr < 0.8) || (spend >= 40 && leads === 0))) {
-    return "[ALERTE KILL V4] Seuil critique atteint (35-40+ EUR sans performance suffisante)"
+  const isV4OrV5 = /^V[45]_/i.test(String(adName || ""))
+  if (isV4OrV5 && ((spend >= 35 && leads < 2 && linkCtr < 0.8) || (spend >= 40 && leads === 0))) {
+    return "[ALERTE KILL V4/V5] Seuil critique atteint (35-40+ EUR sans performance suffisante)"
   }
   if (spend < 5) {
     return isPaused ? "PAUSE (donnees insuffisantes)" : "PHASE TEST (< 5 EUR)"
@@ -277,8 +277,8 @@ async function runMetaAudit() {
       const mxSpend = Number(mx?.spend || 0)
       const mxCtr = Number(mx?.inline_link_click_ctr || 0)
       const mxLeads = getActionValue(mx?.actions, "lead")
-      const isV4 = /^V4_/i.test(String(ad.name || ""))
-      const v4KillAlert = isV4 && ((mxSpend >= 35 && mxLeads < 2 && mxCtr < 0.8) || (mxSpend >= 40 && mxLeads === 0))
+      const isV4OrV5 = /^V[45]_/i.test(String(ad.name || ""))
+      const v45KillAlert = isV4OrV5 && ((mxSpend >= 35 && mxLeads < 2 && mxCtr < 0.8) || (mxSpend >= 40 && mxLeads === 0))
 
       console.log(`   * ${ad.name} (${ad.id}) [${ad.status}/${ad.effective_status}]`)
       console.log(
@@ -287,9 +287,9 @@ async function runMetaAudit() {
       console.log(
         `     3 derniers j: ${fmtEur(d3Spend)} | ${d3Clicks} clics lien (${fmtPct(d3Ctr)}) | ${d3Lpv} LPV | ${d3Leads} leads`
       )
-      if (v4KillAlert) {
+      if (v45KillAlert) {
         console.log(
-          `     [ALERTE KILL V4] Cumul ${fmtEur(mxSpend)}, CTR lien ${fmtPct(mxCtr)}, ${mxLeads} lead(s) -> seuil de coupure atteint !`
+          `     [ALERTE KILL V4/V5] Cumul ${fmtEur(mxSpend)}, CTR lien ${fmtPct(mxCtr)}, ${mxLeads} lead(s) -> seuil de coupure atteint !`
         )
       }
     }

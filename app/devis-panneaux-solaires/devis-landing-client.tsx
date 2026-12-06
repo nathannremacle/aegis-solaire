@@ -98,6 +98,10 @@ const AD_HOOK_LINES: Record<string, string> = {
     "12 panneaux Tier-1 dès ~5 300 € TTC (TVA 6 % & RGIE inclus) : nous mettons jusqu'à 3 installateurs RESCERT en concurrence pour vous — gratuit, zéro compromis qualité.",
   V4_AD2_BATTERIE_7600_4X5:
     "Panneaux + batterie 10 kWh dès ~7 600 € TTC (jusqu'à 1 850 € d'écart) : 3 installateurs RESCERT mis en concurrence sur cahier des charges Tier-1, 100 % gratuit.",
+  V5_AD1_PRINTEMPS2027_3DEVIS_4X5:
+    "Pose printemps 2027 en Wallonie : comparez jusqu'à 3 devis RESCERT dès décembre pour obtenir jusqu'à -1 850 € à matériel Tier-1 identique — 100 % gratuit, 0 démarchage.",
+  V5_AD2_CONCURRENCE_3OFFRES_4X5:
+    "3 offres RESCERT comparées sur la même toiture : jusqu'à 1 850 € d'écart sans aucun compromis sur la qualité — 100 % gratuit, 1er contact écrit respecté.",
   ASTUCE_PROPRIETAIRE:
     "L'astuce entre propriétaires : en mettant jusqu'à 3 installateurs RESCERT en concurrence sur un cahier des charges Tier-1 identique, ils réduisent leur marge dès le 1er devis (-18 % en moyenne, jusqu'à 1 850 € d'écart).",
 }
@@ -167,6 +171,30 @@ const AD_H1_BY_CONTENT: Record<string, { lead: React.ReactNode; accent: React.Re
     lead: (
       <>
         Panneaux + batterie <span className="font-mono tabular-nums">10&nbsp;kWh</span> dès <span className="font-mono tabular-nums">~7&nbsp;600&nbsp;€</span>&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        jusqu&apos;à <span className="font-mono tabular-nums">1&nbsp;850&nbsp;€</span> d&apos;écart comparés.
+      </>
+    ),
+  },
+  V5_AD1_PRINTEMPS2027_3DEVIS_4X5: {
+    lead: (
+      <>
+        Pose printemps <span className="font-mono tabular-nums">2027</span> en Wallonie&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        comparez jusqu&apos;à <span className="font-mono tabular-nums">3</span> devis RESCERT dès décembre.
+      </>
+    ),
+  },
+  V5_AD2_CONCURRENCE_3OFFRES_4X5: {
+    lead: (
+      <>
+        <span className="font-mono tabular-nums">3</span> devis RESCERT sur la même toiture&nbsp;:
       </>
     ),
     accent: (
