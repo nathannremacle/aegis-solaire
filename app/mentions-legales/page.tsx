@@ -36,6 +36,10 @@ export default function MentionsLegales() {
               <strong className="text-foreground">Numéro de TVA intracommunautaire :</strong> BE 1039.899.980 (Assujetti à la TVA)
             </p>
             <p>
+              <strong className="text-foreground">Identifiant Peppol (e-facturation B2B) :</strong>{" "}
+              <span className="font-mono tabular-nums">0208:1039899980</span>
+            </p>
+            <p>
               <strong className="text-foreground">Codes NACEBEL principaux :</strong> 62100 (Programmation informatique), 73110 (Activités des agences de publicité), 63100 (Traitement de données & hébergement), 18130, 59113, 62200, 62900, 63910, 74201, 82400.
             </p>
             <p>

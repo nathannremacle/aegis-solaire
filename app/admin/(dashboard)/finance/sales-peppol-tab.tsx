@@ -48,7 +48,7 @@ import {
   XCircle,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { isDateInPeriod, type UnifiedInvoiceRecord } from "@/lib/accounting/belgian-tax-rules"
+import { isDateInPeriod, LEGAL_ENTITY, type UnifiedInvoiceRecord } from "@/lib/accounting/belgian-tax-rules"
 import type { AccountingConfigStatus } from "@/lib/accounting/invoice-service"
 import type { CreditOrder, FinanceKpis } from "./finance-client"
 
@@ -630,9 +630,27 @@ export function SalesPeppolTab({
       <div className="rounded-2xl border border-[var(--aegis-border)] bg-card overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-border bg-[var(--aegis-surface-subtle)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-0.5">
-            <h2 className="font-heading text-base font-bold text-foreground">
-              Factures émises &amp; Export Peppol ({periodLabel})
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-heading text-base font-bold text-foreground">
+                Factures émises &amp; Export Peppol ({periodLabel})
+              </h2>
+              <button
+                type="button"
+                onClick={() => handleCopyRef(LEGAL_ENTITY.peppolId)}
+                title="Copier l'identifiant Peppol INIT42"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              >
+                <span>ID Peppol :</span>
+                <span className="font-mono tabular-nums font-semibold text-foreground">
+                  {LEGAL_ENTITY.peppolId}
+                </span>
+                {copiedRef === LEGAL_ENTITY.peppolId ? (
+                  <Check className="h-3 w-3 text-foreground shrink-0" />
+                ) : (
+                  <Copy className="h-3 w-3 shrink-0" />
+                )}
+              </button>
+            </div>
             <p className="text-xs text-muted-foreground">
               Télécharge toutes tes factures B2B en 1 seul fichier <span className="font-mono">.zip</span> pour les importer d&apos;un coup dans Odoo Facturation gratuit, puis marque le lot envoyé.
             </p>

@@ -42,12 +42,13 @@ function extractStreetFromFullAddress(
   city?: string | null
 ): string | null {
   if (!fullAddress) return null
-  let street = fullAddress.trim()
+  let street = fullAddress.trim().replace(/(?:[,\s]+(?:BE|Belgique|Belgium))$/i, "").trim()
   if (postalCode && city) {
-    const tail = `${postalCode} ${city}`.trim()
-    if (street.endsWith(tail)) {
-      street = street.slice(0, street.length - tail.length).replace(/[,\s]+$/, "")
-    }
+    const escapedCp = postalCode.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const escapedCity = city.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    street = street
+      .replace(new RegExp(`[\\s,]+${escapedCp}\\s+${escapedCity}$`, "i"), "")
+      .replace(/[,\s]+$/, "")
   }
   return street || fullAddress.trim()
 }

@@ -93,6 +93,11 @@ export function generatePeppolUblXml(invoice: UnifiedInvoiceRecord): string {
     paymentMethodUpper.includes("virement") || paymentMethodUpper.includes("transfer")
   const paymentMeansCode = isBankTransfer ? "30" : "48"
   const paymentId = invoice.payment_reference || invoice.invoice_number
+  const lineDesc = (invoice.line_description || "Prestation Aegis Solaire").trim()
+  const itemDescriptionXml =
+    lineDesc.length > 120
+      ? `<cbc:Description>${escapeXml(lineDesc)}</cbc:Description>\n      <cbc:Name>${escapeXml(lineDesc.slice(0, 120))}</cbc:Name>`
+      : `<cbc:Name>${escapeXml(lineDesc)}</cbc:Name>`
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <${rootTag}
@@ -218,8 +223,7 @@ export function generatePeppolUblXml(invoice: UnifiedInvoiceRecord): string {
     <${qtyTag} unitCode="C62">1</${qtyTag}>
     <cbc:LineExtensionAmount currencyID="EUR">${htva}</cbc:LineExtensionAmount>
     <cac:Item>
-      <cbc:Description>${escapeXml(invoice.line_description)}</cbc:Description>
-      <cbc:Name>${escapeXml(invoice.line_description.slice(0, 120))}</cbc:Name>
+      ${itemDescriptionXml}
       <cac:ClassifiedTaxCategory>
         <cbc:ID>S</cbc:ID>
         <cbc:Percent>${vatRate}</cbc:Percent>
