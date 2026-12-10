@@ -456,7 +456,7 @@ export function getPersonNameError(
   return null
 }
 
-const NON_WALLOON_MUNICIPALITIES = new Set([
+const BRUSSELS_MUNICIPALITIES = new Set([
   "bruxelles",
   "brussels",
   "brussel",
@@ -468,12 +468,16 @@ const NON_WALLOON_MUNICIPALITIES = new Set([
   "schaarbeek",
   "anderlecht",
   "molenbeek",
+  "molenbeek-saint-jean",
   "sint-jans-molenbeek",
   "etterbeek",
+  "forest",
   "vorst",
   "woluwe",
   "woluwe-saint-lambert",
   "woluwe-saint-pierre",
+  "sint-lambrechts-woluwe",
+  "sint-pieters-woluwe",
   "auderghem",
   "oudergem",
   "watermael-boitsfort",
@@ -482,10 +486,19 @@ const NON_WALLOON_MUNICIPALITIES = new Set([
   "evere",
   "koekelberg",
   "ganshoren",
+  "saint-gilles",
   "sint-gillis",
   "saint-josse-ten-noode",
+  "sint-joost-ten-node",
+  "berchem-sainte-agathe",
+  "sint-agatha-berchem",
   "laeken",
   "laken",
+  "neder-over-heembeek",
+  "haren",
+])
+
+const NON_WALLOON_MUNICIPALITIES = new Set([
   "wemmel",
   "zaventem",
   "vilvoorde",
@@ -557,16 +570,20 @@ const NON_WALLOON_MUNICIPALITIES = new Set([
 
 /**
  * Détecte une contradiction géographique manifeste entre code postal, commune et adresse libre
- * (ex: CP wallon ou manquant, mais "1780 Wemmel Bruxelles" saisi dans le champ ville ou rue).
+ * (ex: CP wallon ou manquant, mais "1780 Wemmel" saisi dans le champ ville ou rue).
  */
 export function detectCityPostalContradiction(params: {
   postalCode?: string | null
   city?: string | null
   siteAddress?: string | null
   walloniaOnly?: boolean
+  allowBrussels?: boolean
 }): string | null {
   const cleanCp = (params.postalCode ?? "").replace(/\D/g, "").slice(0, 4)
+  const allowBrussels = params.allowBrussels ?? false
   const walloniaOnly = params.walloniaOnly ?? true
+  const isAllowedZoneCp = (cp: string) =>
+    allowBrussels ? isSupportedB2CPostalCode(cp) : isWalloonPostalCode(cp)
 
   const addressText = `${params.siteAddress ?? ""}`
   const embeddedPostalMatches = Array.from(
@@ -577,19 +594,23 @@ export function detectCityPostalContradiction(params: {
     if (cleanCp && emb !== cleanCp) {
       return `Le code postal détecté dans l'adresse (${emb}) contredit le code postal principal (${cleanCp}).`
     }
-    if (walloniaOnly && !isWalloonPostalCode(emb)) {
-      return `Code postal hors Wallonie détecté dans l'adresse (${emb}).`
+    if (walloniaOnly && !isAllowedZoneCp(emb)) {
+      return allowBrussels
+        ? `Code postal hors Wallonie/Bruxelles détecté dans l'adresse (${emb}).`
+        : `Code postal hors Wallonie détecté dans l'adresse (${emb}).`
     }
   }
 
   const cityRaw = (params.city ?? "").trim()
-  if (cityRaw && (walloniaOnly || (cleanCp && isWalloonPostalCode(cleanCp)))) {
+  if (cityRaw && (walloniaOnly || (cleanCp && isAllowedZoneCp(cleanCp)))) {
     const cityCp = cityRaw.match(/\b([1-9][0-9]{3})\b/)?.[1]
     if (cityCp && cleanCp && cityCp !== cleanCp) {
       return `La localité mentionne ${cityCp} alors que le code postal est ${cleanCp}.`
     }
-    if (walloniaOnly && cityCp && !isWalloonPostalCode(cityCp)) {
-      return `Code postal hors Wallonie détecté dans la localité (${cityCp}).`
+    if (walloniaOnly && cityCp && !isAllowedZoneCp(cityCp)) {
+      return allowBrussels
+        ? `Code postal hors Wallonie/Bruxelles détecté dans la localité (${cityCp}).`
+        : `Code postal hors Wallonie détecté dans la localité (${cityCp}).`
     }
     const cityNorm = cityRaw
       .toLowerCase()
@@ -603,13 +624,25 @@ export function detectCityPostalContradiction(params: {
       !cityNorm.includes("louvain la neuve")
     ) {
       const words = cityNorm.split(/[\s,/()-]+/).filter(Boolean)
-      for (const word of words) {
-        if (NON_WALLOON_MUNICIPALITIES.has(word)) {
-          return `Commune hors Wallonie détectée dans le champ localité ("${cityRaw}").`
-        }
+      const isFlemish =
+        words.some((word) => NON_WALLOON_MUNICIPALITIES.has(word)) ||
+        NON_WALLOON_MUNICIPALITIES.has(cityNorm)
+      if (isFlemish) {
+        return allowBrussels
+          ? `Commune hors Wallonie/Bruxelles détectée dans le champ localité ("${cityRaw}").`
+          : `Commune hors Wallonie détectée dans le champ localité ("${cityRaw}").`
       }
-      if (NON_WALLOON_MUNICIPALITIES.has(cityNorm)) {
-        return `Commune hors Wallonie détectée ("${cityRaw}").`
+
+      const isBrusselsName =
+        words.some((word) => BRUSSELS_MUNICIPALITIES.has(word)) ||
+        BRUSSELS_MUNICIPALITIES.has(cityNorm)
+      if (isBrusselsName) {
+        if (!allowBrussels) {
+          return `Commune bruxelloise détectée alors que la zone est limitée à la Wallonie ("${cityRaw}").`
+        }
+        if (cleanCp && !isBrusselsPostalCode(cleanCp)) {
+          return `La commune "${cityRaw}" correspond à Bruxelles-Capitale (1000-1299), incompatible avec le code postal ${cleanCp}.`
+        }
       }
     }
   }
@@ -791,6 +824,8 @@ export type WalloonProvinceKey =
   | "hainaut"
   | "luxembourg"
 
+export type SupportedB2CProvinceKey = WalloonProvinceKey | "bruxelles"
+
 /**
  * Retourne la clé de province wallonne canonique d'un code postal belge à 4 chiffres,
  * ou `null` si le code postal est situé hors Wallonie (Bruxelles 1000-1299, Flandre 1500-3999 / 8000-9999).
@@ -808,10 +843,35 @@ export function getWalloonProvinceKeyFromPostalCode(cp: string): WalloonProvince
 }
 
 /**
+ * Retourne true si le code postal appartient à Bruxelles-Capitale (1000-1299).
+ */
+export function isBrusselsPostalCode(postalCode: string): boolean {
+  const digits = postalCode.replace(/\D/g, "")
+  if (digits.length !== 4) return false
+  const code = parseInt(digits, 10)
+  return code >= 1000 && code <= 1299
+}
+
+/**
+ * Retourne la clé canonique Wallonie ou Bruxelles-Capitale d'un code postal belge (1000-1499 ou 4000-7999).
+ */
+export function getSupportedB2CProvinceKeyFromPostalCode(cp: string): SupportedB2CProvinceKey | null {
+  if (isBrusselsPostalCode(cp)) return "bruxelles"
+  return getWalloonProvinceKeyFromPostalCode(cp)
+}
+
+/**
  * Vérifie strictement si un code postal belge à 4 chiffres appartient à la Région wallonne.
  */
 export function isWalloonPostalCode(postalCode: string): boolean {
   return getWalloonProvinceKeyFromPostalCode(postalCode) !== null
+}
+
+/**
+ * Vérifie si un code postal appartient à la zone B2C active (Wallonie + Bruxelles-Capitale : 1000-1499 et 4000-7999).
+ */
+export function isSupportedB2CPostalCode(postalCode: string): boolean {
+  return getSupportedB2CProvinceKeyFromPostalCode(postalCode) !== null
 }
 
 const WALLOON_PROVINCE_DISPLAY_NAMES: Record<WalloonProvinceKey, string> = {

@@ -23,7 +23,7 @@ import {
   renderInstallerEmailShell,
 } from "@/lib/email-templates/installer-email-layout"
 import { getValidMollieMandate } from "@/lib/mollie"
-import { sendProspectExclusiveMatchEmail } from "@/lib/prospect-exclusive-match-email"
+import { sendProspectPartnerMatchNotification } from "@/lib/prospect-partner-match-notification"
 import {
   ensureInvoiceForCreditOrder,
   ensureInvoiceForLeadPurchase,
@@ -443,7 +443,7 @@ export async function fulfillPaidLeadDirectPurchase(
     }
   }
 
-  // 6. Clôturer le dossier si exclusivité ou dernier slot acquis
+  // 6. Clôturer le dossier si exclusivité ou dernier slot acquis + Warm Handshake prospect (100 % des ventes)
   if (isExclusiveBuyout) {
     const { error: exclErr } = await supabase
       .from("leads")
@@ -459,34 +459,43 @@ export async function fulfillPaidLeadDirectPurchase(
         .update({ max_slots: 1, marketplace_status: "sold_out" })
         .eq("id", leadId)
     }
-
-    if (lead.email && !isB2B) {
-      const contactPref =
-        (lead as { contact_preference?: string | null }).contact_preference ||
-        ((lead.qualification_metadata as Record<string, unknown> | null)?.contactPreference as
-          | string
-          | undefined) ||
-        null
-
-      await sendProspectExclusiveMatchEmail({
-        email: lead.email,
-        firstName: lead.first_name,
-        leadId: lead.id,
-        city: lead.city,
-        province: lead.province,
-        estimatedPowerKwc: lead.estimated_power_kwc,
-        surfaceArea: lead.surface_area,
-        grd: lead.grd,
-        contactPreference: contactPref,
-        partnerCompany: partner.company_name || "Notre installateur partenaire RESCERT",
-        partnerEmail: partner.email,
-        partnerPhone: partner.phone,
-      }).catch((err) => {
-        console.warn("[Mollie Lead Fulfillment] Erreur e-mail réassurance prospect:", err)
-      })
-    }
   } else if (currentTaken + 1 >= baseMaxSlots) {
     await supabase.from("leads").update({ marketplace_status: "sold_out" }).eq("id", leadId)
+  }
+
+  if (lead.email || lead.phone) {
+    const contactPref =
+      (lead as { contact_preference?: string | null }).contact_preference ||
+      ((lead.qualification_metadata as Record<string, unknown> | null)?.contactPreference as
+        | string
+        | undefined) ||
+      null
+    const effectiveMaxForLead = isExclusiveBuyout || maxSlots <= 1 ? 1 : maxSlots
+    const slotIndexForLead = isExclusiveBuyout ? 1 : Math.min(effectiveMaxForLead, currentTaken + 1)
+
+    await sendProspectPartnerMatchNotification({
+      leadId: lead.id,
+      email: lead.email,
+      phone: lead.phone,
+      firstName: lead.first_name,
+      city: lead.city,
+      province: lead.province,
+      segment: lead.segment,
+      estimatedPowerKwc: lead.estimated_power_kwc,
+      surfaceArea: lead.surface_area,
+      grd: lead.grd,
+      contactPreference: contactPref,
+      partnerId: partner.id,
+      partnerCompany: partner.company_name || "Notre installateur partenaire RESCERT",
+      partnerEmail: partner.email,
+      partnerPhone: partner.phone,
+      isExclusive: Boolean(isExclusiveBuyout || effectiveMaxForLead <= 1),
+      slotIndex: slotIndexForLead,
+      maxSlots: effectiveMaxForLead,
+      supabase,
+    }).catch((err) => {
+      console.warn("[Mollie Lead Fulfillment] Erreur warm handshake prospect:", err)
+    })
   }
 
   await savePartnerMollieMandateIfPresent(supabase, partnerId, payment)

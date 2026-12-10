@@ -166,6 +166,7 @@ export type B2BCalculationInput = {
   googleSolarSpecificYieldKwhPerKwc?: number
   googleSolarFavorableAreaM2?: number
   googleSolarIsFlatRoof?: boolean
+  province?: string | null
 }
 
 export type B2BCalculationResult = {
@@ -188,6 +189,8 @@ export type B2BCalculationResult = {
   inverterType: string
   sizingRationale: string
   sizingLimiter: "roof" | "consumption" | "balanced"
+  isBrussels?: boolean
+  estimatedBrusselsCvPerYearEur?: number
 }
 
 export function calculateB2BSolarROI(input: B2BCalculationInput): B2BCalculationResult {
@@ -372,6 +375,7 @@ export type B2CCalculationInput = {
   googleSolarSpecificYieldKwhPerKwc?: number
   googleSolarFavorableAreaM2?: number
   googleSolarIsFlatRoof?: boolean
+  province?: string | null
 }
 
 export type B2CCalculationResult = {
@@ -395,6 +399,8 @@ export type B2CCalculationResult = {
   inverterType: string
   sizingRationale: string
   sizingLimiter: "roof" | "consumption" | "balanced"
+  isBrussels?: boolean
+  estimatedBrusselsCvPerYearEur?: number
 }
 
 export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculationResult {
@@ -584,6 +590,11 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
         ? `Équilibre optimal toiture & consommation (${panelCount} panneaux · ${consumptionKwh.toLocaleString("fr-BE")} kWh/an)`
         : `Calibré pour ${consumptionKwh.toLocaleString("fr-BE")} kWh/an (${finalAutoconsumptionRate}% autoconso.)`
 
+  const isBrussels = (input.province || "").toLowerCase().trim() === "bruxelles"
+  const estimatedBrusselsCvPerYearEur = isBrussels
+    ? Math.round((annualProductionKwh / 1000) * 2.055 * 75)
+    : 0
+
   return {
     installedPowerKwc,
     estimatedPanelCount: panelCount,
@@ -605,5 +616,7 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
     inverterType,
     sizingRationale,
     sizingLimiter,
+    isBrussels,
+    estimatedBrusselsCvPerYearEur,
   }
 }

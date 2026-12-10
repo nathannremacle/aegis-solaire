@@ -8,6 +8,8 @@ import {
   renderInstallerEmailShell,
   renderSpecsTable,
 } from "@/lib/email-templates/installer-email-layout"
+import { buildShortOptoutUrl } from "@/lib/communication-optout"
+import { safeSendResendEmail } from "@/lib/email-blacklist"
 
 const resendApiKey = process.env.RESEND_API_KEY
 const fromEmail = process.env.RESEND_FROM_EMAIL ?? "contact@aegissolaire.com"
@@ -184,6 +186,21 @@ export function buildProspectExclusiveMatchEmail(
   const contactPref = resolveContactPreferenceCopy(payload.contactPreference)
   const escapedPartner = escapeEmailHtml(payload.partnerCompany)
   const escapedCity = escapeEmailHtml(cityLabel)
+  const verifyQuoteUrl = `${baseUrl}/verifier-mon-devis`
+  const stopSmsUrl = buildShortOptoutUrl({
+    baseUrl,
+    audience: "prospect",
+    channel: "sms",
+    email: payload.email,
+    leadId: payload.leadId,
+  })
+  const stopAllUrl = buildShortOptoutUrl({
+    baseUrl,
+    audience: "prospect",
+    channel: "email",
+    email: payload.email,
+    leadId: payload.leadId,
+  })
   const mailtoSubject = encodeURIComponent(
     `Suivi de mon projet solaire à ${cityLabel}${leadRefCode ? ` (#${leadRefCode})` : ""}`
   )
@@ -340,8 +357,8 @@ export function buildProspectExclusiveMatchEmail(
                 </span>
               </td>
               <td class="actions-td action-cell" width="42%" style="width: 42%; padding-left: 14px; text-align: center; vertical-align: middle;">
-                <a href="${escapeEmailHtml(mailtoHref)}" style="display: block; padding: 10px 12px; border: 1px solid #142D42; border-radius: 6px; background-color: #142D42; color: #FFFFFF; font-size: 14px; font-weight: bold; text-decoration: none; text-align: center;">Écrire à Aegis Solaire</a>
-                <span class="tabular" style="display: inline-block; margin-top: 6px; font-size: 12px; color: #4D6374; font-variant-numeric: tabular-nums;">Réponse sous 24 h ouvrées</span>
+                <a href="${escapeEmailHtml(verifyQuoteUrl)}" target="_blank" style="display: block; padding: 10px 12px; border: 1px solid #142D42; border-radius: 6px; background-color: #142D42; color: #FFFFFF; font-size: 14px; font-weight: bold; text-decoration: none; text-align: center;">Contrôle gratuit du devis →</a>
+                <a href="${escapeEmailHtml(mailtoHref)}" style="display: inline-block; margin-top: 6px; font-size: 12px; color: #194767; text-decoration: underline;">Écrire à Aegis Solaire (24 h)</a>
               </td>
             </tr>
           </table>
@@ -364,9 +381,9 @@ export function buildProspectExclusiveMatchEmail(
     footerNote:
       "Vous recevez cet e-mail suite à votre demande d'étude photovoltaïque sur Aegis Solaire. Aucun paiement ni engagement n'est lié à ce message.",
     footerLinks: [
-      { label: "Site Aegis Solaire", href: baseUrl },
-      { label: "Assistance technique", href: "mailto:contact@aegissolaire.com" },
-      { label: "Confidentialité & RGPD", href: `${baseUrl}/politique-confidentialite` },
+      { label: "Contrôler un devis", href: verifyQuoteUrl },
+      { label: "Couper les SMS / Clôturer", href: stopSmsUrl },
+      { label: "Se désinscrire", href: stopAllUrl },
     ],
   })
 
@@ -401,6 +418,9 @@ export function buildProspectExclusiveMatchEmail(
     "03. Décision sereine à votre rythme : vous examinez l'offre tranquillement chez vous, sans aucune obligation de signer. En cas de question ou de délai de réponse inhabituel, écrivez-nous simplement.",
     "",
     "Une question sur votre dossier ? Répondez simplement à cet e-mail (contact@aegissolaire.com).",
+    `Contrôle gratuit de votre devis avant acompte : ${verifyQuoteUrl}`,
+    `Couper les SMS / Clôturer votre dossier en 1 clic : ${stopSmsUrl}`,
+    `Se désinscrire des e-mails : ${stopAllUrl}`,
     "",
     "La Cellule Technique Aegis Solaire",
     "contact@aegissolaire.com",
@@ -434,21 +454,35 @@ export async function sendProspectExclusiveMatchEmail(
   try {
     const resend = new Resend(resendApiKey)
     const { subject, html, text } = buildProspectExclusiveMatchEmail(payload)
-    const res = await resend.emails.send({
-      from: `Aegis Solaire — Cellule Technique <${fromEmail}>`,
-      to: payload.email,
-      replyTo: replyToEmail,
-      subject,
-      html,
-      text,
+    const unsubscribeUrl = buildShortOptoutUrl({
+      audience: "prospect",
+      channel: "email",
+      email: payload.email,
+      leadId: payload.leadId,
     })
+    const res = await safeSendResendEmail(
+      resend,
+      {
+        from: `Aegis Solaire — Cellule Technique <${fromEmail}>`,
+        to: payload.email,
+        replyTo: replyToEmail,
+        subject,
+        html,
+        text,
+      },
+      {
+        context: "ProspectExclusiveMatch",
+        unsubscribeUrl,
+      }
+    )
 
     if (res.error) {
-      console.error("[Prospect Exclusive Email] Erreur Resend:", res.error)
-      return { sent: false, error: res.error.message }
+      const errMsg = res.error instanceof Error ? res.error.message : String(res.error)
+      console.error("[Prospect Exclusive Email] Erreur Resend:", errMsg)
+      return { sent: false, error: errMsg }
     }
 
-    return { sent: true }
+    return { sent: !res.blocked }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "UNKNOWN_ERROR"
     console.error("[Prospect Exclusive Email] Exception Resend:", msg)

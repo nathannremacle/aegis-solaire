@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
+import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
 import { AnimatedCounter } from "@/components/ui/animated-counter"
 import { Button } from "@/components/ui/button"
@@ -526,12 +527,27 @@ export function ROISimulator() {
               </motion.div>
             </div>
 
-            {/* Note de transparence méthodologique */}
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 }} className="mt-8 rounded-xl border border-white/10 bg-white/5 p-4 text-xs leading-relaxed text-neutral-300">
+            {/* Bouclier Avant Acompte + Note de transparence méthodologique */}
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85 }} className="mt-8 rounded-xl border border-accent/40 bg-accent/10 p-4 text-xs leading-relaxed text-neutral-100">
+              <div className="flex flex-col gap-1.5">
+                <p className="font-bold flex items-center gap-2 text-white">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-accent" />
+                  <span>Bouclier Avant Acompte — Contrôle gratuit de vos devis B2B</span>
+                </p>
+                <p className="text-neutral-300">
+                  Avant de signer ou de verser un acompte, soumettez votre offre à notre Cellule Technique pour auditer gratuitement le coût par kWc, les onduleurs Tier-1 et la conformité C10/11. Chaque notification inclut un arrêt en <span className="font-mono tabular-nums">1</span> clic.
+                </p>
+                <Link href="/verifier-mon-devis" className="w-fit font-semibold text-accent underline underline-offset-4 hover:text-white">
+                  Faire auditer un devis B2B gratuitement →
+                </Link>
+              </div>
+            </motion.div>
+
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 }} className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4 text-xs leading-relaxed text-neutral-300">
               <div className="flex items-start gap-2.5">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
                 <p>
-                  <strong className="text-white">Méthodologie Aegis Solaire :</strong> Cette estimation repose sur une approche prudente intégrant les tarifs des gestionnaires de réseau wallons (Ores, Resa, AIEG) et une dégradation linéaire constructeur garantie sur 25 ans. Un audit technique sur site par un expert certifié <strong className="text-white">RESCERT</strong> permettra de figer votre offre financière définitive.
+                  <strong className="text-white">Méthodologie Aegis Solaire :</strong> Cette estimation repose sur une approche prudente intégrant les tarifs des gestionnaires de réseau (Ores, Resa, AIEG, Sibelga) et une dégradation linéaire constructeur garantie sur 25 ans. Un audit technique sur site par un bureau d&apos;études certifié <strong className="text-white">RESCERT</strong> permettra de figer votre offre financière définitive.
                 </p>
               </div>
             </motion.div>

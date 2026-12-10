@@ -22,7 +22,7 @@ import { getBelgiumProvinceKeyFromPostalCode } from "@/lib/belgium-regions"
 import {
   detectCityPostalContradiction,
   extractBelgianStreetAndNumber,
-  isWalloonPostalCode,
+  isSupportedB2CPostalCode,
   resolveLeadPhoneE164,
 } from "@/lib/leads-validation"
 import {
@@ -247,13 +247,13 @@ export async function POST(request: NextRequest) {
       safeSourceForm !== "api_partner"
 
     if (
-      (isB2cPublicWalloniaForm && (!safePostalCode || !isWalloonPostalCode(safePostalCode))) ||
-      (data.segment === "B2C" && safePostalCode && !isWalloonPostalCode(safePostalCode))
+      (isB2cPublicWalloniaForm && (!safePostalCode || !isSupportedB2CPostalCode(safePostalCode))) ||
+      (data.segment === "B2C" && safePostalCode && !isSupportedB2CPostalCode(safePostalCode))
     ) {
       return NextResponse.json(
         {
           error:
-            "Zone non couverte : notre comparateur RESCERT intervient exclusivement en Wallonie (codes postaux 1300-1499 et 4000-7999).",
+            "Zone non couverte : notre comparateur RESCERT intervient en Wallonie et à Bruxelles-Capitale (codes postaux 1000-1499 et 4000-7999).",
         },
         { status: 400 }
       )
@@ -275,6 +275,7 @@ export async function POST(request: NextRequest) {
       city: data.city,
       siteAddress: data.siteAddress,
       walloniaOnly: data.segment === "B2C" || isClaimingWalloniaProvince,
+      allowBrussels: data.segment === "B2C" || canonicalProvince === "bruxelles",
     })
     if (geoContradiction) {
       return NextResponse.json({ error: geoContradiction }, { status: 400 })

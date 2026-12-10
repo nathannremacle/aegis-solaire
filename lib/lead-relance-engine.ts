@@ -35,7 +35,7 @@ import { createRecurringLeadPayment, getMollieClient, getValidMollieMandate } fr
 import { fulfillPaidLeadDirectPurchase } from "@/lib/mollie-fulfillment"
 import { sendLeadAssignedEmail } from "@/lib/notify-installateur"
 import { sendAdminLeadSaleNotification, type LeadSaleBuyerSummary } from "@/lib/admin-sales-emails"
-import { sendProspectExclusiveMatchEmail } from "@/lib/prospect-exclusive-match-email"
+import { sendProspectPartnerMatchNotification } from "@/lib/prospect-partner-match-notification"
 import { sendProspectReconfirmEmail } from "@/lib/prospect-reconfirm-email"
 import { sendProspectReferralEmail } from "@/lib/prospect-referral-email"
 import { getLeadImages, getPrimaryLeadImageItem } from "@/lib/lead-images"
@@ -3170,7 +3170,9 @@ export async function runAutoMatchForLead(leadId: string): Promise<AutoMatchResu
           )
         }
 
-        if (wantsExclusiveB2C && lead.email) {
+        const effectiveMaxSlots = wantsExclusiveB2C ? 1 : maxSlots
+
+        if (lead.email || lead.phone) {
           const contactPref =
             lead.contact_preference ||
             ((lead.qualification_metadata as Record<string, unknown> | null)?.contactPreference as
@@ -3179,24 +3181,29 @@ export async function runAutoMatchForLead(leadId: string): Promise<AutoMatchResu
             null
 
           postBuyNotifications.push(
-            sendProspectExclusiveMatchEmail({
-              email: lead.email,
-              firstName: lead.first_name,
+            sendProspectPartnerMatchNotification({
               leadId: lead.id,
+              email: lead.email,
+              phone: lead.phone,
+              firstName: lead.first_name,
               city: lead.city,
               province: lead.province,
+              segment: lead.segment,
               estimatedPowerKwc: lead.estimated_power_kwc,
               surfaceArea: Number(lead.surface_area) || null,
               grd: lead.grd,
               contactPreference: contactPref,
+              partnerId: partner.id,
               partnerCompany: partner.company_name || "Installateur RESCERT agréé",
               partnerEmail: partner.email,
               partnerPhone: partner.phone,
-            }).catch((e) => console.warn("[Auto-Pilot] Erreur réassurance prospect:", e))
+              isExclusive: Boolean(wantsExclusiveB2C || effectiveMaxSlots <= 1),
+              slotIndex: Math.min(effectiveMaxSlots, realBuyers.length),
+              maxSlots: effectiveMaxSlots,
+              supabase,
+            }).catch((e) => console.warn("[Auto-Pilot] Erreur warm handshake prospect:", e))
           )
         }
-
-        const effectiveMaxSlots = wantsExclusiveB2C ? 1 : maxSlots
         postBuyNotifications.push(
           sendAdminLeadSaleNotification({
             mode: "credits",

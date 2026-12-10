@@ -17,6 +17,11 @@ import {
   Sparkles,
   MapPin,
   ShieldCheck,
+  PhoneCall,
+  Copy,
+  Crosshair,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -76,6 +81,14 @@ export function DispatchPanel({
   const [sentHistory, setSentHistory] = useState<Record<string, { lastSentAt: string; count: number }>>({})
   const [isSendingEmails, setIsSendingEmails] = useState(false)
   const [sendingSinglePartnerId, setSendingSinglePartnerId] = useState<string | null>(null)
+  const [sniperOpen, setSniperOpen] = useState(false)
+  const [sniperLoading, setSniperLoading] = useState(false)
+  const [sniperData, setSniperData] = useState<{
+    radiusKmUsed: number
+    registeredPartners: any[]
+    externalRescertCandidates: any[]
+  } | null>(null)
+  const [sendingSniperKey, setSendingSniperKey] = useState<string | null>(null)
   const [, startTransition] = useTransition()
 
   // Charger l'historique des envois pour ce lead précis
@@ -99,6 +112,76 @@ export function DispatchPanel({
   useEffect(() => {
     loadHistory()
   }, [leadId])
+
+  const loadSniperCandidates = async () => {
+    if (!leadId) return
+    setSniperLoading(true)
+    try {
+      const res = await fetch(`/api/admin/leads/${leadId}/sniper`, {
+        headers: { "x-admin-request": "true" },
+      })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.ok) {
+        setSniperData({
+          radiusKmUsed: json.radiusKmUsed ?? 15,
+          registeredPartners: json.registeredPartners || [],
+          externalRescertCandidates: json.externalRescertCandidates || [],
+        })
+      } else {
+        toast.error(json.error || "Impossible de charger le Sniper local.")
+      }
+    } catch {
+      toast.error("Erreur réseau lors du chargement Sniper.")
+    } finally {
+      setSniperLoading(false)
+    }
+  }
+
+  const handleToggleSniper = () => {
+    const next = !sniperOpen
+    setSniperOpen(next)
+    if (next && !sniperData && !sniperLoading) {
+      void loadSniperCandidates()
+    }
+  }
+
+  const handleSniperAction = async (
+    candidate: any,
+    action: "send_email" | "log_call"
+  ) => {
+    if (!leadId) return
+    const key = `${action}:${candidate.email || candidate.phone}`
+    setSendingSniperKey(key)
+    try {
+      const res = await fetch(`/api/admin/leads/${leadId}/sniper`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-request": "true" },
+        body: JSON.stringify({
+          action,
+          recipientEmail: candidate.email,
+          recipientPhone: candidate.phone,
+          companyName: candidate.companyName,
+          partnerId: candidate.partnerId || undefined,
+          rescertCity: candidate.city || undefined,
+          distanceKm: candidate.distanceKm ?? undefined,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(json.error || "Échec de l'action Sniper")
+      }
+      toast.success(
+        action === "send_email"
+          ? `Lien Express envoyé à ${candidate.companyName} !`
+          : `Appel GSM journalisé pour ${candidate.companyName}.`
+      )
+      await loadSniperCandidates()
+    } catch (err: any) {
+      toast.error(err?.message || "Erreur Sniper")
+    } finally {
+      setSendingSniperKey(null)
+    }
+  }
 
   function matchesProvince(partnerProvinces?: string[] | null): boolean {
     if (!province) return true
@@ -563,6 +646,144 @@ export function DispatchPanel({
           </div>
         )}
       </div>
+
+      {/* 3. Sniper Local < 15 km & Speed-Dial GSM (complément hybride + externes RESCERT) */}
+      {leadId && remainingSlots > 0 && (
+        <div className="border-t border-border pt-3 flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={handleToggleSniper}
+            className="w-full flex items-center justify-between gap-2 rounded-lg border border-border bg-secondary/40 hover:bg-secondary/70 px-3 py-2 text-left transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2">
+              <Crosshair className="h-4 w-4 text-primary shrink-0" />
+              <div className="flex flex-col">
+                <span className="text-xs font-bold text-foreground">
+                  Sniper Local &lt; 15 km &amp; Speed-Dial GSM
+                </span>
+                <span className="text-[10px] text-muted-foreground">
+                  Partenaires proches (complément hybride) + annuaire RESCERT avec lien Express
+                </span>
+              </div>
+            </div>
+            {sniperOpen ? (
+              <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+            )}
+          </button>
+
+          {sniperOpen && (
+            <div className="rounded-lg border border-border bg-background p-3 flex flex-col gap-3">
+              {sniperLoading ? (
+                <div className="flex items-center justify-center gap-2 py-4 text-xs text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Calcul des installateurs à proximité (&lt; 15 km)…</span>
+                </div>
+              ) : sniperData ? (
+                <>
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span className="font-mono">
+                      Rayon actif : <strong className="text-foreground">{sniperData.radiusKmUsed} km</strong> · Cooldown anti-harcèlement <strong className="text-foreground">21 j</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void loadSniperCandidates()}
+                      className="inline-flex items-center gap-1 underline hover:text-foreground cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>Actualiser</span>
+                    </button>
+                  </div>
+
+                  {[...sniperData.registeredPartners, ...sniperData.externalRescertCandidates].length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic py-2">
+                      Aucun installateur RESCERT trouvé dans ce rayon pour ce code postal.
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1">
+                      {[...sniperData.registeredPartners, ...sniperData.externalRescertCandidates].map((cand, idx) => (
+                        <div
+                          key={`${cand.kind}-${cand.email}-${idx}`}
+                          className="rounded-lg border border-border bg-card p-2.5 flex flex-col gap-2 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              <span className="font-bold text-foreground truncate">{cand.companyName}</span>
+                              <Badge variant={cand.kind === "registered_partner" ? "default" : "outline"} className="text-[10px]">
+                                {cand.kind === "registered_partner" ? "Partenaire inscrit" : "RESCERT externe"}
+                              </Badge>
+                              {typeof cand.distanceKm === "number" && (
+                                <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-secondary text-foreground">
+                                  {cand.distanceKm.toFixed(1)} km
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-mono text-[10px] text-muted-foreground">
+                              {cand.hybridBreakdownLabel}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="text-muted-foreground truncate">
+                              {cand.city || "Secteur local"} · {cand.email}
+                              {cand.phone ? ` · ${cand.phone}` : ""}
+                            </span>
+                            {!cand.cooldownAllowed && (
+                              <span className="text-[10px] font-mono font-semibold text-amber-700 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded">
+                                Cooldown 21j actif
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {cand.phone && (
+                              <>
+                                <a
+                                  href={`tel:${cand.phone.replace(/\s+/g, "")}`}
+                                  onClick={() => void handleSniperAction(cand, "log_call")}
+                                  className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted"
+                                >
+                                  <PhoneCall className="h-3 w-3" />
+                                  <span>Appeler GSM</span>
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void navigator.clipboard.writeText(cand.speedDialScript)
+                                    toast.success("Script d'appel / WhatsApp copié !")
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-muted cursor-pointer"
+                                >
+                                  <Copy className="h-3 w-3" />
+                                  <span>Copier script</span>
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              disabled={!cand.cooldownAllowed || Boolean(sendingSniperKey)}
+                              onClick={() => void handleSniperAction(cand, "send_email")}
+                              className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+                            >
+                              {sendingSniperKey === `send_email:${cand.email}` ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Send className="h-3 w-3" />
+                              )}
+                              <span>Envoyer lien Express</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : null}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createServiceRoleClient } from "@/lib/supabase/admin"
-import { isWalloonPostalCode } from "@/lib/leads-validation"
+import { isSupportedB2CPostalCode } from "@/lib/leads-validation"
 import { sendMetaConversionApiEvent } from "@/lib/meta-capi"
 
 function getMetaRequestContext(request: NextRequest, sourceUrl: unknown) {
@@ -96,13 +96,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Relais CAPI Meta InitiateCheckout uniquement si le CP wallon est valide (filtre le hors-zone)
+    // Relais CAPI Meta InitiateCheckout si le CP Wallonie/Bruxelles est valide (filtre le hors-zone)
     if (
       metaEventName === "InitiateCheckout" &&
       typeof eventId === "string" &&
       eventId.trim() !== "" &&
       typeof postalCode === "string" &&
-      isWalloonPostalCode(postalCode.trim())
+      isSupportedB2CPostalCode(postalCode.trim())
     ) {
       try {
         await sendMetaConversionApiEvent({

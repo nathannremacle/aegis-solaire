@@ -49,9 +49,9 @@ function fmtPct(n) {
 function classifyAdVerdict({ adName, status, spend, linkCtr, linkCpc, lpv, linkClicks, leads }) {
   const isPaused = String(status || "").startsWith("PAUSED")
   const lpvRate = linkClicks > 0 ? (lpv / linkClicks) * 100 : 0
-  const isV4OrV5 = /^V[45]_/i.test(String(adName || ""))
-  if (isV4OrV5 && ((spend >= 35 && leads < 2 && linkCtr < 0.8) || (spend >= 40 && leads === 0))) {
-    return "[ALERTE KILL V4/V5] Seuil critique atteint (35-40+ EUR sans performance suffisante)"
+  const isV456 = /^V[456]_/i.test(String(adName || ""))
+  if (isV456 && ((spend >= 35 && leads < 2 && linkCtr < 0.8) || (spend >= 40 && leads === 0))) {
+    return "[ALERTE KILL V4/V5/V6] Seuil critique atteint (35-40+ EUR sans performance suffisante)"
   }
   if (spend < 5) {
     return isPaused ? "PAUSE (donnees insuffisantes)" : "PHASE TEST (< 5 EUR)"
@@ -253,7 +253,7 @@ async function runMetaAudit() {
   const maxAdMap = new Map((insightsAd?.data || []).map((r) => [r.ad_id, r]))
   const activeAdsList = (adsMeta?.data || []).filter((a) => a.status === "ACTIVE" || a.effective_status === "ACTIVE")
 
-  console.log(`3. PERFORMANCE LIVE (AUJOURD'HUI & 3 DERNIERS JOURS) + GARDE-FOUS V4`)
+  console.log(`3. PERFORMANCE LIVE (AUJOURD'HUI & 3 DERNIERS JOURS) + GARDE-FOUS V4/V5/V6 & V3_AD2`)
   if (activeAdsList.length === 0) {
     console.log(`   Aucune annonce ACTIVE trouvee.\n`)
   } else {
@@ -277,8 +277,10 @@ async function runMetaAudit() {
       const mxSpend = Number(mx?.spend || 0)
       const mxCtr = Number(mx?.inline_link_click_ctr || 0)
       const mxLeads = getActionValue(mx?.actions, "lead")
-      const isV4OrV5 = /^V[45]_/i.test(String(ad.name || ""))
-      const v45KillAlert = isV4OrV5 && ((mxSpend >= 35 && mxLeads < 2 && mxCtr < 0.8) || (mxSpend >= 40 && mxLeads === 0))
+      const isV456 = /^V[456]_/i.test(String(ad.name || ""))
+      const v456KillAlert = isV456 && ((mxSpend >= 35 && mxLeads < 2 && mxCtr < 0.8) || (mxSpend >= 40 && mxLeads === 0))
+      const isV3Ad2 = ad.name === "V3_AD2_CONCURRENCE_1850_MAISON_4X5"
+      const v3Ad2KillAlert = isV3Ad2 && mxSpend >= 135 && mxLeads <= 4
 
       console.log(`   * ${ad.name} (${ad.id}) [${ad.status}/${ad.effective_status}]`)
       console.log(
@@ -287,9 +289,14 @@ async function runMetaAudit() {
       console.log(
         `     3 derniers j: ${fmtEur(d3Spend)} | ${d3Clicks} clics lien (${fmtPct(d3Ctr)}) | ${d3Lpv} LPV | ${d3Leads} leads`
       )
-      if (v45KillAlert) {
+      if (v456KillAlert) {
         console.log(
-          `     [ALERTE KILL V4/V5] Cumul ${fmtEur(mxSpend)}, CTR lien ${fmtPct(mxCtr)}, ${mxLeads} lead(s) -> seuil de coupure atteint !`
+          `     [ALERTE KILL V4/V5/V6] Cumul ${fmtEur(mxSpend)}, CTR lien ${fmtPct(mxCtr)}, ${mxLeads} lead(s) -> seuil de coupure atteint !`
+        )
+      }
+      if (v3Ad2KillAlert) {
+        console.log(
+          `     [ALERTE KILL V3_AD2] Cumul ${fmtEur(mxSpend)} >= 135.00 EUR avec ${mxLeads} lead(s) (<= 4) -> seuil de coupure atteint !`
         )
       }
     }

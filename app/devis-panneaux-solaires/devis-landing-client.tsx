@@ -24,17 +24,19 @@ import {
   Building,
   Building2,
   BatteryCharging,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   detectCityPostalContradiction,
-  extractBelgianStreetAndNumber,
   getEmailError,
   getPersonNameError,
   formatAndValidateBelgianPhone,
-  getWalloonProvinceKeyFromPostalCode,
+  getSupportedB2CProvinceKeyFromPostalCode,
   hasBelgianHouseNumber,
 } from "@/lib/leads-validation"
 import {
@@ -217,7 +219,7 @@ const DEFAULT_AD_H1 = {
 const PROPERTY_TYPES = [
   { id: "maison_4f", label: "Maison individuelle", sublabel: "4 façades (villa, pavillon, plain-pied)" },
   { id: "maison_mitoyenne", label: "Maison mitoyenne", sublabel: "2 ou 3 façades (ville, rangée)" },
-  { id: "immeuble_commercial", label: "Bâtiment professionnel / PME", sublabel: "Accédez au simulateur B2B dédié" },
+  { id: "appartement", label: "Appartement / Copropriété", sublabel: "Toiture partagée ou privative" },
 ]
 
 const OWNERSHIP_OPTIONS = [
@@ -246,26 +248,26 @@ const BATTERY_OPTIONS = [
 ]
 
 const STEP_TITLES = [
+  "FACTURE D'ÉLECTRICITÉ",
   "TYPE DE BÂTIMENT",
-  "PROFIL CONSOMMATION",
   "STATUT D'OCCUPATION",
   "SPÉCIFICATIONS TOITURE",
-  "LOCALISATION EN WALLONIE",
+  "LOCALISATION WALLONIE & BRUXELLES",
   "COORDONNÉES DE CONTACT",
 ]
 
 const STEP_QUESTIONS = [
-  "De quel type de bâtiment s'agit-il ?",
   "Combien payez-vous d'électricité par mois (environ) ?",
+  "De quel type de bâtiment s'agit-il ?",
   "Êtes-vous propriétaire du bâtiment ?",
   "Spécifications de votre toiture pour panneaux solaires",
-  "Où se situe votre bâtiment en Wallonie ?",
-  "À quelles coordonnées transmettre vos 3 devis comparatifs sans engagement ?",
+  "Où se situe votre bâtiment (Wallonie ou Bruxelles) ?",
+  "Où envoyer vos 3 offres comparatives sous cahier des charges RESCERT ?",
 ]
 
 const TOOLTIPS = {
   economies: "En autoconsommant votre électricité solaire directe et en comparant les devis d'installateurs qualifiés pour obtenir le meilleur tarif du marché.",
-  rescert: "Le label officiel obligatoire en Région Wallonne garantissant la qualification technique des professionnels, la conformité RGIE et la validation du raccordement.",
+  rescert: "Le label officiel belge (Wallonie & Bruxelles) garantissant la qualification technique des professionnels, la conformité RGIE/Synergrid et la validation du raccordement.",
   sansEngagement: "Recevez jusqu'à 3 devis gratuits et sans aucun engagement. Vous comparez les offres tranquillement chez vous et restez totalement libre de choisir l'installateur de votre choix — ou aucun.",
 }
 
@@ -309,6 +311,13 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const phoneOtp = useLeadPhoneOtp()
   const [isHowItWorksOpen, setIsHowItWorksOpen] = useState(false)
+  const [showShieldPreferences, setShowShieldPreferences] = useState(false)
+  const [createdLeadId, setCreatedLeadId] = useState<string | null>(null)
+  const [isStep6BActive, setIsStep6BActive] = useState(false)
+  const [isSavingAddressEnrichment, setIsSavingAddressEnrichment] = useState(false)
+  const [addressEnriched, setAddressEnriched] = useState(false)
+  const [addressSkipped, setAddressSkipped] = useState(false)
+  const [addressEnrichError, setAddressEnrichError] = useState<string | null>(null)
   const [activeTooltip, setActiveTooltip] = useState<string | null>(null)
   const [hasCopiedLink, setHasCopiedLink] = useState(false)
   const hasTrackedStep5 = useRef(false)
@@ -399,7 +408,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
           if (p.postalCode) {
             const cleanRestoredCp = String(p.postalCode).replace(/\D/g, "").slice(0, 4)
             setPostalCode(cleanRestoredCp)
-            const derivedKey = cleanRestoredCp.length === 4 ? getWalloonProvinceKeyFromPostalCode(cleanRestoredCp) : null
+            const derivedKey = cleanRestoredCp.length === 4 ? getSupportedB2CProvinceKeyFromPostalCode(cleanRestoredCp) : null
             setProvince(derivedKey ?? "")
           } else if (p.province) {
             setProvince(p.province)
@@ -527,15 +536,16 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
   const isFullNameValid = !fullNameErr
 
   const cleanedPostalCode = postalCode.trim()
-  const walloonProvinceKey =
-    cleanedPostalCode.length === 4 ? getWalloonProvinceKeyFromPostalCode(cleanedPostalCode) : null
-  const isPostalCodeValid = walloonProvinceKey !== null
-  const isNonWalloonCompleteCp = cleanedPostalCode.length === 4 && walloonProvinceKey === null
+  const supportedProvinceKey =
+    cleanedPostalCode.length === 4 ? getSupportedB2CProvinceKeyFromPostalCode(cleanedPostalCode) : null
+  const isPostalCodeValid = supportedProvinceKey !== null
+  const isUnsupportedCompleteCp = cleanedPostalCode.length === 4 && supportedProvinceKey === null
   const geoContradictionErr = detectCityPostalContradiction({
     postalCode: cleanedPostalCode,
     city,
     siteAddress: address,
     walloniaOnly: true,
+    allowBrussels: true,
   })
   const isAddressValid = hasBelgianHouseNumber(address) && !geoContradictionErr
 
@@ -544,16 +554,16 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
   const showLastNameError = hasAttemptedSubmit && !isFullNameValid
   const showEmailError = hasAttemptedSubmit && !!emailErr
   const showPhoneError = hasAttemptedSubmit && (!isPhoneValid || !!phoneErr)
-  const showPostalCodeError = isNonWalloonCompleteCp || (hasAttemptedSubmit && !isPostalCodeValid)
-  const showAddressError = hasAttemptedSubmit && !isAddressValid
+  const showPostalCodeError = isUnsupportedCompleteCp || (hasAttemptedSubmit && !isPostalCodeValid)
+  const showAddressError = (hasAttemptedSubmit || Boolean(addressEnrichError)) && !isAddressValid
   const showConsentError = hasAttemptedSubmit && !partnerConsent
 
-  // Détection stricte de la province wallonne via le code postal complet (4 chiffres)
+  // Détection stricte de la province / région (Wallonie + Bruxelles) via code postal (4 chiffres)
   const handlePostalCodeChange = (raw: string) => {
     const cleaned = raw.replace(/\D/g, "").slice(0, 4)
     setPostalCode(cleaned)
     if (cleaned.length === 4) {
-      const derivedKey = getWalloonProvinceKeyFromPostalCode(cleaned)
+      const derivedKey = getSupportedB2CProvinceKeyFromPostalCode(cleaned)
       setProvince(derivedKey ?? "")
     } else {
       setProvince("")
@@ -565,8 +575,8 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
   }
 
   const isStepValid = () => {
-    if (step === 1) return !!propertyType
-    if (step === 2) return !!consumption
+    if (step === 1) return !!consumption
+    if (step === 2) return !!propertyType
     if (step === 3) return ownership === "proprietaire" || ownership === "copropriete"
     if (step === 4) return !!roofType && !!roofSurface
     if (step === 5) return isPostalCodeValid
@@ -574,13 +584,9 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
   }
 
   const handleNext = () => {
-    if (step === 1 && propertyType === "immeuble_commercial") {
-      window.location.href = "/#simulateur"
-      return
-    }
-    if (step === 1 && !hasTrackedStart.current && propertyType) {
+    if (step === 1 && !hasTrackedStart.current && consumption) {
       hasTrackedStart.current = true
-      trackSimulatorStart({ consumption: consumption || propertyType })
+      trackSimulatorStart({ consumption })
     }
     if (step === 3 && ownership === "locataire") {
       return // Bloqué pour les locataires
@@ -595,7 +601,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
         return
       }
       const icEventId = `event_ic_${sessionIdRef.current}`
-      const activeProvince = walloonProvinceKey ?? province
+      const activeProvince = supportedProvinceKey ?? province
       if (!hasTrackedStep5.current) {
         hasTrackedStep5.current = true
         trackInitiateCheckout({
@@ -645,15 +651,9 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
     }
   }
 
-  // Auto-advance de 180 ms sur étapes à choix unique (style Bobex)
+  // Auto-advance de 180 ms sur étapes à choix unique
   const handleOptionSelect = (setter: (val: string) => void, val: string) => {
     setter(val)
-    if (step === 1 && val === "immeuble_commercial") {
-      setTimeout(() => {
-        window.location.href = "/#simulateur"
-      }, 150)
-      return
-    }
     if (step === 1 && !hasTrackedStart.current) {
       hasTrackedStart.current = true
       trackSimulatorStart({ consumption: val })
@@ -761,6 +761,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
     propertyType,
     hasBattery: batteryInterest,
     hasEv: false,
+    province: supportedProvinceKey || province || undefined,
   })
 
   const submitFinalLead = async (
@@ -775,7 +776,10 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
 
     const parts = fullName.trim() ? fullName.trim().split(/\s+/) : [firstName.trim(), lastName.trim()]
     const finalFirstName = parts[0] || firstName.trim() || "Particulier"
-    const finalLastName = parts.slice(1).join(" ") || lastName.trim() || "Wallonie"
+    const finalLastName =
+      parts.slice(1).join(" ") ||
+      lastName.trim() ||
+      (supportedProvinceKey === "bruxelles" ? "Bruxelles" : "Wallonie")
 
     const payload = {
       sessionId: sessionIdRef.current,
@@ -798,7 +802,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
       provinceFreeText: `${postalCode.trim()}${city.trim() ? ` ${city.trim()}` : ""}`,
       postalCode: postalCode.trim(),
       city: city.trim() || undefined,
-      siteAddress: address.trim(),
+      siteAddress: address.trim() ? address.trim() : undefined,
       roofMaterial: mappedRoofMaterial,
       ownershipStatus: ownershipMap[ownership] ?? "owner",
       annualElectricityBill: selectedBill,
@@ -852,6 +856,9 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
       }
 
       const resData = await res.json().catch(() => ({}))
+      if (resData?.leadId) {
+        setCreatedLeadId(String(resData.leadId))
+      }
       if (
         ownership === "proprietaire" &&
         !resData?.alreadyTracked &&
@@ -881,6 +888,45 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
+  const handleEnrichAddress = async () => {
+    if (!createdLeadId) return
+    if (!isAddressValid) {
+      setAddressEnrichError(
+        geoContradictionErr || "Indiquez la rue et le numéro exact de la maison pour l'étude satellite."
+      )
+      return
+    }
+    setIsSavingAddressEnrichment(true)
+    setAddressEnrichError(null)
+    try {
+      const res = await fetch("/api/leads/complete-address", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadId: createdLeadId,
+          sessionId: sessionIdRef.current,
+          postalCode: cleanedPostalCode,
+          city: city.trim() || undefined,
+          siteAddress: address.trim(),
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(json.error || "Impossible d'enregistrer l'adresse exacte.")
+      }
+      setAddressEnriched(true)
+      if (!phoneOtp.challenge.active) {
+        finishSubmissionSuccess()
+      }
+    } catch (err) {
+      setAddressEnrichError(
+        err instanceof Error ? err.message : "Erreur lors de l'enregistrement de l'adresse."
+      )
+    } finally {
+      setIsSavingAddressEnrichment(false)
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setHasAttemptedSubmit(true)
@@ -888,7 +934,6 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
     if (
       !isFullNameValid ||
       !isPostalCodeValid ||
-      !isAddressValid ||
       emailErr ||
       !phoneValidation.isValid ||
       !partnerConsent
@@ -900,14 +945,6 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
         firstErrorId = "email"
       } else if (!isPostalCodeValid) {
         firstErrorId = "postalCode"
-      } else if (!isAddressValid) {
-        const parsedAddr = extractBelgianStreetAndNumber(address)
-        firstErrorId =
-          parsedAddr.street.trim().length < 3 || geoContradictionErr
-            ? "address"
-            : !hasBelgianHouseNumber(address)
-              ? "address-number"
-              : "address"
       } else if (!phoneValidation.isValid) {
         firstErrorId = "phone"
       } else if (!partnerConsent) {
@@ -930,7 +967,10 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
 
     const parts = fullName.trim() ? fullName.trim().split(/\s+/) : [firstName.trim(), lastName.trim()]
     const finalFirstName = parts[0] || firstName.trim() || "Particulier"
-    const finalLastName = parts.slice(1).join(" ") || lastName.trim() || "Wallonie"
+    const finalLastName =
+      parts.slice(1).join(" ") ||
+      lastName.trim() ||
+      (supportedProvinceKey === "bruxelles" ? "Bruxelles" : "Wallonie")
 
     await phoneOtp.executeSoftOtpSubmit({
       phone: phoneValidation.normalized,
@@ -942,8 +982,16 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
       fax_number,
       form_opened_at: formOpenedAt.current,
       sessionId: sessionIdRef.current,
-      saveLead: submitFinalLead,
-      onComplete: finishSubmissionSuccess,
+      saveLead: async (cachedToken) => {
+        const saveRes = await submitFinalLead(cachedToken)
+        if (saveRes.ok) {
+          setIsStep6BActive(true)
+        }
+        return saveRes
+      },
+      onComplete: () => {
+        setIsStep6BActive(true)
+      },
     })
   }
 
@@ -1109,7 +1157,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                         {step < 6 && (
                           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                             <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-preference-bg)] font-semibold text-[var(--aegis-preference-label)] border border-[var(--aegis-preference-accent)]/40">
-                              RESCERT Wallonie
+                              RESCERT Wallonie &amp; Bruxelles
                             </span>
                             <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)] font-mono tabular-nums">
                               100 % gratuit
@@ -1149,10 +1197,69 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
 
                         <AnimatePresence mode="wait">
 
-                          {/* ── ÉTAPE 1 : Type de bâtiment (0 friction cognitive) ── */}
+                          {/* ── ÉTAPE 1 : Facture mensuelle d'électricité (intention directe) ── */}
                           {step === 1 && (
                             <motion.fieldset
                               key="step1"
+                              initial={{ opacity: 0, x: 8 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              exit={{ opacity: 0, x: -8 }}
+                              transition={{ duration: 0.18 }}
+                              className="flex flex-col gap-2 border-none p-0 m-0"
+                            >
+                              <p className="text-[12px] text-[var(--aegis-muted)] leading-[1.4] pb-0.5">
+                                Nous dimensionnons votre cahier des charges RESCERT pour faire baisser vos devis de{" "}
+                                <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">-18 %</span> en moyenne — sans compromis sur la qualité.
+                              </p>
+                              {CONSUMPTION_OPTIONS.map((item) => {
+                                const isChecked = consumption === item.id
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => handleOptionSelect(setConsumption, item.id)}
+                                    className={`w-full text-left min-h-[48px] py-3 px-4 sm:px-5 rounded-[8px] border transition-colors duration-150 cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${isChecked
+                                      ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)] text-[var(--aegis-ink)] font-bold"
+                                      : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)] text-[var(--aegis-ink)] hover:bg-[var(--aegis-surface-subtle)] hover:border-[var(--aegis-ink)]/50 font-medium"
+                                      }`}
+                                  >
+                                    <span className="text-[15px] sm:text-[16px] font-bold text-[var(--aegis-ink)] font-mono tabular-nums whitespace-nowrap">
+                                      {item.label}
+                                    </span>
+                                    <span className="flex items-center gap-2.5 shrink-0">
+                                      <span
+                                        className={`text-[12px] font-mono tabular-nums text-right ${isChecked ? "text-[var(--aegis-preference-label)] font-semibold" : "text-[var(--aegis-muted)] font-normal"
+                                          }`}
+                                      >
+                                        {item.sublabel}
+                                        <span className="hidden sm:inline"> · {item.kwhHint}</span>
+                                      </span>
+                                      {isChecked ? (
+                                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent-solar text-accent-solar-foreground shrink-0">
+                                          <Check className="h-3.5 w-3.5 stroke-[3]" />
+                                        </span>
+                                      ) : (
+                                        <ArrowRight className="h-4 w-4 text-[var(--aegis-muted)] shrink-0" />
+                                      )}
+                                    </span>
+                                  </button>
+                                )
+                              })}
+                              <div className="pt-1 text-center">
+                                <Link
+                                  href="/etude-solaire-entreprise"
+                                  className="text-[12px] font-medium text-[var(--aegis-link)] underline underline-offset-4 hover:text-[var(--aegis-ink)]"
+                                >
+                                  Projet entreprise / PME (&gt; <span className="font-mono tabular-nums">20 kWc</span>) ? → Étude B2B dédiée
+                                </Link>
+                              </div>
+                            </motion.fieldset>
+                          )}
+
+                          {/* ── ÉTAPE 2 : Type de bâtiment résidentiel ── */}
+                          {step === 2 && (
+                            <motion.fieldset
+                              key="step2"
                               initial={{ opacity: 0, x: 8 }}
                               animate={{ opacity: 1, x: 0 }}
                               exit={{ opacity: 0, x: -8 }}
@@ -1195,53 +1302,6 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                         <ArrowRight className="h-4 w-4" />
                                       </span>
                                     )}
-                                  </button>
-                                )
-                              })}
-                            </motion.fieldset>
-                          )}
-
-                          {/* ── ÉTAPE 2 : Consommation mensuelle / annuelle ── */}
-                          {step === 2 && (
-                            <motion.fieldset
-                              key="step2"
-                              initial={{ opacity: 0, x: 8 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              exit={{ opacity: 0, x: -8 }}
-                              transition={{ duration: 0.18 }}
-                              className="flex flex-col gap-2 border-none p-0 m-0"
-                            >
-                              {CONSUMPTION_OPTIONS.map((item) => {
-                                const isChecked = consumption === item.id
-                                return (
-                                  <button
-                                    key={item.id}
-                                    type="button"
-                                    onClick={() => handleOptionSelect(setConsumption, item.id)}
-                                    className={`w-full text-left min-h-[48px] py-3 px-4 sm:px-5 rounded-[8px] border transition-colors duration-150 cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${isChecked
-                                      ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)] text-[var(--aegis-ink)] font-bold"
-                                      : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)] text-[var(--aegis-ink)] hover:bg-[var(--aegis-surface-subtle)] hover:border-[var(--aegis-ink)]/50 font-medium"
-                                      }`}
-                                  >
-                                    <span className="text-[15px] sm:text-[16px] font-bold text-[var(--aegis-ink)] font-mono tabular-nums whitespace-nowrap">
-                                      {item.label}
-                                    </span>
-                                    <span className="flex items-center gap-2.5 shrink-0">
-                                      <span
-                                        className={`text-[12px] font-mono tabular-nums text-right ${isChecked ? "text-[var(--aegis-preference-label)] font-semibold" : "text-[var(--aegis-muted)] font-normal"
-                                          }`}
-                                      >
-                                        {item.sublabel}
-                                        <span className="hidden sm:inline"> · {item.kwhHint}</span>
-                                      </span>
-                                      {isChecked ? (
-                                        <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent-solar text-accent-solar-foreground shrink-0">
-                                          <Check className="h-3.5 w-3.5 stroke-[3]" />
-                                        </span>
-                                      ) : (
-                                        <ArrowRight className="h-4 w-4 text-[var(--aegis-muted)] shrink-0" />
-                                      )}
-                                    </span>
                                   </button>
                                 )
                               })}
@@ -1445,7 +1505,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                             </motion.fieldset>
                           )}
 
-                          {/* ── ÉTAPE 5 : Localisation en Wallonie ── */}
+                          {/* ── ÉTAPE 5 : Localisation en Wallonie ou à Bruxelles ── */}
                           {step === 5 && (
                             <motion.fieldset
                               key="step5"
@@ -1466,7 +1526,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                     inputMode="numeric"
                                     pattern="[0-9]*"
                                     maxLength={4}
-                                    placeholder="ex. 4000"
+                                    placeholder="ex. 4000 ou 1180"
                                     value={postalCode}
                                     onChange={(e) => handlePostalCodeChange(e.target.value)}
                                     className={`h-[46px] rounded-[6px] font-mono tabular-nums text-[16px] sm:text-[15px] bg-[var(--aegis-surface)] text-[var(--aegis-ink)] placeholder:text-[var(--aegis-muted)]/85 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] focus-visible:ring-0 ${showPostalCodeError
@@ -1476,9 +1536,9 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                   />
                                   {showPostalCodeError && (
                                     <p className="text-[12px] text-[var(--aegis-danger-text)] font-medium" role="alert">
-                                      {isNonWalloonCompleteCp
-                                        ? "Zone hors Wallonie (code postal wallon requis : 1300-1499 ou 4000-7999)."
-                                        : "Code postal wallon requis (4 chiffres)."}
+                                      {isUnsupportedCompleteCp
+                                        ? "Zone hors couverture (Bruxelles 1000-1299 et Wallonie 1300-1499, 4000-7999 requis)."
+                                        : "Code postal requis (4 chiffres, Wallonie ou Bruxelles)."}
                                     </p>
                                   )}
                                 </div>
@@ -1492,25 +1552,38 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                     postalCode={cleanedPostalCode}
                                     value={city}
                                     onChange={setCity}
-                                    placeholder="ex. Namêche / Andenne"
+                                    placeholder="ex. Wavre / Uccle / Namur"
                                     editorial
                                   />
                                 </div>
                               </div>
 
-                              {walloonProvinceKey && (
-                                <div className="px-3.5 py-3 rounded-[8px] bg-[var(--aegis-availability-bg)] border border-[var(--aegis-border)] flex flex-wrap items-center justify-between gap-2">
-                                  <span className="text-[13px] text-[var(--aegis-availability-text)] font-medium flex items-center gap-2">
-                                    <MapPin className="h-4 w-4 shrink-0" />
-                                    <span>Province détectée</span>
-                                  </span>
-                                  <span className="font-mono tabular-nums text-[13px] font-semibold text-[var(--aegis-availability-text)]">
-                                    {getProvinceDisplayLabel(walloonProvinceKey)} · Artisans actifs
-                                  </span>
+                              {supportedProvinceKey && (
+                                <div className="px-3.5 py-3 rounded-[8px] bg-[var(--aegis-availability-bg)] border border-[var(--aegis-border)] flex flex-col gap-1.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-[13px] text-[var(--aegis-availability-text)] font-medium flex items-center gap-2">
+                                      <MapPin className="h-4 w-4 shrink-0" />
+                                      <span>Secteur détecté</span>
+                                    </span>
+                                    <span className="font-mono tabular-nums text-[13px] font-semibold text-[var(--aegis-availability-text)]">
+                                      {getProvinceDisplayLabel(supportedProvinceKey)} · Artisans RESCERT actifs
+                                    </span>
+                                  </div>
+                                  {supportedProvinceKey === "bruxelles" && (
+                                    <p className="text-[12px] text-[var(--aegis-availability-text)]/90 leading-[1.4]">
+                                      Région bruxelloise : éligible aux <strong className="font-semibold">Certificats Verts Brugel</strong>
+                                      {(b2cCalc.estimatedBrusselsCvPerYearEur ?? 0) > 0 && (
+                                        <>
+                                          {" "}
+                                          (~<span className="font-mono tabular-nums font-bold">{(b2cCalc.estimatedBrusselsCvPerYearEur ?? 0).toLocaleString("fr-BE")} € / an</span> estimés sur <span className="font-mono tabular-nums">10</span> ans).
+                                        </>
+                                      )}
+                                    </p>
+                                  )}
                                 </div>
                               )}
 
-                              {isNonWalloonCompleteCp && (
+                              {isUnsupportedCompleteCp && (
                                 <div
                                   role="alert"
                                   className="p-3.5 rounded-[8px] bg-[var(--aegis-danger-bg)] border border-[var(--aegis-danger-text)]/25 flex items-start gap-2.5 text-[var(--aegis-danger-text)]"
@@ -1519,7 +1592,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                   <div className="flex flex-col gap-0.5 text-[13px] leading-[1.45]">
                                     <span className="font-bold">Zone non couverte ({cleanedPostalCode})</span>
                                     <span className="text-[var(--aegis-ink)]">
-                                      Notre comparateur RESCERT intervient exclusivement en Wallonie (codes postaux{" "}
+                                      Notre comparateur RESCERT intervient à Bruxelles (<span className="font-mono tabular-nums font-semibold">1000-1299</span>) et en Wallonie (
                                       <span className="font-mono tabular-nums font-semibold">1300-1499</span> et{" "}
                                       <span className="font-mono tabular-nums font-semibold">4000-7999</span>).
                                     </span>
@@ -1529,7 +1602,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                             </motion.fieldset>
                           )}
 
-                          {/* ── ÉTAPE 6 : Coordonnées & Mise en concurrence ── */}
+                          {/* ── ÉTAPE 6 : Coordonnées 6A -> Enrichissement & OTP 6B ── */}
                           {step === 6 && (
                             <motion.fieldset
                               key="step6"
@@ -1539,45 +1612,153 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                               transition={{ duration: 0.18 }}
                               className="flex flex-col gap-4 border-none p-0 m-0"
                             >
-                              {phoneOtp.challenge.active ? (
-                                <PhoneOtpVerificationCard
-                                  challenge={phoneOtp.challenge}
-                                  cooldown={phoneOtp.cooldown}
-                                  onCodeChange={phoneOtp.setCode}
-                                  onVerify={async (codeOverride) => {
-                                    const check = await phoneOtp.submitCode(
-                                      phoneValidation.normalized,
-                                      codeOverride
-                                    )
-                                    if (check.ok) {
-                                      finishSubmissionSuccess()
-                                    }
-                                  }}
-                                  onResend={async (channel) => {
-                                    const parts = fullName.trim()
-                                      ? fullName.trim().split(/\s+/)
-                                      : [firstName.trim(), lastName.trim()]
-                                    await phoneOtp.sendOtpRequest({
-                                      phone: phoneValidation.normalized,
-                                      segment: "B2C",
-                                      email: email.trim().toLowerCase(),
-                                      firstName: parts[0] || firstName.trim(),
-                                      lastName: parts.slice(1).join(" ") || lastName.trim(),
-                                      postalCode: postalCode.trim(),
-                                      channel,
-                                      fax_number,
-                                      form_opened_at: formOpenedAt.current,
-                                      sessionId: sessionIdRef.current,
-                                    })
-                                  }}
-                                  onEditPhone={phoneOtp.resetOtp}
-                                  onSkip={() => {
-                                    phoneOtp.skipOtp()
-                                    finishSubmissionSuccess()
-                                  }}
-                                  editorial
-                                  submitLabel="Confirmer et finaliser en priorité"
-                                />
+                              {isStep6BActive || phoneOtp.challenge.active ? (
+                                <div className="flex flex-col gap-4">
+                                  {createdLeadId && !addressEnriched && !addressSkipped && (
+                                    <div className="rounded-[10px] border border-[var(--aegis-border)] bg-[var(--aegis-summary)] p-4 flex flex-col gap-3">
+                                      <div className="flex flex-col gap-1">
+                                        <span className="inline-flex w-fit items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold bg-[var(--aegis-availability-bg)] text-[var(--aegis-availability-text)] border border-[var(--aegis-border)]">
+                                          <Check className="h-3 w-3 shrink-0" />
+                                          <span>Dossier enregistré · affinez votre étude satellite (optionnel)</span>
+                                        </span>
+                                        <h3 className="text-[14px] font-bold text-[var(--aegis-ink)] pt-0.5">
+                                          Rue et numéro de l&apos;habitation à équiper
+                                        </h3>
+                                        <p className="text-[12px] text-[var(--aegis-muted)] leading-[1.4]">
+                                          Permet aux installateurs RESCERT de vérifier l&apos;ensoleillement exact via vue satellite avant même de vous appeler.
+                                        </p>
+                                      </div>
+
+                                      <BelgianStreetNumberFields
+                                        streetId="address"
+                                        houseId="address-number"
+                                        value={address}
+                                        onChange={(val) => {
+                                          setAddress(val)
+                                          if (addressEnrichError) setAddressEnrichError(null)
+                                        }}
+                                        postalCode={cleanedPostalCode}
+                                        city={city}
+                                        onSuggestionSelect={(s) => {
+                                          if (
+                                            s.section &&
+                                            (!city.trim() ||
+                                              city.trim().toLowerCase() === s.city.toLowerCase())
+                                          ) {
+                                            setCity(s.section)
+                                          }
+                                        }}
+                                        showError={Boolean(addressEnrichError) && !isAddressValid}
+                                        required={false}
+                                        requireHouseNumber
+                                        inputHeightClass="h-[44px]"
+                                        editorial
+                                      />
+                                      {addressEnrichError && (
+                                        <p className="text-[12px] text-[var(--aegis-danger-text)] font-medium" role="alert">
+                                          {addressEnrichError}
+                                        </p>
+                                      )}
+                                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                                        <button
+                                          type="button"
+                                          onClick={handleEnrichAddress}
+                                          disabled={isSavingAddressEnrichment}
+                                          className="min-h-[40px] px-4 py-2 rounded-[6px] bg-accent-solar hover:bg-accent-solar/90 text-accent-solar-foreground border border-[var(--aegis-preference-accent)] font-bold text-[13px] cursor-pointer inline-flex items-center gap-1.5"
+                                        >
+                                          {isSavingAddressEnrichment ? (
+                                            <>
+                                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                              <span>Calcul satellite…</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Check className="h-3.5 w-3.5" />
+                                              <span>Enrichir mon dossier</span>
+                                            </>
+                                          )}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setAddressSkipped(true)
+                                            if (!phoneOtp.challenge.active) {
+                                              finishSubmissionSuccess()
+                                            }
+                                          }}
+                                          className="min-h-[40px] px-3 py-2 rounded-[6px] text-[12px] font-medium text-[var(--aegis-muted)] hover:text-[var(--aegis-ink)] cursor-pointer"
+                                        >
+                                          Passer cette étape →
+                                        </button>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {addressEnriched && (
+                                    <div className="rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-availability-bg)] px-3.5 py-2.5 text-[12px] font-semibold text-[var(--aegis-availability-text)] flex items-center gap-2">
+                                      <Check className="h-4 w-4 shrink-0" />
+                                      <span>Adresse validée et étude satellite attachée à votre dossier.</span>
+                                    </div>
+                                  )}
+
+                                  {phoneOtp.challenge.active ? (
+                                    <PhoneOtpVerificationCard
+                                      challenge={phoneOtp.challenge}
+                                      cooldown={phoneOtp.cooldown}
+                                      onCodeChange={phoneOtp.setCode}
+                                      onVerify={async (codeOverride) => {
+                                        const check = await phoneOtp.submitCode(
+                                          phoneValidation.normalized,
+                                          codeOverride,
+                                          {
+                                            leadId: createdLeadId,
+                                            sessionId: sessionIdRef.current,
+                                          }
+                                        )
+                                        if (check.ok) {
+                                          finishSubmissionSuccess()
+                                        }
+                                      }}
+                                      onResend={async (channel) => {
+                                        const parts = fullName.trim()
+                                          ? fullName.trim().split(/\s+/)
+                                          : [firstName.trim(), lastName.trim()]
+                                        await phoneOtp.sendOtpRequest({
+                                          phone: phoneValidation.normalized,
+                                          segment: "B2C",
+                                          email: email.trim().toLowerCase(),
+                                          firstName: parts[0] || firstName.trim(),
+                                          lastName: parts.slice(1).join(" ") || lastName.trim(),
+                                          postalCode: postalCode.trim(),
+                                          channel,
+                                          fax_number,
+                                          form_opened_at: formOpenedAt.current,
+                                          leadId: createdLeadId || undefined,
+                                          sessionId: sessionIdRef.current,
+                                        })
+                                      }}
+                                      onEditPhone={() => {
+                                        phoneOtp.resetOtp()
+                                        setIsStep6BActive(false)
+                                      }}
+                                      onSkip={() => {
+                                        phoneOtp.skipOtp()
+                                        finishSubmissionSuccess()
+                                      }}
+                                      editorial
+                                      submitLabel="Confirmer et finaliser en priorité"
+                                    />
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={finishSubmissionSuccess}
+                                      className="w-full min-h-[46px] py-2.5 px-5 rounded-[6px] bg-accent-solar hover:bg-accent-solar/90 text-accent-solar-foreground border border-[var(--aegis-preference-accent)] font-bold text-[14px] cursor-pointer flex items-center justify-center gap-2"
+                                    >
+                                      <span>Voir le récapitulatif de ma mise en concurrence</span>
+                                      <ArrowRight className="h-4 w-4" />
+                                    </button>
+                                  )}
+                                </div>
                               ) : (
                                 <>
                                   {/* ── RAPPEL VISUEL COMPACT : Estimation personnalisée & Mise en concurrence (-18 %) ── */}
@@ -1598,16 +1779,15 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                         <span className="px-2 py-0.5 rounded-[5px] bg-[var(--aegis-preference-bg)] border border-[var(--aegis-preference-accent)]/40 text-[11px] font-mono tabular-nums text-[var(--aegis-preference-label)] font-bold whitespace-nowrap">
                                           env. {b2cCalc.installedPowerKwc} kWc
                                         </span>
+                                        {supportedProvinceKey === "bruxelles" && (b2cCalc.estimatedBrusselsCvPerYearEur ?? 0) > 0 && (
+                                          <span className="px-2 py-0.5 rounded-[5px] bg-[var(--aegis-availability-bg)] border border-[var(--aegis-border)] text-[11px] font-mono tabular-nums text-[var(--aegis-availability-text)] font-bold whitespace-nowrap">
+                                            +{(b2cCalc.estimatedBrusselsCvPerYearEur ?? 0).toLocaleString("fr-BE")} € CV/an
+                                          </span>
+                                        )}
                                         {batteryInterest === "oui" && (
                                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[var(--aegis-preference-bg)] border border-[var(--aegis-preference-accent)]/50 text-[11px] text-[var(--aegis-preference-label)] font-bold whitespace-nowrap">
                                             <BatteryCharging className="h-3 w-3 shrink-0" />
                                             <span>+ Batterie domestique</span>
-                                          </span>
-                                        )}
-                                        {batteryInterest === "hesite" && (
-                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-[var(--aegis-surface)] border border-[var(--aegis-border)] text-[11px] text-[var(--aegis-muted)] font-semibold whitespace-nowrap">
-                                            <BatteryCharging className="h-3 w-3 shrink-0" />
-                                            <span>Batterie à étudier</span>
                                           </span>
                                         )}
                                         <span className="px-2 py-0.5 rounded-[5px] bg-accent-solar text-accent-solar-foreground text-[11px] font-mono tabular-nums font-bold whitespace-nowrap">
@@ -1616,12 +1796,12 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                       </div>
                                     </div>
                                     <p className="text-[11px] text-[var(--aegis-muted)] leading-[1.4]">
-                                      Aegis Solaire met ces <span className="font-mono tabular-nums font-semibold text-[var(--aegis-ink)]">3</span> artisans en concurrence pour faire baisser votre devis — zéro compromis qualité, zéro appel non sollicité.
+                                      Aegis Solaire défend votre budget : ces <span className="font-mono tabular-nums font-semibold text-[var(--aegis-ink)]">3</span> artisans savent qu&apos;ils sont comparés sur un cahier des charges Tier-1 strict.
                                     </p>
                                   </div>
 
-                                  {/* ── Rangée 1 : Prénom/Nom + Adresse E-mail ── */}
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                  {/* ── 6A : Uniquement 3 champs + Consentement (0 friction adresse bloquante) ── */}
+                                  <div className="flex flex-col gap-3">
                                     {/* Champ 1 : fullName */}
                                     <div className="flex flex-col gap-1.5">
                                       <Label htmlFor="fullName" className="text-[13px] font-semibold text-[var(--aegis-ink)]">
@@ -1651,280 +1831,177 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                       )}
                                     </div>
 
-                                    {/* Champ 2 : email avec capture silencieuse onBlur */}
-                                    <div className="flex flex-col gap-1.5">
-                                      <Label htmlFor="email" className="text-[13px] font-semibold text-[var(--aegis-ink)]">
-                                        Adresse e-mail <span className="text-[var(--aegis-danger-text)]">*</span>
-                                      </Label>
-                                      <Input
-                                        id="email"
-                                        type="email"
-                                        inputMode="email"
-                                        name="email"
-                                        autoComplete="email"
-                                        placeholder="nom@exemple.be"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        onBlur={handleEmailBlur}
-                                        className={`h-[46px] rounded-[6px] text-[16px] sm:text-[14px] bg-[var(--aegis-surface)] text-[var(--aegis-ink)] placeholder:text-[var(--aegis-muted)]/85 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] focus-visible:ring-0 ${showEmailError
-                                          ? "border-[var(--aegis-danger-text)] bg-[var(--aegis-danger-bg)]/40 focus-visible:border-[var(--aegis-danger-text)]"
-                                          : "border-[var(--aegis-input-border)] focus-visible:border-[var(--aegis-ink)]"
-                                          }`}
-                                      />
-                                      {showEmailError && (
-                                        <p className="text-[12px] text-[var(--aegis-danger-text)] font-medium" role="alert">
-                                          {emailErr}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  {/* ── Rangée 2 : Adresse du bien + Numéro de GSM ── */}
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                    {/* Champ 3 : Adresse structurée (Rue + Numéro SPW ICAR) */}
-                                    <div className="flex flex-col gap-1.5">
-                                      <Label htmlFor="address" className="text-[13px] font-semibold text-[var(--aegis-ink)]">
-                                        Adresse du bien (rue et n°) <span className="text-[var(--aegis-danger-text)]">*</span>
-                                      </Label>
-                                      <BelgianStreetNumberFields
-                                        streetId="address"
-                                        houseId="address-number"
-                                        value={address}
-                                        onChange={setAddress}
-                                        postalCode={cleanedPostalCode}
-                                        city={city}
-                                        onSuggestionSelect={(s) => {
-                                          if (
-                                            s.section &&
-                                            (!city.trim() ||
-                                              city.trim().toLowerCase() === s.city.toLowerCase())
-                                          ) {
-                                            setCity(s.section)
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                      {/* Champ 2 : GSM belge */}
+                                      <div className="flex flex-col gap-1.5">
+                                        <Label htmlFor="phone" className="text-[13px] font-semibold text-[var(--aegis-ink)]">
+                                          Numéro de GSM <span className="text-[var(--aegis-danger-text)]">*</span>
+                                        </Label>
+                                        <Input
+                                          id="phone"
+                                          type="tel"
+                                          inputMode="tel"
+                                          name="tel"
+                                          autoComplete="tel"
+                                          placeholder="0470 12 34 56"
+                                          value={phone}
+                                          onChange={(e) => setPhone(e.target.value)}
+                                          onFocus={(e) =>
+                                            setTimeout(
+                                              () => e.target.scrollIntoView({ behavior: "smooth", block: "center" }),
+                                              300
+                                            )
                                           }
-                                        }}
-                                        showError={showAddressError}
-                                        required
-                                        requireHouseNumber
-                                        inputHeightClass="h-[46px]"
-                                        editorial
-                                      />
-                                      {showAddressError && geoContradictionErr ? (
-                                        <p className="text-[12px] text-[var(--aegis-danger-text)] font-medium" role="alert">
-                                          {geoContradictionErr}
-                                        </p>
-                                      ) : !showAddressError ? (
-                                        <span className="text-[12px] text-[var(--aegis-muted)]">
-                                          Nécessaire pour situer votre toiture (étude satellite).
-                                        </span>
-                                      ) : null}
-                                    </div>
+                                          className={`h-[46px] rounded-[6px] font-mono tabular-nums text-[16px] sm:text-[14px] bg-[var(--aegis-surface)] text-[var(--aegis-ink)] placeholder:text-[var(--aegis-muted)]/85 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] focus-visible:ring-0 ${showPhoneError
+                                            ? "border-[var(--aegis-danger-text)] bg-[var(--aegis-danger-bg)]/40 focus-visible:border-[var(--aegis-danger-text)]"
+                                            : "border-[var(--aegis-input-border)] focus-visible:border-[var(--aegis-ink)]"
+                                            }`}
+                                        />
+                                        {showPhoneError ? (
+                                          <p className="text-[12px] text-[var(--aegis-danger-text)] font-medium" role="alert">
+                                            {phoneErr || "Numéro belge requis (format 04XX XX XX XX)."}
+                                          </p>
+                                        ) : (
+                                          <span className="text-[11px] text-[var(--aegis-muted)]">
+                                            Arrêt des SMS en <span className="font-mono tabular-nums">1</span> clic à tout moment.
+                                          </span>
+                                        )}
+                                      </div>
 
-                                    {/* Champ 4 : GSM belge */}
-                                    <div className="flex flex-col gap-1.5">
-                                      <Label htmlFor="phone" className="text-[13px] font-semibold text-[var(--aegis-ink)]">
-                                        Numéro de GSM <span className="text-[var(--aegis-danger-text)]">*</span>
-                                      </Label>
-                                      <Input
-                                        id="phone"
-                                        type="tel"
-                                        inputMode="tel"
-                                        name="tel"
-                                        autoComplete="tel"
-                                        placeholder="0470 12 34 56"
-                                        value={phone}
-                                        onChange={(e) => setPhone(e.target.value)}
-                                        onFocus={(e) =>
-                                          setTimeout(
-                                            () => e.target.scrollIntoView({ behavior: "smooth", block: "center" }),
-                                            300
-                                          )
-                                        }
-                                        className={`h-[46px] rounded-[6px] font-mono tabular-nums text-[16px] sm:text-[14px] bg-[var(--aegis-surface)] text-[var(--aegis-ink)] placeholder:text-[var(--aegis-muted)]/85 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] focus-visible:ring-0 ${showPhoneError
-                                          ? "border-[var(--aegis-danger-text)] bg-[var(--aegis-danger-bg)]/40 focus-visible:border-[var(--aegis-danger-text)]"
-                                          : "border-[var(--aegis-input-border)] focus-visible:border-[var(--aegis-ink)]"
-                                          }`}
-                                      />
-                                      {showPhoneError ? (
-                                        <p className="text-[12px] text-[var(--aegis-danger-text)] font-medium" role="alert">
-                                          {phoneErr || "Numéro belge requis (format 04XX XX XX XX)."}
-                                        </p>
-                                      ) : (
-                                        <span className="text-[12px] text-[var(--aegis-muted)]">
-                                          Pour certifier l&apos;appel d&apos;offres et vous notifier par SMS.
-                                        </span>
-                                      )}
+                                      {/* Champ 3 : email avec capture silencieuse onBlur */}
+                                      <div className="flex flex-col gap-1.5">
+                                        <Label htmlFor="email" className="text-[13px] font-semibold text-[var(--aegis-ink)]">
+                                          Adresse e-mail <span className="text-[var(--aegis-danger-text)]">*</span>
+                                        </Label>
+                                        <Input
+                                          id="email"
+                                          type="email"
+                                          inputMode="email"
+                                          name="email"
+                                          autoComplete="email"
+                                          placeholder="nom@exemple.be"
+                                          value={email}
+                                          onChange={(e) => setEmail(e.target.value)}
+                                          onBlur={handleEmailBlur}
+                                          className={`h-[46px] rounded-[6px] text-[16px] sm:text-[14px] bg-[var(--aegis-surface)] text-[var(--aegis-ink)] placeholder:text-[var(--aegis-muted)]/85 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] focus-visible:ring-0 ${showEmailError
+                                            ? "border-[var(--aegis-danger-text)] bg-[var(--aegis-danger-bg)]/40 focus-visible:border-[var(--aegis-danger-text)]"
+                                            : "border-[var(--aegis-input-border)] focus-visible:border-[var(--aegis-ink)]"
+                                            }`}
+                                        />
+                                        {showEmailError ? (
+                                          <p className="text-[12px] text-[var(--aegis-danger-text)] font-medium" role="alert">
+                                            {emailErr}
+                                          </p>
+                                        ) : (
+                                          <span className="text-[11px] text-[var(--aegis-muted)]">
+                                            Pour recevoir votre synthèse et vos devis.
+                                          </span>
+                                        )}
+                                      </div>
                                     </div>
                                   </div>
 
-                                  {/* ── Rangée 3 : Sélecteur de règle de contact directement sous le GSM ── */}
-                                  <div className="flex flex-col gap-1.5 pt-0.5">
-                                    <Label className="text-[13px] font-semibold text-[var(--aegis-ink)] flex items-center gap-1.5">
-                                      <ShieldCheck className="h-4 w-4 text-[var(--aegis-focus)] shrink-0" />
-                                      <span>
-                                        Premier contact souhaité (<span className="font-mono tabular-nums">3</span> installateurs)
+                                  {/* ── Pilule Bouclier Aegis compacte + Toggle de personnalisation ── */}
+                                  <div className="rounded-[8px] border border-[var(--aegis-border)] bg-[var(--aegis-surface-subtle)] p-2.5 flex flex-col gap-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="text-[11.5px] font-semibold text-[var(--aegis-ink)] flex items-center gap-1.5">
+                                        <ShieldCheck className="h-3.5 w-3.5 text-[var(--aegis-focus)] shrink-0" />
+                                        <span>
+                                          Bouclier actif : {contactPreference === "written_first" ? "écrit d'abord" : "appel direct"} ·{" "}
+                                          <span className="font-mono tabular-nums">
+                                            {allocationMode === "single_vetted" ? "1" : "3"}
+                                          </span>{" "}
+                                          {allocationMode === "single_vetted" ? "artisan" : "artisans RESCERT"} · arrêt <span className="font-mono tabular-nums">1</span> clic
+                                        </span>
                                       </span>
-                                    </Label>
-                                    <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                      {/* Option 1: written_first */}
                                       <button
                                         type="button"
-                                        role="radio"
-                                        aria-checked={contactPreference === "written_first"}
-                                        onClick={() => setContactPreference("written_first")}
-                                        className={`p-3 rounded-[8px] border text-left transition-colors duration-150 cursor-pointer flex flex-col justify-start gap-1.5 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${contactPreference === "written_first"
-                                          ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)]"
-                                          : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)] hover:bg-[var(--aegis-surface-subtle)] hover:border-[var(--aegis-ink)]/50"
-                                          }`}
+                                        onClick={() => setShowShieldPreferences((prev) => !prev)}
+                                        className="text-[11px] font-semibold text-[var(--aegis-link)] hover:text-[var(--aegis-ink)] inline-flex items-center gap-1 cursor-pointer"
                                       >
-                                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full">
-                                          <span className="text-[13px] font-bold text-[var(--aegis-ink)] flex items-center gap-1.5 leading-tight">
-                                            <span
-                                              className={`h-3.5 w-3.5 rounded-full border flex items-center justify-center shrink-0 ${contactPreference === "written_first"
-                                                ? "border-[var(--aegis-preference-accent)] bg-accent-solar text-accent-solar-foreground"
-                                                : "border-[var(--aegis-input-border)] bg-[var(--aegis-surface)]"
-                                                }`}
-                                            >
-                                              {contactPreference === "written_first" && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                                            </span>
-                                            <span>Écrit d&apos;abord</span>
-                                          </span>
-                                          <span className="px-1.5 py-0.5 rounded-[4px] bg-accent-solar text-accent-solar-foreground border border-[var(--aegis-preference-accent)] text-[10px] font-bold leading-none shrink-0">
-                                            Recommandé
-                                          </span>
-                                        </div>
-                                        <span
-                                          className={`text-[11px] sm:text-[12px] leading-[1.35] pl-5 ${contactPreference === "written_first"
-                                            ? "text-[var(--aegis-preference-label)] font-medium"
-                                            : "text-[var(--aegis-muted)]"
-                                            }`}
-                                        >
-                                          Offres par e-mail/SMS avant appel.
-                                        </span>
-                                      </button>
-
-                                      {/* Option 2: direct_call */}
-                                      <button
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={contactPreference === "direct_call"}
-                                        onClick={() => setContactPreference("direct_call")}
-                                        className={`p-3 rounded-[8px] border text-left transition-colors duration-150 cursor-pointer flex flex-col justify-start gap-1.5 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${contactPreference === "direct_call"
-                                          ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)]"
-                                          : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)] hover:bg-[var(--aegis-surface-subtle)] hover:border-[var(--aegis-ink)]/50"
-                                          }`}
-                                      >
-                                        <div className="flex items-center justify-between gap-1.5 w-full">
-                                          <span className="text-[13px] font-bold text-[var(--aegis-ink)] flex items-center gap-1.5 leading-tight">
-                                            <span
-                                              className={`h-3.5 w-3.5 rounded-full border flex items-center justify-center shrink-0 ${contactPreference === "direct_call"
-                                                ? "border-[var(--aegis-preference-accent)] bg-accent-solar text-accent-solar-foreground"
-                                                : "border-[var(--aegis-input-border)] bg-[var(--aegis-surface)]"
-                                                }`}
-                                            >
-                                              {contactPreference === "direct_call" && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                                            </span>
-                                            <span>Appel direct</span>
-                                          </span>
-                                        </div>
-                                        <span
-                                          className={`text-[11px] sm:text-[12px] leading-[1.35] pl-5 ${contactPreference === "direct_call"
-                                            ? "text-[var(--aegis-preference-label)] font-medium"
-                                            : "text-[var(--aegis-muted)]"
-                                            }`}
-                                        >
-                                          Appel pour planifier l&apos;étude.
-                                        </span>
+                                        <SlidersHorizontal className="h-3 w-3" />
+                                        <span>Personnaliser</span>
+                                        {showShieldPreferences ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                                       </button>
                                     </div>
-                                  </div>
 
-                                  {/* ── Rangée 3 bis : Choix du mode de mise en concurrence (3 offres vs 1 seul installateur + Benchmark) ── */}
-                                  <div className="flex flex-col gap-1.5 pt-0.5">
-                                    <Label className="text-[13px] font-semibold text-[var(--aegis-ink)] flex items-center gap-1.5">
-                                      <ShieldCheck className="h-4 w-4 text-[var(--aegis-focus)] shrink-0" />
-                                      <span>Comment défendre votre budget ?</span>
-                                    </Label>
-                                    <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                      <button
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={allocationMode === "shared_3"}
-                                        onClick={() => setAllocationMode("shared_3")}
-                                        className={`p-3 rounded-[8px] border text-left transition-colors duration-150 cursor-pointer flex flex-col justify-start gap-1.5 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${allocationMode === "shared_3"
-                                          ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)]"
-                                          : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)] hover:bg-[var(--aegis-surface-subtle)] hover:border-[var(--aegis-ink)]/50"
-                                          }`}
-                                      >
-                                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full">
-                                          <span className="text-[12px] sm:text-[13px] font-bold text-[var(--aegis-ink)] flex items-center gap-1.5 leading-tight">
-                                            <span
-                                              className={`h-3.5 w-3.5 rounded-full border flex items-center justify-center shrink-0 ${allocationMode === "shared_3"
-                                                ? "border-[var(--aegis-preference-accent)] bg-accent-solar text-accent-solar-foreground"
-                                                : "border-[var(--aegis-input-border)] bg-[var(--aegis-surface)]"
+                                    {showShieldPreferences && (
+                                      <div className="flex flex-col gap-3 pt-2 border-t border-[var(--aegis-divider)]">
+                                        {/* Sélecteur 1 : written_first vs direct_call */}
+                                        <div className="flex flex-col gap-1.5">
+                                          <Label className="text-[12px] font-semibold text-[var(--aegis-ink)]">
+                                            Premier contact souhaité
+                                          </Label>
+                                          <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            <button
+                                              type="button"
+                                              role="radio"
+                                              aria-checked={contactPreference === "written_first"}
+                                              onClick={() => setContactPreference("written_first")}
+                                              className={`p-2.5 rounded-[8px] border text-left transition-colors duration-150 cursor-pointer flex flex-col gap-1 ${contactPreference === "written_first"
+                                                ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)]"
+                                                : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)]"
                                                 }`}
                                             >
-                                              {allocationMode === "shared_3" && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                                            </span>
-                                            <span>
-                                              Mise en concurrence (<span className="font-mono tabular-nums">3</span> offres)
-                                            </span>
-                                          </span>
-                                          <span className="px-1.5 py-0.5 rounded-[4px] bg-accent-solar text-accent-solar-foreground border border-[var(--aegis-preference-accent)] text-[10px] font-mono tabular-nums font-bold leading-none shrink-0">
-                                            -18 % moy.
-                                          </span>
-                                        </div>
-                                        <span
-                                          className={`text-[11px] sm:text-[12px] leading-[1.35] pl-5 ${allocationMode === "shared_3"
-                                            ? "text-[var(--aegis-preference-label)] font-medium"
-                                            : "text-[var(--aegis-muted)]"
-                                            }`}
-                                        >
-                                          Jusqu&apos;à <span className="font-mono tabular-nums">3</span> installateurs RESCERT comparés sur cahier des charges Tier-1 strict.
-                                        </span>
-                                      </button>
-
-                                      <button
-                                        type="button"
-                                        role="radio"
-                                        aria-checked={allocationMode === "single_vetted"}
-                                        onClick={() => setAllocationMode("single_vetted")}
-                                        className={`p-3 rounded-[8px] border text-left transition-colors duration-150 cursor-pointer flex flex-col justify-start gap-1.5 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${allocationMode === "single_vetted"
-                                          ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)]"
-                                          : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)] hover:bg-[var(--aegis-surface-subtle)] hover:border-[var(--aegis-ink)]/50"
-                                          }`}
-                                      >
-                                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 w-full">
-                                          <span className="text-[12px] sm:text-[13px] font-bold text-[var(--aegis-ink)] flex items-center gap-1.5 leading-tight">
-                                            <span
-                                              className={`h-3.5 w-3.5 rounded-full border flex items-center justify-center shrink-0 ${allocationMode === "single_vetted"
-                                                ? "border-[var(--aegis-preference-accent)] bg-accent-solar text-accent-solar-foreground"
-                                                : "border-[var(--aegis-input-border)] bg-[var(--aegis-surface)]"
+                                              <span className="text-[12px] font-bold text-[var(--aegis-ink)]">Écrit d&apos;abord (Recommandé)</span>
+                                              <span className="text-[11px] text-[var(--aegis-muted)]">Offres par e-mail/SMS avant appel.</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              role="radio"
+                                              aria-checked={contactPreference === "direct_call"}
+                                              onClick={() => setContactPreference("direct_call")}
+                                              className={`p-2.5 rounded-[8px] border text-left transition-colors duration-150 cursor-pointer flex flex-col gap-1 ${contactPreference === "direct_call"
+                                                ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)]"
+                                                : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)]"
                                                 }`}
                                             >
-                                              {allocationMode === "single_vetted" && <Check className="h-2.5 w-2.5 stroke-[3]" />}
-                                            </span>
-                                            <span>
-                                              <span className="font-mono tabular-nums">1</span> seul installateur + Barème
-                                            </span>
-                                          </span>
-                                          <span className="px-1.5 py-0.5 rounded-[4px] bg-secondary text-foreground border border-border text-[10px] font-bold leading-none shrink-0">
-                                            Zéro démarchage
-                                          </span>
+                                              <span className="text-[12px] font-bold text-[var(--aegis-ink)]">Appel direct</span>
+                                              <span className="text-[11px] text-[var(--aegis-muted)]">Appel pour planifier l&apos;étude.</span>
+                                            </button>
+                                          </div>
                                         </div>
-                                        <span
-                                          className={`text-[11px] sm:text-[12px] leading-[1.35] pl-5 ${allocationMode === "single_vetted"
-                                            ? "text-[var(--aegis-preference-label)] font-medium"
-                                            : "text-[var(--aegis-muted)]"
-                                            }`}
-                                        >
-                                          <span className="font-mono tabular-nums">1</span> artisan RESCERT sélectionné + notre Barème officiel €/kWc <span className="font-mono tabular-nums">2026</span> par e-mail.
-                                        </span>
-                                      </button>
-                                    </div>
+
+                                        {/* Sélecteur 2 : shared_3 vs single_vetted */}
+                                        <div className="flex flex-col gap-1.5">
+                                          <Label className="text-[12px] font-semibold text-[var(--aegis-ink)]">
+                                            Mode de mise en concurrence
+                                          </Label>
+                                          <div role="radiogroup" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            <button
+                                              type="button"
+                                              role="radio"
+                                              aria-checked={allocationMode === "shared_3"}
+                                              onClick={() => setAllocationMode("shared_3")}
+                                              className={`p-2.5 rounded-[8px] border text-left transition-colors duration-150 cursor-pointer flex flex-col gap-1 ${allocationMode === "shared_3"
+                                                ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)]"
+                                                : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)]"
+                                                }`}
+                                            >
+                                              <span className="text-[12px] font-bold text-[var(--aegis-ink)]">3 offres comparées (-18 % moy.)</span>
+                                              <span className="text-[11px] text-[var(--aegis-muted)]">Compétition RESCERT sur matériel Tier-1.</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              role="radio"
+                                              aria-checked={allocationMode === "single_vetted"}
+                                              onClick={() => setAllocationMode("single_vetted")}
+                                              className={`p-2.5 rounded-[8px] border text-left transition-colors duration-150 cursor-pointer flex flex-col gap-1 ${allocationMode === "single_vetted"
+                                                ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)]"
+                                                : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)]"
+                                                }`}
+                                            >
+                                              <span className="text-[12px] font-bold text-[var(--aegis-ink)]">1 installateur + Barème 2026</span>
+                                              <span className="text-[11px] text-[var(--aegis-muted)]">1 interlocuteur unique sélectionné.</span>
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    )}
                                   </div>
 
                                   {/* Consentement RGPD conforme APD & modale réseau */}
-                                  <div className="flex flex-col gap-1.5 pt-2.5 border-t border-[var(--aegis-divider)]">
+                                  <div className="flex flex-col gap-1.5 pt-1 border-t border-[var(--aegis-divider)]">
                                     <label className="flex items-start gap-2.5 cursor-pointer">
                                       <Checkbox
                                         id="partnerConsent"
@@ -1946,10 +2023,16 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                             devis d&apos;installateurs RESCERT
                                           </>
                                         )}{" "}
-                                        en province de{" "}
-                                        <span className="font-semibold text-[var(--aegis-ink)]">
-                                          {getProvinceDisplayLabel(province)}
-                                        </span>{" "}
+                                        {province === "bruxelles" ? (
+                                          <span className="font-semibold text-[var(--aegis-ink)]">à Bruxelles-Capitale</span>
+                                        ) : (
+                                          <>
+                                            en province de{" "}
+                                            <span className="font-semibold text-[var(--aegis-ink)]">
+                                              {getProvinceDisplayLabel(province)}
+                                            </span>
+                                          </>
+                                        )}{" "}
                                         (
                                         <button
                                           type="button"
@@ -1974,12 +2057,12 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                       </span>
                                     </label>
                                     <p className="text-[11px] text-[var(--aegis-muted)]">
-                                      Vous avez déjà reçu un devis ailleurs ?{" "}
+                                      Déjà un devis ailleurs ?{" "}
                                       <Link
                                         href="/verifier-mon-devis"
                                         className="underline underline-offset-4 text-[var(--aegis-link)] font-semibold hover:text-[var(--aegis-ink)]"
                                       >
-                                        Faites-le contrôler gratuitement avant de signer →
+                                        Contrôle gratuit avant acompte →
                                       </Link>
                                     </p>
                                     {showConsentError && (
@@ -2005,79 +2088,81 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                         </AnimatePresence>
 
                         {/* ── BARRE DE NAVIGATION INFÉRIEURE ── */}
-                        <div className="pt-2.5 sm:pt-4 border-t border-[var(--aegis-divider)] flex flex-col gap-2 sm:gap-3 mt-0.5 sm:mt-1">
-                          {!(step === 1 && !propertyType) && (
-                            <div
-                              className={
-                                step === totalSteps && !phoneOtp.challenge.active
-                                  ? "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3"
-                                  : "flex items-center justify-between gap-3"
-                              }
-                            >
-                              {step > 1 ? (
-                                <button
-                                  type="button"
-                                  onClick={handleBack}
-                                  disabled={isSubmitting}
-                                  className={`min-h-[46px] h-auto py-2.5 px-5 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-surface)] hover:bg-[var(--aegis-surface-subtle)] text-[var(--aegis-ink)] font-semibold text-[14px] transition-colors duration-150 cursor-pointer flex items-center justify-center gap-2 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${step === totalSteps && !phoneOtp.challenge.active ? "w-full sm:w-auto" : ""
-                                    }`}
-                                >
-                                  <ArrowLeft className="h-4 w-4" />
-                                  <span>Retour</span>
-                                </button>
-                              ) : (
-                                <div />
-                              )}
+                        {!(isStep6BActive || phoneOtp.challenge.active) && (
+                          <div className="pt-2.5 sm:pt-4 border-t border-[var(--aegis-divider)] flex flex-col gap-2 sm:gap-3 mt-0.5 sm:mt-1">
+                            {!(step === 1 && !consumption) && (
+                              <div
+                                className={
+                                  step === totalSteps
+                                    ? "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3"
+                                    : "flex items-center justify-between gap-3"
+                                }
+                              >
+                                {step > 1 ? (
+                                  <button
+                                    type="button"
+                                    onClick={handleBack}
+                                    disabled={isSubmitting}
+                                    className={`min-h-[46px] h-auto py-2.5 px-5 rounded-[6px] border border-[var(--aegis-border)] bg-[var(--aegis-surface)] hover:bg-[var(--aegis-surface-subtle)] text-[var(--aegis-ink)] font-semibold text-[14px] transition-colors duration-150 cursor-pointer flex items-center justify-center gap-2 shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${step === totalSteps ? "w-full sm:w-auto" : ""
+                                      }`}
+                                  >
+                                    <ArrowLeft className="h-4 w-4" />
+                                    <span>Retour</span>
+                                  </button>
+                                ) : (
+                                  <div />
+                                )}
 
-                              {step < totalSteps ? (
-                                <button
-                                  type="button"
-                                  onClick={handleNext}
-                                  disabled={!isStepValid()}
-                                  className="min-h-[46px] h-auto py-2.5 px-7 sm:px-8 rounded-[6px] bg-accent-solar hover:bg-accent-solar/90 text-accent-solar-foreground border border-[var(--aegis-preference-accent)] font-bold text-[15px] transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--aegis-surface-subtle)] disabled:text-[var(--aegis-muted)] disabled:border-[var(--aegis-border)] disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px]"
-                                >
-                                  <span>Suivant</span>
-                                  <ArrowRight className="h-4 w-4" />
-                                </button>
-                              ) : !phoneOtp.challenge.active ? (
-                                <button
-                                  type="submit"
-                                  disabled={isSubmitting}
-                                  className="w-full sm:flex-1 min-h-[48px] h-auto py-3 px-4 sm:px-5 rounded-[6px] bg-accent-solar hover:bg-accent-solar/90 disabled:opacity-65 text-accent-solar-foreground border border-[var(--aegis-preference-accent)] font-bold text-[15px] leading-snug transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer text-center focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px]"
-                                >
-                                  {isSubmitting ? (
-                                    <>
-                                      <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                                      <span>Envoi de votre demande…</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <span>Activer ma mise en concurrence gratuite</span>
-                                      <ArrowRight className="h-4 w-4 shrink-0" />
-                                    </>
-                                  )}
-                                </button>
-                              ) : null}
-                            </div>
-                          )}
+                                {step < totalSteps ? (
+                                  <button
+                                    type="button"
+                                    onClick={handleNext}
+                                    disabled={!isStepValid()}
+                                    className="min-h-[46px] h-auto py-2.5 px-7 sm:px-8 rounded-[6px] bg-accent-solar hover:bg-accent-solar/90 text-accent-solar-foreground border border-[var(--aegis-preference-accent)] font-bold text-[15px] transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--aegis-surface-subtle)] disabled:text-[var(--aegis-muted)] disabled:border-[var(--aegis-border)] disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px]"
+                                  >
+                                    <span>Suivant</span>
+                                    <ArrowRight className="h-4 w-4" />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="submit"
+                                    disabled={isSubmitting}
+                                    className="w-full sm:flex-1 min-h-[48px] h-auto py-3 px-4 sm:px-5 rounded-[6px] bg-accent-solar hover:bg-accent-solar/90 disabled:opacity-65 text-accent-solar-foreground border border-[var(--aegis-preference-accent)] font-bold text-[15px] leading-snug transition-colors duration-150 flex items-center justify-center gap-2 cursor-pointer text-center focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px]"
+                                  >
+                                    {isSubmitting ? (
+                                      <>
+                                        <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                                        <span>Envoi de votre demande…</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span>Activer ma mise en concurrence gratuite</span>
+                                        <ArrowRight className="h-4 w-4 shrink-0" />
+                                      </>
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            )}
 
-                          {/* Mention de réassurance sous les boutons */}
-                          {step === totalSteps ? (
-                            <p className="text-center text-[12px] text-[var(--aegis-muted)] pt-0.5 leading-[1.45]">
-                              <Lock className="inline-block h-3.5 w-3.5 text-accent-solar align-[-2px] mr-1.5" aria-hidden="true" />
-                              <span>
-                                Charte Aegis Solaire : dossier transmis exclusivement aux <span className="font-mono tabular-nums">3</span> installateurs RESCERT retenus pour votre secteur. Zéro centre d&apos;appels, zéro revente à des tiers.
-                              </span>
-                            </p>
-                          ) : (
-                            <p className="text-center text-[12px] text-[var(--aegis-muted)] pt-0.5 leading-[1.45]">
-                              <Lock className="inline-block h-3.5 w-3.5 text-accent-solar align-[-2px] mr-1.5" aria-hidden="true" />
-                              <span>
-                                <span className="font-mono tabular-nums">100 %</span> gratuit &amp; sans engagement · Pas de spam
-                              </span>
-                            </p>
-                          )}
-                        </div>
+                            {/* Mention de réassurance sous les boutons */}
+                            {step === totalSteps ? (
+                              <p className="text-center text-[12px] text-[var(--aegis-muted)] pt-0.5 leading-[1.45]">
+                                <Lock className="inline-block h-3.5 w-3.5 text-accent-solar align-[-2px] mr-1.5" aria-hidden="true" />
+                                <span>
+                                  Charte Aegis Solaire : dossier transmis exclusivement aux <span className="font-mono tabular-nums">3</span> installateurs RESCERT retenus pour votre secteur. Zéro centre d&apos;appels, arrêt en <span className="font-mono tabular-nums">1</span> clic.
+                                </span>
+                              </p>
+                            ) : (
+                              <p className="text-center text-[12px] text-[var(--aegis-muted)] pt-0.5 leading-[1.45]">
+                                <Lock className="inline-block h-3.5 w-3.5 text-accent-solar align-[-2px] mr-1.5" aria-hidden="true" />
+                                <span>
+                                  <span className="font-mono tabular-nums">100 %</span> gratuit &amp; sans engagement · Pas de spam
+                                </span>
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                       </form>
                     </>
@@ -2094,8 +2179,15 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                       Votre mise en concurrence est lancée
                     </h2>
                     <p className="text-[14px] text-[var(--aegis-muted)] max-w-md mx-auto leading-[1.5] mt-1.5">
-                      Merci <strong className="text-[var(--aegis-ink)]">{firstName}</strong>. Aegis Solaire agit de votre côté en province de{" "}
-                      <strong className="text-[var(--aegis-ink)]">{getProvinceDisplayLabel(province)}</strong> : nous mettons jusqu&apos;à{" "}
+                      Merci <strong className="text-[var(--aegis-ink)]">{firstName}</strong>. Aegis Solaire agit de votre côté{" "}
+                      {province === "bruxelles" ? (
+                        <strong className="text-[var(--aegis-ink)]">à Bruxelles-Capitale</strong>
+                      ) : (
+                        <>
+                          en province de <strong className="text-[var(--aegis-ink)]">{getProvinceDisplayLabel(province)}</strong>
+                        </>
+                      )}{" "}
+                      : nous mettons jusqu&apos;à{" "}
                       <span className="font-mono tabular-nums font-semibold text-[var(--aegis-ink)]">3</span> installateurs certifiés RESCERT en compétition sur votre dossier pour vous obtenir le meilleur prix, sans aucun compromis sur la qualité.
                     </p>
                   </div>
@@ -2117,9 +2209,25 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                         Cahier des charges qualité verrouillé (matériel Tier-1, conformité RGIE et garantie décennale) pour une installation irréprochable.
                       </li>
                       <li>
-                        Comparaison sereine de vos devis gratuits : vous gardez le contrôle et restez totalement libre de choisir l&apos;offre la plus avantageuse — ou aucune.
+                        Désinscription en <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">1</span> clic incluse dans chaque SMS et e-mail : vous restez seul décisionnaire.
                       </li>
                     </ul>
+                  </div>
+
+                  <div className="rounded-[8px] border border-[var(--aegis-preference-accent)]/50 bg-[var(--aegis-preference-bg)] p-4 text-left max-w-md w-full flex flex-col gap-2 text-[13px]">
+                    <p className="font-bold text-[var(--aegis-ink)] flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-[var(--aegis-focus)] shrink-0" />
+                      <span>Bouclier Avant Acompte — Contrôle gratuit de vos devis</span>
+                    </p>
+                    <p className="text-[12px] text-[var(--aegis-ink)]/85 leading-[1.45]">
+                      Dès que vous recevez vos propositions, transmettez-nous votre devis préféré avant de verser le moindre acompte : nos auditeurs vérifient gratuitement le prix au kWc, les marques Tier-1 et l&apos;absence de clause abusive.
+                    </p>
+                    <Link
+                      href="/verifier-mon-devis"
+                      className="inline-flex w-fit items-center gap-1.5 text-[12.5px] font-bold text-[var(--aegis-link)] underline underline-offset-4 hover:text-[var(--aegis-ink)]"
+                    >
+                      <span>Faire contrôler un devis gratuitement →</span>
+                    </Link>
                   </div>
 
                   <div className="pt-2">

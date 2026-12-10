@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import Link from "next/link"
 import { motion, AnimatePresence } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -42,8 +43,9 @@ import {
   getBelgianAddressError,
   getEmailError,
   getPersonNameError,
+  getSupportedB2CProvinceKeyFromPostalCode,
   hasBelgianHouseNumber,
-  isWalloonPostalCode,
+  isSupportedB2CPostalCode,
 } from "@/lib/leads-validation"
 import {
   ArrowRight,
@@ -286,6 +288,14 @@ export function detectWalloonProvince(postalCode: string): { label: string; key:
   return null
 }
 
+export function detectSupportedB2CProvince(postalCode: string): { label: string; key: string } | null {
+  const walloon = detectWalloonProvince(postalCode)
+  if (walloon) return walloon
+  const key = getSupportedB2CProvinceKeyFromPostalCode(postalCode)
+  if (key === "bruxelles") return { label: "Bruxelles-Capitale", key: "bruxelles" }
+  return null
+}
+
 const BATTERY_OPTIONS = [
   {
     id: "oui",
@@ -335,6 +345,7 @@ function calculateB2CROI(d: B2CFormData): B2CResults {
     annualBill: bill,
     hasBattery: (d.batteryInterest as "oui" | "hesite" | "non") || "non",
     hasEv: (d.evInterest as "oui" | "prevu" | "non") || "non",
+    province: d.province || (d.postalCode ? getSupportedB2CProvinceKeyFromPostalCode(d.postalCode) : null),
   })
 
   return {
@@ -434,14 +445,15 @@ export function B2CSimulator() {
       : null
   const cleanCp = fd.postalCode.trim()
   const postalCodeError = !/^[1-9][0-9]{3}$/.test(cleanCp)
-    ? "Code postal belge à 4 chiffres requis (ex: 4000)."
-    : !isWalloonPostalCode(cleanCp)
-      ? "Zone non couverte : service réservé à la Wallonie (1300-1499 et 4000-7999)."
+    ? "Code postal belge à 4 chiffres requis (ex: 4000 ou 1180)."
+    : !isSupportedB2CPostalCode(cleanCp)
+      ? "Zone non couverte : service disponible à Bruxelles (1000-1299) et en Wallonie (1300-1499, 4000-7999)."
       : null
   const addrContradiction = detectCityPostalContradiction({
     postalCode: cleanCp,
     siteAddress: fd.siteAddress,
     walloniaOnly: true,
+    allowBrussels: true,
   })
   const siteAddressError =
     addrContradiction || getBelgianAddressError(fd.siteAddress, { required: true, requireHouseNumber: true })
@@ -452,7 +464,7 @@ export function B2CSimulator() {
   const showEmailError = (hasAttemptedSubmit || touched.email) ? emailError : null
   const showPhoneError = (hasAttemptedSubmit || touched.phone) ? phoneError : null
   const showPostalCodeError =
-    (cleanCp.length === 4 && !isWalloonPostalCode(cleanCp)) || hasAttemptedSubmit || touched.postalCode
+    (cleanCp.length === 4 && !isSupportedB2CPostalCode(cleanCp)) || hasAttemptedSubmit || touched.postalCode
       ? postalCodeError
       : null
   const showSiteAddressError = (hasAttemptedSubmit || touched.siteAddress) ? siteAddressError : null
@@ -681,12 +693,30 @@ export function B2CSimulator() {
             ))}
           </div>
 
-          {/* Note de transparence méthodologique */}
-          <div className="mt-8 rounded-xl border border-border bg-muted/40 p-4 text-xs leading-relaxed text-muted-foreground">
+          {/* Bouclier Avant Acompte + Note de transparence méthodologique */}
+          <div className="mt-8 rounded-xl border border-accent/30 bg-accent/10 p-4 text-xs leading-relaxed text-foreground">
+            <div className="flex flex-col gap-1.5">
+              <p className="font-bold flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-accent shrink-0" />
+                <span>Bouclier Avant Acompte — Contrôle gratuit de vos devis</span>
+              </p>
+              <p className="text-muted-foreground">
+                Avant de verser le moindre acompte à un installateur, nos auditeurs vérifient gratuitement votre devis (prix au kWc, matériel Tier-1, conformité RGIE/Synergrid). Désinscription en <span className="font-mono tabular-nums">1</span> clic incluse dans chaque SMS et e-mail.
+              </p>
+              <Link
+                href="/verifier-mon-devis"
+                className="w-fit font-semibold text-foreground underline underline-offset-4 hover:text-accent"
+              >
+                Faire contrôler mon devis gratuitement →
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4 text-xs leading-relaxed text-muted-foreground">
             <div className="flex items-start gap-2.5">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               <p>
-                <strong className="text-foreground">Méthodologie certifiée :</strong> Estimation basée sur l&apos;irradiation moyenne wallonne (930 kWh/kWc/an) et les tarifs réseau Ores/Resa. Vos devis définitifs seront vérifiés par des installateurs certifiés <strong className="text-foreground">RESCERT</strong> et conformes <strong className="text-foreground">RGIE</strong>.
+                <strong className="text-foreground">Méthodologie certifiée :</strong> Estimation basée sur l&apos;irradiation moyenne belge (930 kWh/kWc/an) et les tarifs réseau Ores/Resa/Sibelga. Vos devis définitifs seront vérifiés par des installateurs certifiés <strong className="text-foreground">RESCERT</strong> et conformes <strong className="text-foreground">RGIE</strong>.
               </p>
             </div>
           </div>
@@ -1239,7 +1269,7 @@ export function B2CSimulator() {
                       <div className="flex items-center justify-between">
                         <Label htmlFor="b2c-postal">Code postal (4 chiffres) <span className="text-accent">*</span></Label>
                         {(() => {
-                          const det = detectWalloonProvince(fd.postalCode)
+                          const det = detectSupportedB2CProvince(fd.postalCode)
                           if (!det) return null
                           return (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
@@ -1254,13 +1284,13 @@ export function B2CSimulator() {
                         type="text"
                         inputMode="numeric"
                         maxLength={4}
-                        placeholder="ex. 4000"
+                        placeholder="ex. 4000 ou 1180"
                         value={fd.postalCode}
                         onBlur={() => markTouched("postalCode")}
                         onChange={(e) => {
                           const clean = e.target.value.replace(/\D/g, "").slice(0, 4)
                           up("postalCode", clean)
-                          const det = detectWalloonProvince(clean)
+                          const det = detectSupportedB2CProvince(clean)
                           if (det) {
                             up("province", det.key)
                           }
@@ -1272,7 +1302,7 @@ export function B2CSimulator() {
                       )}
                       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                         <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        Vérification automatique du réseau (Ores / Resa) et installateurs RESCERT.
+                        Vérification automatique du réseau (Ores / Resa / Sibelga) et installateurs RESCERT.
                       </p>
                     </div>
                     <div className="flex flex-col gap-1.5">

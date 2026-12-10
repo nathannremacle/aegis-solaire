@@ -27,6 +27,11 @@ import {
   isUnreachableMockEmail,
   isWithinBusinessHours,
 } from "@/lib/lead-relance-engine"
+import {
+  buildProspectWatchdogJ5Email,
+  buildProspectWatchdogJ21Email,
+} from "@/lib/prospect-watchdog-checkin-email"
+import { isSmsOptedOut } from "@/lib/communication-optout"
 
 const WEEKLY_DIGEST_COOLDOWN_MS = 6 * 24 * 60 * 60 * 1000
 const BEHAVIORAL_NUDGE_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000
@@ -53,7 +58,11 @@ function normalizeProvinceKeySimple(raw: string | null | undefined): string {
 }
 
 export interface GrowthRunResult {
-  action: "weekly_digest" | "behavioral_nudges"
+  action:
+    | "weekly_digest"
+    | "behavioral_nudges"
+    | "to_contact_24h_nudges"
+    | "prospect_watchdog_checkins"
   dryRun: boolean
   eligibleCount: number
   sentCount: number
@@ -724,6 +733,453 @@ export async function runBehavioralReactivationNudges(options?: {
 
   return {
     action: "behavioral_nudges",
+    dryRun,
+    eligibleCount,
+    sentCount,
+    skippedCount,
+    previews,
+  }
+}
+
+/**
+ * 3. Rappel H+24 partenaires en statut "to_contact" sans 1er contact écrit envoyé :
+ * encourage l'installateur à cliquer sur "1er contact écrit certifié Aegis" avant d'appeler.
+ */
+export async function runPartnerToContact24hNudges(options?: {
+  dryRun?: boolean
+  maxEmails?: number
+}): Promise<GrowthRunResult> {
+  const dryRun = options?.dryRun === true
+  const maxEmails = options?.maxEmails ?? 25
+  const supabase = createServiceRoleClient()
+  const siteBaseUrl = getEmailSiteBaseUrl()
+  const resendApiKey = process.env.RESEND_API_KEY
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL || "Aegis Solaire <noreply@aegissolaire.com>"
+  const replyToEmail = "contact@aegissolaire.com"
+  const resend = resendApiKey ? new Resend(resendApiKey) : null
+
+  const nowMs = Date.now()
+  const minAgeIso = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString()
+  const maxAgeIso = new Date(nowMs - 72 * 60 * 60 * 1000).toISOString()
+
+  let purchasesRes = await supabase
+    .from("lead_purchases")
+    .select(
+      "id, lead_id, partner_id, purchased_at, pipeline_status, first_written_intro_sent_at, partners(id, company_name, email, is_test, email_notifications_enabled), leads(id, city, postal_code, province, segment, estimated_power_kwc)"
+    )
+    .eq("pipeline_status", "to_contact")
+    .lte("purchased_at", minAgeIso)
+    .gte("purchased_at", maxAgeIso)
+    .is("first_written_intro_sent_at", null)
+    .limit(80)
+
+  if (purchasesRes.error && String(purchasesRes.error.code || "") === "42703") {
+    purchasesRes = await supabase
+      .from("lead_purchases")
+      .select(
+        "id, lead_id, partner_id, purchased_at, pipeline_status, partners(id, company_name, email, is_test, email_notifications_enabled), leads(id, city, postal_code, province, segment, estimated_power_kwc)"
+      )
+      .eq("pipeline_status", "to_contact")
+      .lte("purchased_at", minAgeIso)
+      .gte("purchased_at", maxAgeIso)
+      .limit(80) as any
+  }
+
+  const rows = (purchasesRes.data as any[]) || []
+  if (rows.length === 0) {
+    return {
+      action: "to_contact_24h_nudges",
+      dryRun,
+      eligibleCount: 0,
+      sentCount: 0,
+      skippedCount: 0,
+      previews: [],
+    }
+  }
+
+  const purchaseIds = rows.map((r) => String(r.id))
+  const { data: alreadyNudgedLogs } = await supabase
+    .from("audit_log")
+    .select("entity_id")
+    .eq("action", "PARTNER_TO_CONTACT_24H_NUDGE")
+    .in("entity_id", purchaseIds)
+
+  const nudgedSet = new Set(
+    ((alreadyNudgedLogs as Array<{ entity_id?: string | null }>) || [])
+      .map((r) => String(r.entity_id || ""))
+      .filter(Boolean)
+  )
+
+  let blacklistSet: Set<string>
+  try {
+    blacklistSet = await loadGlobalEmailBlacklist(supabase)
+  } catch {
+    return {
+      action: "to_contact_24h_nudges",
+      dryRun,
+      eligibleCount: 0,
+      sentCount: 0,
+      skippedCount: rows.length,
+      previews: [],
+    }
+  }
+
+  let eligibleCount = 0
+  let sentCount = 0
+  let skippedCount = 0
+  const previews: GrowthRunResult["previews"] = []
+
+  for (const row of rows) {
+    if (nudgedSet.has(String(row.id))) {
+      skippedCount++
+      continue
+    }
+    const partnerObj = Array.isArray(row.partners) ? row.partners[0] : row.partners
+    const leadObj = Array.isArray(row.leads) ? row.leads[0] : row.leads
+    if (!partnerObj || isDevTestPartner(partnerObj)) {
+      skippedCount++
+      continue
+    }
+    const cleanEmail = String(partnerObj.email || "").toLowerCase().trim()
+    if (!cleanEmail || isUnreachableMockEmail(cleanEmail) || blacklistSet.has(cleanEmail)) {
+      skippedCount++
+      continue
+    }
+    if (partnerObj.email_notifications_enabled === false) {
+      skippedCount++
+      continue
+    }
+
+    eligibleCount++
+    if (sentCount >= maxEmails) break
+
+    const sectorLabel =
+      [leadObj?.city, leadObj?.postal_code ? `(${leadObj.postal_code})` : ""]
+        .filter(Boolean)
+        .join(" ") || getProvinceDisplayLabel(leadObj?.province || "wallonie")
+    const notifUrls = buildPartnerNotificationUrls(siteBaseUrl, partnerObj.id, cleanEmail)
+    const dashboardUrl = `${siteBaseUrl}/partenaires/dashboard`
+    const subject = `Rappel 24h : envoyez votre 1er contact écrit au prospect (${sectorLabel})`
+
+    const html = renderInstallerEmailShell({
+      subject,
+      preheader: "Un prospect attend votre présentation écrite avant d'accepter votre appel.",
+      reference: `REL-24H-${String(row.lead_id).slice(0, 6).toUpperCase()}`,
+      context: "Support Partenaires Aegis Solaire",
+      headline: "Ne laissez pas refroidir ce dossier acheté",
+      subtitle: `${partnerObj.company_name} · ${sectorLabel}`,
+      statusPill: { text: "À contacter (> 24 h)", tone: "warning" },
+      bodyHtml: `
+        <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.5; color: #142D42;">
+          Bonjour <strong>${escapeEmailHtml(partnerObj.company_name)}</strong>,
+        </p>
+        <p style="margin: 0 0 14px 0; font-size: 15px; line-height: 1.5; color: #142D42;">
+          Le dossier situé à <strong>${escapeEmailHtml(sectorLabel)}</strong> est en statut <em>À contacter</em> depuis plus de 24 heures sans prise de contact écrite envoyée depuis votre CRM.
+        </p>
+        ${renderCalloutBox({
+          label: "Conseil conversion terrain",
+          value: "Les installateurs qui utilisent le bouton « Intro écrite 1-clic » doublent leur taux de réponse téléphonique car le prospect est prévenu sous bannière Aegis Solaire.",
+          tone: "info",
+        })}
+        ${renderActionBox({
+          kicker: "Action immédiate (< 15 secondes)",
+          title: "Envoyer l'intro écrite co-brandée",
+          subtext: "Déclenche un e-mail + SMS Aegis au prospect et passe le dossier en « Contacté ».",
+          ctaLabel: "Ouvrir mon CRM partenaire →",
+          ctaUrl: dashboardUrl,
+        })}
+      `,
+      footerLinks: [
+        { label: "Ouvrir le CRM partenaire", href: dashboardUrl },
+        { label: "Gérer mes alertes", href: notifUrls.manageUrl },
+        { label: "Assistance partenaires", href: "mailto:contact@aegissolaire.com" },
+      ],
+    })
+
+    const text = `Bonjour ${partnerObj.company_name},\n\nLe dossier à ${sectorLabel} attend votre 1er contact depuis > 24 h.\nUtilisez « Intro écrite 1-clic » dans votre CRM : ${dashboardUrl}\n\nL'équipe Support Partenaires Aegis Solaire`
+
+    if (previews.length < 15) {
+      previews.push({
+        partnerId: partnerObj.id,
+        companyName: partnerObj.company_name,
+        email: cleanEmail,
+        subject,
+        detail: `Purchase ${row.id} (>24h to_contact)`,
+      })
+    }
+
+    if (dryRun) {
+      sentCount++
+      continue
+    }
+
+    if (resend) {
+      const { blocked, error: sendErr } = await safeSendResendEmail(
+        resend,
+        {
+          from: fromEmail,
+          to: cleanEmail,
+          replyTo: replyToEmail,
+          subject,
+          text,
+          html,
+        },
+        {
+          supabase,
+          blacklistSet,
+          context: "PARTNER_TO_CONTACT_24H_NUDGE",
+          unsubscribeUrl: notifUrls.muteAllUrl,
+        }
+      )
+      if (blocked || sendErr) {
+        skippedCount++
+        continue
+      }
+    }
+
+    sentCount++
+    await supabase.from("audit_log").insert({
+      admin_email: "system@aegissolaire.com",
+      action: "PARTNER_TO_CONTACT_24H_NUDGE",
+      entity_type: "lead_purchase",
+      entity_id: String(row.id),
+      details: { lead_id: row.lead_id, partner_id: partnerObj.id },
+    })
+  }
+
+  return {
+    action: "to_contact_24h_nudges",
+    dryRun,
+    eligibleCount,
+    sentCount,
+    skippedCount,
+    previews,
+  }
+}
+
+/**
+ * 4. Watchdog Prospect J+5 et J+21 (Allié Protecteur) :
+ * vérifie la satisfaction du prospect, pousse l'audit gratuit avant acompte (/verifier-mon-devis)
+ * et permet la clôture / désinscription 1-clic.
+ */
+export async function runProspectWatchdogCheckins(options?: {
+  dryRun?: boolean
+  maxEmails?: number
+}): Promise<GrowthRunResult> {
+  const dryRun = options?.dryRun === true
+  const maxEmails = options?.maxEmails ?? 25
+  const supabase = createServiceRoleClient()
+  const siteBaseUrl = getEmailSiteBaseUrl()
+  const resendApiKey = process.env.RESEND_API_KEY
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL || "Aegis Solaire <noreply@aegissolaire.com>"
+  const replyToEmail = "contact@aegissolaire.com"
+  const resend = resendApiKey ? new Resend(resendApiKey) : null
+
+  let blacklistSet: Set<string>
+  try {
+    blacklistSet = await loadGlobalEmailBlacklist(supabase)
+  } catch {
+    return {
+      action: "prospect_watchdog_checkins",
+      dryRun,
+      eligibleCount: 0,
+      sentCount: 0,
+      skippedCount: 0,
+      previews: [],
+    }
+  }
+
+  const nowMs = Date.now()
+  const j5MaxIso = new Date(nowMs - 5 * 24 * 60 * 60 * 1000).toISOString()
+  const j21MaxIso = new Date(nowMs - 21 * 24 * 60 * 60 * 1000).toISOString()
+  const minWindowIso = new Date(nowMs - 40 * 24 * 60 * 60 * 1000).toISOString()
+
+  let leadsRes = await supabase
+    .from("leads")
+    .select(
+      "id, first_name, email, phone, province, city, segment, status, created_at, watchdog_j5_sent_at, watchdog_j21_sent_at"
+    )
+    .in("marketplace_status", ["sold", "available"])
+    .gte("created_at", minWindowIso)
+    .lte("created_at", j5MaxIso)
+    .order("created_at", { ascending: false })
+    .limit(100)
+
+  let hasWatchdogCols = true
+  if (leadsRes.error && String(leadsRes.error.code || "") === "42703") {
+    hasWatchdogCols = false
+    leadsRes = (await supabase
+      .from("leads")
+      .select("id, first_name, email, phone, province, city, segment, status, created_at")
+      .in("marketplace_status", ["sold", "available"])
+      .gte("created_at", minWindowIso)
+      .lte("created_at", j5MaxIso)
+      .order("created_at", { ascending: false })
+      .limit(100)) as any
+  }
+
+  const leads = (leadsRes.data as any[]) || []
+  if (leads.length === 0) {
+    return {
+      action: "prospect_watchdog_checkins",
+      dryRun,
+      eligibleCount: 0,
+      sentCount: 0,
+      skippedCount: 0,
+      previews: [],
+    }
+  }
+
+  // Vérifier uniquement les leads ayant au moins 1 achat réel
+  const leadIds = leads.map((l) => String(l.id))
+  const [purchasesRes, watchdogAuditRes] = await Promise.all([
+    supabase.from("lead_purchases").select("lead_id").in("lead_id", leadIds),
+    supabase
+      .from("audit_log")
+      .select("entity_id, details")
+      .eq("action", "PROSPECT_WATCHDOG_SENT")
+      .in("entity_id", leadIds),
+  ])
+
+  const purchasedLeadSet = new Set(
+    ((purchasesRes.data as Array<{ lead_id?: string | null }>) || [])
+      .map((p) => String(p.lead_id || ""))
+      .filter(Boolean)
+  )
+  const sentMilestones = new Set<string>()
+  for (const log of (watchdogAuditRes.data as Array<{ entity_id?: string; details?: any }>) || []) {
+    if (log.entity_id && log.details?.milestone) {
+      sentMilestones.add(`${log.entity_id}:${log.details.milestone}`)
+    }
+  }
+
+  let eligibleCount = 0
+  let sentCount = 0
+  let skippedCount = 0
+  const previews: GrowthRunResult["previews"] = []
+
+  for (const lead of leads) {
+    if (!purchasedLeadSet.has(String(lead.id))) continue
+    if (String(lead.status || "").startsWith("closed")) {
+      skippedCount++
+      continue
+    }
+
+    const cleanEmail = String(lead.email || "").toLowerCase().trim()
+    if (!cleanEmail || isUnreachableMockEmail(cleanEmail) || blacklistSet.has(cleanEmail)) {
+      skippedCount++
+      continue
+    }
+    const optedOut = await isSmsOptedOut({ email: cleanEmail, phoneE164: lead.phone, leadId: lead.id, supabase })
+    if (optedOut) {
+      skippedCount++
+      continue
+    }
+
+    const createdMs = new Date(lead.created_at).getTime()
+    const isDueJ21 =
+      createdMs <= new Date(j21MaxIso).getTime() &&
+      !lead.watchdog_j21_sent_at &&
+      !sentMilestones.has(`${lead.id}:j21`)
+    const isDueJ5 =
+      !isDueJ21 &&
+      createdMs <= new Date(j5MaxIso).getTime() &&
+      !lead.watchdog_j5_sent_at &&
+      !sentMilestones.has(`${lead.id}:j5`)
+
+    if (!isDueJ21 && !isDueJ5) continue
+    const milestone: "j5" | "j21" = isDueJ21 ? "j21" : "j5"
+
+    eligibleCount++
+    if (sentCount >= maxEmails) break
+
+    const built =
+      milestone === "j21"
+        ? buildProspectWatchdogJ21Email({
+            leadId: lead.id,
+            firstName: lead.first_name,
+            email: cleanEmail,
+            phone: lead.phone,
+            province: lead.province,
+            city: lead.city,
+            segment: lead.segment,
+            siteBaseUrl,
+          })
+        : buildProspectWatchdogJ5Email({
+            leadId: lead.id,
+            firstName: lead.first_name,
+            email: cleanEmail,
+            phone: lead.phone,
+            province: lead.province,
+            city: lead.city,
+            segment: lead.segment,
+            siteBaseUrl,
+          })
+
+    if (previews.length < 15) {
+      previews.push({
+        partnerId: lead.id,
+        companyName: lead.first_name || "Prospect",
+        email: cleanEmail,
+        subject: built.subject,
+        detail: `Watchdog ${milestone.toUpperCase()}`,
+      })
+    }
+
+    if (dryRun) {
+      sentCount++
+      continue
+    }
+
+    if (resend) {
+      const { blocked, error: sendErr } = await safeSendResendEmail(
+        resend,
+        {
+          from: fromEmail,
+          to: cleanEmail,
+          replyTo: replyToEmail,
+          subject: built.subject,
+          text: built.text,
+          html: built.html,
+        },
+        {
+          supabase,
+          blacklistSet,
+          context: `WATCHDOG_${milestone.toUpperCase()}`,
+          unsubscribeUrl: built.optoutUrl,
+        }
+      )
+      if (blocked || sendErr) {
+        skippedCount++
+        continue
+      }
+    }
+
+    sentCount++
+    const nowIso = new Date().toISOString()
+    if (hasWatchdogCols) {
+      await supabase
+        .from("leads")
+        .update(
+          milestone === "j21"
+            ? { watchdog_j21_sent_at: nowIso }
+            : { watchdog_j5_sent_at: nowIso }
+        )
+        .eq("id", lead.id)
+    }
+    await supabase.from("audit_log").insert({
+      admin_email: "system@aegissolaire.com",
+      action: "PROSPECT_WATCHDOG_SENT",
+      entity_type: "lead",
+      entity_id: String(lead.id),
+      details: { milestone },
+    })
+  }
+
+  return {
+    action: "prospect_watchdog_checkins",
     dryRun,
     eligibleCount,
     sentCount,

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import {
   runBehavioralReactivationNudges,
+  runPartnerToContact24hNudges,
+  runProspectWatchdogCheckins,
   runWeeklyMarketProofDigest,
 } from "@/lib/partner-growth-engine"
 import { isWithinBusinessHours } from "@/lib/lead-relance-engine"
@@ -37,12 +39,22 @@ export async function GET(request: NextRequest) {
         ? await runWeeklyMarketProofDigest()
         : { action: "weekly_digest", dryRun: false, eligibleCount: 0, sentCount: 0, skippedCount: 0, previews: [] }
 
+    const toContact24hNudges = isWithinBusinessHours()
+      ? await runPartnerToContact24hNudges()
+      : { action: "to_contact_24h_nudges", dryRun: false, eligibleCount: 0, sentCount: 0, skippedCount: 0, previews: [] }
+
+    const prospectWatchdogCheckins = isWithinBusinessHours()
+      ? await runProspectWatchdogCheckins()
+      : { action: "prospect_watchdog_checkins", dryRun: false, eligibleCount: 0, sentCount: 0, skippedCount: 0, previews: [] }
+
     return NextResponse.json({
       success: true,
       timestamp: new Date().toISOString(),
       isMonday,
       behavioralNudges,
       weeklyDigest,
+      toContact24hNudges,
+      prospectWatchdogCheckins,
     })
   } catch (err: any) {
     console.error("[cron partner-growth-engine error]:", err)

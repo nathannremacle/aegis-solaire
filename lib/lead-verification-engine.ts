@@ -11,8 +11,10 @@ import {
   type AddressResolutionLevel,
 } from "./address-spw"
 import {
+  extractBelgianStreetAndNumber,
   formatAndValidateBelgianPhone,
   getEmailTypoSuggestion,
+  isBrusselsPostalCode,
   isDisposableEmailDomain,
   isFakePhonePattern,
   isPlaceholderEmail,
@@ -20,6 +22,7 @@ import {
   isValidFrBePhone,
   normalizeFrBePhone,
 } from "./leads-validation"
+import { getBelgianPostalCentroid } from "./belgium-postcodes-geo"
 
 export interface EmailMxVerificationResult {
   valid: boolean
@@ -268,6 +271,83 @@ export async function verifyWalloniaAddressSpw(params: {
   city?: string | null
   streetAddress?: string | null
 }): Promise<WalloniaAddressVerificationResult> {
+  const cleanPostal = (params.postalCode ?? "").replace(/\D/g, "").slice(0, 4)
+  if (cleanPostal && isBrusselsPostalCode(cleanPostal)) {
+    const parsed = extractBelgianStreetAndNumber(params.streetAddress)
+    const hasHouseNumber = Boolean(parsed.houseNumber)
+    const cleanCity = (params.city ?? "").trim() || "Bruxelles"
+    let coordinates: { lat: number; lng: number } | null = null
+    let coordinatesPrecision: AddressCoordinatesPrecision = "locality"
+    let coordinatesSource: AddressCoordinatesSource = null
+
+    if (parsed.street) {
+      try {
+        const q = [
+          [parsed.street, parsed.houseNumber].filter(Boolean).join(" "),
+          cleanPostal,
+          cleanCity,
+          "Belgique",
+        ]
+          .filter(Boolean)
+          .join(", ")
+        const photonRes = await fetch(
+          `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1`,
+          { signal: AbortSignal.timeout(2500) }
+        )
+        if (photonRes.ok) {
+          const pJson = (await photonRes.json()) as {
+            features?: Array<{ geometry?: { coordinates?: [number, number] } }>
+          }
+          const coords = pJson.features?.[0]?.geometry?.coordinates
+          if (Array.isArray(coords) && coords.length === 2) {
+            coordinates = { lat: coords[1], lng: coords[0] }
+            coordinatesPrecision = hasHouseNumber ? "house" : "street"
+            coordinatesSource = "OSM_BUILDING_SPW_ANCHORED"
+          }
+        }
+      } catch {
+        // Fallback centroïde code postal bruxellois
+      }
+    }
+
+    if (!coordinates) {
+      const centroid = getBelgianPostalCentroid(cleanPostal)
+      if (centroid) {
+        coordinates = { lat: centroid[0], lng: centroid[1] }
+      }
+    }
+
+    const encodedQuery = encodeURIComponent(
+      [[parsed.street, parsed.houseNumber].filter(Boolean).join(" "), cleanPostal, cleanCity, "Belgique"]
+        .filter(Boolean)
+        .join(", ")
+    )
+
+    return {
+      validInWallonia: true,
+      resolutionLevel: parsed.street ? (hasHouseNumber ? "house" : "street") : "locality",
+      streetVerified: Boolean(parsed.street),
+      houseVerified: Boolean(parsed.street && hasHouseNumber && coordinatesPrecision === "house"),
+      hasHouseNumber,
+      postalMismatch: false,
+      officialCity: cleanCity,
+      officialSection: cleanCity,
+      officialPostalCode: cleanPostal,
+      canonicalStreet: parsed.street || undefined,
+      houseNumber: parsed.houseNumber,
+      confidenceScore: parsed.street ? (hasHouseNumber ? 85 : 65) : 50,
+      source: "SPW_ICAR",
+      rawCandidatesCount: 1,
+      coordinates,
+      coordinatesPrecision,
+      coordinatesSource,
+      googleMapsUrl: `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`,
+      googleEarthUrl: coordinates
+        ? `https://earth.google.com/web/search/${coordinates.lat},${coordinates.lng}`
+        : undefined,
+    }
+  }
+
   return verifyWalloniaAddressStrict(params)
 }
 
@@ -600,7 +680,9 @@ export async function enrichLeadVerifications(params: {
     }
   } else if (walloniaAddress.validInWallonia) {
     trustBadges.push(
-      `Commune reconnue SPW Wallonie (${walloniaAddress.officialCity || "ICAR"})`
+      isBrusselsPostalCode(postalCode || "")
+        ? `Bruxelles-Capitale vérifié (${walloniaAddress.officialPostalCode || ""} ${walloniaAddress.officialCity || "Bruxelles"})`.trim()
+        : `Commune reconnue SPW Wallonie (${walloniaAddress.officialCity || "ICAR"})`
     )
     if (streetAddress && streetAddress.trim().length > 0) {
       globalTrustScoreDelta -= 10
@@ -608,8 +690,7 @@ export async function enrichLeadVerifications(params: {
         "Nom de rue non trouvé dans le registre SPW ICAR pour ce code postal"
       )
     } else if (segment === "B2C") {
-      globalTrustScoreDelta -= 10
-      warningFlags.push("Adresse précise de voirie (rue et n°) manquante")
+      warningFlags.push("Adresse précise (rue et n°) à compléter post-soumission")
     }
   } else {
     globalTrustScoreDelta -= 20

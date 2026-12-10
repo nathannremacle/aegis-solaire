@@ -6,7 +6,7 @@ import {
   sendAdminLeadSaleNotification,
   type LeadSaleBuyerSummary,
 } from "@/lib/admin-sales-emails"
-import { sendProspectExclusiveMatchEmail } from "@/lib/prospect-exclusive-match-email"
+import { sendProspectPartnerMatchNotification } from "@/lib/prospect-partner-match-notification"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -147,7 +147,7 @@ export async function POST(request: Request) {
 
   if (lead) {
     try {
-      const shouldNotifyExclusiveProspect = Boolean(exclusive && lead.segment === "B2C" && lead.email)
+      const shouldNotifyProspect = Boolean(lead.email || lead.phone)
 
       const [{ data: allLeadPurchases }, partnerAppRes] = await Promise.all([
         admin
@@ -155,7 +155,7 @@ export async function POST(request: Request) {
           .select("id, partner_id, purchased_at, partners(id, company_name, is_test)")
           .eq("lead_id", leadId)
           .order("purchased_at", { ascending: true }),
-        shouldNotifyExclusiveProspect && partner.email
+        shouldNotifyProspect && partner.email
           ? admin
               .from("installer_applications")
               .select("rescert_ref")
@@ -209,7 +209,7 @@ export async function POST(request: Request) {
         }),
       ]
 
-      if (shouldNotifyExclusiveProspect) {
+      if (shouldNotifyProspect) {
         const contactPref =
           (lead as { contact_preference?: string | null }).contact_preference ||
           ((lead.qualification_metadata as Record<string, unknown> | null)?.contactPreference as
@@ -218,22 +218,29 @@ export async function POST(request: Request) {
           null
 
         notificationTasks.push(
-          sendProspectExclusiveMatchEmail({
-            email: lead.email,
-            firstName: lead.first_name,
+          sendProspectPartnerMatchNotification({
             leadId: lead.id,
+            email: lead.email,
+            phone: lead.phone,
+            firstName: lead.first_name,
             city: lead.city,
             province: lead.province,
+            segment: lead.segment,
             estimatedPowerKwc: lead.estimated_power_kwc,
             surfaceArea: lead.surface_area,
             grd: lead.grd,
             contactPreference: contactPref,
+            partnerId: partner.id,
             partnerCompany: partner.company_name || "Installateur agréé RESCERT",
             partnerEmail: partner.email,
             partnerPhone: partner.phone,
             partnerRescertRef: partnerAppRes?.data?.rescert_ref ?? null,
+            isExclusive: isExclusivePurchase,
+            slotIndex: takenSlots,
+            maxSlots,
+            supabase: admin,
           }).catch((err) => {
-            console.warn("[purchase] Prospect exclusive reassurance warning:", err)
+            console.warn("[purchase] Prospect warm handshake warning:", err)
           })
         )
       }

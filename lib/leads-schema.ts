@@ -5,10 +5,10 @@ import {
   detectCityPostalContradiction,
   getBelgianAddressError,
   getEmailError,
+  isSupportedB2CPostalCode,
   isSuspiciousPersonName,
   isValidBelgianVat,
   isValidFrBePhone,
-  isWalloonPostalCode,
   normalizeBelgianVat,
 } from "@/lib/leads-validation"
 
@@ -244,7 +244,7 @@ export const leadSubmitSchema = z
       }
     }
 
-    // 2. Validation stricte de l'adresse de voirie & périmètre Wallonie en B2C
+    // 2. Validation stricte de l'adresse de voirie & périmètre Wallonie + Bruxelles en B2C
     const isWalloonProvinceClaim = [
       "liege",
       "hainaut",
@@ -258,6 +258,7 @@ export const leadSubmitSchema = z
       city: data.city,
       siteAddress: data.siteAddress,
       walloniaOnly: data.segment === "B2C" || isWalloonProvinceClaim,
+      allowBrussels: data.segment === "B2C" || data.province === "bruxelles",
     })
     if (addrContradiction) {
       ctx.addIssue({
@@ -267,34 +268,37 @@ export const leadSubmitSchema = z
       })
     }
 
-    if (data.segment === "B2C" && data.postalCode && !isWalloonPostalCode(data.postalCode)) {
+    if (data.segment === "B2C" && data.postalCode && !isSupportedB2CPostalCode(data.postalCode)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message:
-          "Zone non couverte : notre comparateur RESCERT couvre exclusivement la Wallonie (codes postaux 1300-1499 et 4000-7999).",
+          "Zone non couverte : notre comparateur RESCERT couvre la Wallonie et Bruxelles-Capitale (codes postaux 1000-1499 et 4000-7999).",
         path: ["postalCode"],
       })
     }
 
     if (data.sourceForm === "b2c_devis_landing" || data.sourceForm === "b2c_simulator") {
-      if (!data.postalCode || !isWalloonPostalCode(data.postalCode)) {
+      if (!data.postalCode || !isSupportedB2CPostalCode(data.postalCode)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message:
-            "Zone non couverte : notre comparateur RESCERT couvre exclusivement la Wallonie (codes postaux 1300-1499 et 4000-7999).",
+            "Zone non couverte : notre comparateur RESCERT couvre la Wallonie et Bruxelles-Capitale (codes postaux 1000-1499 et 4000-7999).",
           path: ["postalCode"],
         })
       }
-      const addrErr = getBelgianAddressError(data.siteAddress, {
-        required: true,
-        requireHouseNumber: true,
-      })
-      if (addrErr) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: addrErr,
-          path: ["siteAddress"],
+      // En étape 6A, la rue/numéro est collectée juste après sauvegarde en étape 6B ; si fournie, on la valide strictement.
+      if (data.siteAddress && data.siteAddress.trim().length > 0) {
+        const addrErr = getBelgianAddressError(data.siteAddress, {
+          required: false,
+          requireHouseNumber: true,
         })
+        if (addrErr) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: addrErr,
+            path: ["siteAddress"],
+          })
+        }
       }
     } else if (data.segment === "B2C" && data.siteAddress && data.siteAddress.trim().length > 0) {
       const addrErr = getBelgianAddressError(data.siteAddress, {

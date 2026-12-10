@@ -32,9 +32,23 @@ import {
   Check,
   BatteryCharging,
   Sun,
+  Send,
+  Loader2,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
 import { calculateMarketplaceFinancials } from "@/lib/marketplace-pricing"
 import {
   getLeadLocationInfo,
@@ -124,11 +138,12 @@ const SORT_SHORT_LABELS: Record<string, string> = {
 }
 
 const PROVINCE_OPTIONS = [
-  { value: "ALL", label: "Toute la Wallonie" },
+  { value: "ALL", label: "Toute la Belgique" },
+  { value: "bruxelles", label: "Bruxelles-Capitale" },
+  { value: "brabant_wallon", label: "Brabant Wallon" },
   { value: "liege", label: "Liège" },
   { value: "namur", label: "Namur" },
   { value: "hainaut", label: "Hainaut" },
-  { value: "brabant_wallon", label: "Brabant Wallon" },
   { value: "luxembourg", label: "Luxembourg" },
 ]
 
@@ -158,6 +173,11 @@ export function CrmPortfolioView({
   const [selectedLeadForDrawer, setSelectedLeadForDrawer] = useState<any | null>(null)
   const [showTutorial, setShowTutorial] = useState(false)
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false)
+  const [introModalItem, setIntroModalItem] = useState<any | null>(null)
+  const [introSlot, setIntroSlot] = useState("Demain ou après-demain (créneau 10 min)")
+  const [introMessage, setIntroMessage] = useState("")
+  const [introSendSms, setIntroSendSms] = useState(true)
+  const [isSendingIntro, setIsSendingIntro] = useState(false)
 
   React.useEffect(() => {
     if (!isMobileFilterOpen) return
@@ -276,6 +296,66 @@ export function CrmPortfolioView({
         setUpdatingId(null)
       }
     })
+  }
+
+  const openWrittenIntroModal = (item: any) => {
+    const cityLabel = item.city || "votre commune"
+    setIntroModalItem(item)
+    setIntroSlot("Demain entre 10 h et 12 h ou fin d'après-midi (appel rapide 10 min)")
+    setIntroMessage(
+      `Bonjour ${item.first_name || ""}, suite à votre demande sur Aegis Solaire à ${cityLabel}, nous préparons votre étude personnalisée (matériel Tier-1 & conformité RGIE). Quel créneau vous convient pour faire le point ?`.trim()
+    )
+    setIntroSendSms(true)
+  }
+
+  const handleSendWrittenIntro = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!introModalItem) return
+    const targetId = introModalItem.purchase_id || introModalItem.id || introModalItem.lead_id
+    if (!targetId) return
+
+    setIsSendingIntro(true)
+    try {
+      const res = await fetch(`/api/partners/purchases/${targetId}/intro`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-request": "true",
+        },
+        body: JSON.stringify({
+          proposedSlot: introSlot,
+          customMessage: introMessage,
+          sendSms: introSendSms,
+        }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(json.error || "Impossible d'envoyer le premier contact écrit.")
+      }
+
+      setInternalPurchases((prev: any[]) =>
+        prev.map((p: any) => {
+          const match =
+            (p.purchase_id && p.purchase_id === targetId) ||
+            (p.id && p.id === targetId) ||
+            (p.lead_id && p.lead_id === targetId)
+          return match
+            ? {
+                ...p,
+                pipeline_status: json.pipelineStatus || "contacted",
+                first_written_intro_sent_at: json.sentAt || new Date().toISOString(),
+              }
+            : p
+        })
+      )
+      onUpdateStatus?.(targetId, json.pipelineStatus || "contacted")
+      toast.success("1er contact écrit certifié Aegis envoyé au prospect !")
+      setIntroModalItem(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erreur lors de l'envoi")
+    } finally {
+      setIsSendingIntro(false)
+    }
   }
 
   // Comptages des segments pour les bulles de filtres
@@ -1035,6 +1115,7 @@ export function CrmPortfolioView({
                 onStatusChange={(newStatus) => handleStatusChange(item, newStatus)}
                 onOpenDispute={() => onOpenDispute(item)}
                 onOpenExpertModal={() => onOpenExpertModal?.(item)}
+                onOpenWrittenIntro={() => openWrittenIntroModal(item)}
               />
             )
           })}
@@ -1620,6 +1701,87 @@ export function CrmPortfolioView({
           </div>
         </div>
       )}
+      {/* ── 5. Modale 1er contact écrit certifié Aegis (Pont Écrit 1-Clic) ── */}
+      <Dialog open={Boolean(introModalItem)} onOpenChange={(open) => !open && setIntroModalItem(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
+              <Send className="h-4 w-4 text-accent-solar shrink-0" />
+              <span>1er contact écrit certifié Aegis</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Le client est prévenu sous bannière de confiance Aegis Solaire (e-mail + SMS optionnel) avec votre créneau avant votre appel. Le statut passe automatiquement sur <strong className="text-foreground">Contacté</strong>.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSendWrittenIntro} className="flex flex-col gap-4 pt-1">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="intro-slot" className="text-xs font-semibold text-foreground">
+                Créneau d&apos;échange proposé
+              </Label>
+              <Input
+                id="intro-slot"
+                value={introSlot}
+                onChange={(e) => setIntroSlot(e.target.value)}
+                placeholder="ex. Demain entre 10 h et 12 h (appel 10 min)"
+                className="text-sm"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="intro-message" className="text-xs font-semibold text-foreground">
+                Message de présentation au prospect
+              </Label>
+              <Textarea
+                id="intro-message"
+                rows={4}
+                value={introMessage}
+                onChange={(e) => setIntroMessage(e.target.value)}
+                className="text-sm"
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 cursor-pointer">
+              <Checkbox
+                checked={introSendSms}
+                onCheckedChange={(c) => setIntroSendSms(c === true)}
+              />
+              <span className="text-xs text-foreground font-medium">
+                Notifier aussi par SMS court Aegis (inclut votre n° et un lien Stop SMS)
+              </span>
+            </label>
+
+            <DialogFooter className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIntroModalItem(null)}
+                disabled={isSendingIntro}
+                className="cursor-pointer"
+              >
+                Annuler
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSendingIntro}
+                className="bg-accent-solar hover:bg-accent-solar/90 text-accent-solar-foreground font-bold cursor-pointer"
+              >
+                {isSendingIntro ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                    <span>Envoi en cours…</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-3.5 w-3.5 mr-1.5" />
+                    <span>Envoyer au prospect</span>
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -1635,6 +1797,7 @@ function CrmPortfolioCard({
   onStatusChange,
   onOpenDispute,
   onOpenExpertModal,
+  onOpenWrittenIntro,
 }: {
   item: any
   index: number
@@ -1643,6 +1806,7 @@ function CrmPortfolioCard({
   onStatusChange: (newStatus: string) => void
   onOpenDispute: () => void
   onOpenExpertModal?: (lead: any) => void
+  onOpenWrittenIntro?: () => void
 }) {
   const isB2B = item.segment === "B2B"
   const rawSurfaceArea = Math.max(0, Number(item.surface_area || item.surface_area_m2) || 0)
@@ -2020,8 +2184,22 @@ function CrmPortfolioCard({
           </div>
         </div>
 
-        {/* Actions Mobile (< sm) : 2 CTA tactiles + 4 actions secondaires */}
+        {/* Actions Mobile (< sm) : 2 CTA tactiles + bouton 1er contact écrit + 4 actions secondaires */}
         <div className="flex flex-col gap-1.5 sm:hidden w-full">
+          {onOpenWrittenIntro && (
+            <button
+              type="button"
+              onClick={onOpenWrittenIntro}
+              className="min-h-[40px] w-full rounded-xl border border-accent-solar/60 bg-accent-solar/15 hover:bg-accent-solar/25 px-3 text-xs font-bold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Send className="h-3.5 w-3.5 text-accent-solar shrink-0" />
+              <span>
+                {item.first_written_intro_sent_at
+                  ? "Renvoyer présentation écrite Aegis"
+                  : "1er contact écrit Aegis (E-mail + SMS)"}
+              </span>
+            </button>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <a
               href={`tel:${item.phone}`}
@@ -2087,6 +2265,23 @@ function CrmPortfolioCard({
 
         {/* Actions Desktop (>= sm) */}
         <div className="hidden sm:flex flex-wrap items-center gap-1.5 shrink-0">
+          {onOpenWrittenIntro && (
+            <button
+              type="button"
+              onClick={onOpenWrittenIntro}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
+                (item.pipeline_status || "to_contact") === "to_contact" &&
+                !item.first_written_intro_sent_at
+                  ? "bg-accent-solar hover:bg-accent-solar/90 text-accent-solar-foreground shadow-xs"
+                  : "border border-border bg-card hover:bg-secondary text-foreground shadow-2xs"
+              }`}
+              title="Envoyer votre 1re prise de contact écrite sous bannière Aegis Solaire (e-mail + SMS)"
+            >
+              <Send className="h-3.5 w-3.5 shrink-0" />
+              <span>{item.first_written_intro_sent_at ? "Intro envoyée" : "Intro écrite 1-clic"}</span>
+            </button>
+          )}
+
           {/* Appel direct */}
           <a
             href={`tel:${item.phone}`}

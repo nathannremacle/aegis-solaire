@@ -9,6 +9,8 @@ import {
   renderInstallerEmailShell,
   renderSpecsTable,
 } from "@/lib/email-templates/installer-email-layout"
+import { buildShortOptoutUrl } from "@/lib/communication-optout"
+import { safeSendResendEmail } from "@/lib/email-blacklist"
 
 const resendApiKey = process.env.RESEND_API_KEY
 const fromEmail = process.env.RESEND_FROM_EMAIL ?? "contact@aegissolaire.com"
@@ -60,8 +62,24 @@ export function buildProspectConfirmationEmail(payload: ProspectConfirmationPayl
 } {
   const isB2C = payload.segment === "B2C"
   const isSingleVetted = isB2C && payload.allocationMode === "single_vetted"
+  const isBrussels = (payload.province || "").toLowerCase().trim() === "bruxelles"
   const rawName = payload.firstName?.trim() || "Bonjour"
   const baseUrl = getEmailSiteBaseUrl()
+  const verifyQuoteUrl = `${baseUrl}/verifier-mon-devis`
+  const stopSmsUrl = buildShortOptoutUrl({
+    baseUrl,
+    audience: "prospect",
+    channel: "sms",
+    email: payload.email,
+    leadId: payload.leadId,
+  })
+  const stopEmailUrl = buildShortOptoutUrl({
+    baseUrl,
+    audience: "prospect",
+    channel: "email",
+    email: payload.email,
+    leadId: payload.leadId,
+  })
   const surface = payload.surfaceArea
     ? `${payload.surfaceArea.toLocaleString("fr-BE")} m²`
     : "Non spécifiée"
@@ -101,11 +119,14 @@ ${isB2C
     }
 - Zéro compromis sur la qualité : agrément RESCERT obligatoire, matériel Tier-1, assurance décennale et conformité RGIE / Synergrid C10/11 vérifiés.
 - Protection & liberté : service 100 % gratuit, zéro surcoût ajouté à vos devis et aucune obligation de signer.
-
+- Contrôle gratuit avant acompte : dès réception d'un devis, notre Cellule Technique le relit gratuitement (${verifyQuoteUrl}) pour valider le prix au kWc et les références Tier-1 / RGIE avant signature.
+${isBrussels ? "- Spécial Bruxelles-Capitale : nous sélectionnons uniquement des installateurs certifiés RESCERT, obligatoires depuis 2026 pour percevoir vos Certificats Verts Brugel.\n" : ""}
 Pourquoi Aegis Solaire vous obtient un meilleur prix à qualité égale ?
 Lorsqu'un installateur répond via Aegis Solaire, il sait qu'il est comparé à armes égales sur un cahier des charges strict. Il ne peut ni rogner sur la qualité, ni gonfler ses prix : c'est vous qui gardez le pouvoir de négociation, en toute sérénité.
 
 Besoin d'une précision ? Répondez directement à cet e-mail ou écrivez à contact@aegissolaire.com.
+Couper les SMS / Clôturer mon dossier en 1 clic : ${stopSmsUrl}
+Se désinscrire des e-mails : ${stopEmailUrl}
 
 Conformément au RGPD, vous disposez d'un droit d'accès, d'opposition et de rectification de vos données personnelles (dpo@aegissolaire.com).
 Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège, Belgique`
@@ -169,20 +190,21 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
 
     ${renderCalloutBox({
       label: isSingleVetted
-        ? "Barème Officiel €/kWc Wallonie 2026 & Grille de Contrôle Tier-1"
+        ? "Barème Officiel €/kWc 2026 & Contrôle Gratuit Avant Acompte"
         : !isB2C
           ? "Inclus gratuitement : Visa de Conformité Avant Acompte (B2B)"
-          : "Pourquoi Aegis Solaire vous obtient un meilleur prix à qualité égale ?",
+          : "Inclus gratuitement : Contrôle Technique de Vos Devis Avant Acompte",
       value: isSingleVetted
-        ? "Votre étude est confiée à 1 seul installateur RESCERT sélectionné (zéro démarchage multiple). Pour contrôler son offre en toute sérénité : en 2026 en Wallonie, un tarif juste Tier-1 hors batterie se situe entre 1 150 € et 1 350 € HTVA/kWc installé (comptez +350 à +550 €/kWh pour une batterie LFP). Exigez la référence exacte des panneaux Tier-1, de l'onduleur Synergrid C10/11 et le passage RGIE inclus."
+        ? `Votre étude est confiée à 1 seul installateur RESCERT sélectionné (zéro démarchage multiple). Pour contrôler son offre en toute sérénité : un tarif juste Tier-1 hors batterie se situe entre 1 150 € et 1 350 € HTVA/kWc installé (comptez +350 à +550 €/kWh pour une batterie LFP)${isBrussels ? " et donne droit aux Certificats Verts Brugel grâce à la certification RESCERT obligatoire" : ""}. Transmettez votre devis sur ${verifyQuoteUrl} avant tout acompte pour notre validation gratuite.`
         : !isB2C
           ? "Dès que vous retenez une proposition finale, transmettez le bon de commande à notre Cellule Technique (contact@aegissolaire.com) avant versement de l'acompte pour obtenir sous 24 h votre Visa Gratuit de Conformité Cahier des Charges (Tier-1, Synergrid C10/11, DPI 40 % & garanties décennales)."
-          : "Lorsqu'un installateur répond via Aegis Solaire, il sait qu'il est comparé à armes égales sur un cahier des charges strict (matériel Tier-1, garantie décennale, certification RESCERT). Il ne peut ni rogner sur la qualité, ni gonfler ses prix : c'est vous qui gardez le pouvoir de négociation, en toute sérénité.",
+          : `Lorsqu'un installateur répond via Aegis Solaire, il sait qu'il est comparé à armes égales sur un cahier des charges strict (RESCERT, Tier-1, RGIE)${isBrussels ? ", condition indispensable en 2026 pour obtenir vos Certificats Verts Brugel à Bruxelles" : ""}. Et avant de verser le moindre acompte, transmettez-nous votre offre sur ${verifyQuoteUrl} pour une vérification gratuite du tarif et du matériel.`,
       tone: "info",
     })}
 
     <p style="margin: 14px 0 0 0; font-size: 14px; line-height: 1.5; color: #4D6374;">
-      Une question ou une précision à apporter ? Répondez directement à cet e-mail ou écrivez à <a href="mailto:contact@aegissolaire.com" style="color: #194767; text-decoration: underline;">contact@aegissolaire.com</a> : notre équipe veille sur votre dossier.
+      Une question ou une précision à apporter ? Répondez directement à cet e-mail ou écrivez à <a href="mailto:contact@aegissolaire.com" style="color: #194767; text-decoration: underline;">contact@aegissolaire.com</a> : notre équipe veille sur votre dossier. ·
+      <a href="${escapeEmailHtml(stopSmsUrl)}" style="color: #194767; text-decoration: underline;">Couper les SMS / Clôturer mon dossier</a>
     </p>
   `
 
@@ -194,7 +216,9 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
     reference: isB2C ? "Résidentiel" : "B2B Expert",
     context: "Dossier pris en charge · Tiers de confiance de votre côté",
     headline: "Votre estimation solaire & mise en concurrence",
-    subtitle: isB2C ? "Étude résidentielle · Wallonie" : "Étude professionnelle B2B · Wallonie",
+    subtitle: isB2C
+      ? `Étude résidentielle · ${isBrussels ? "Bruxelles-Capitale (Brugel)" : "Wallonie"}`
+      : "Étude professionnelle B2B · Wallonie & Bruxelles",
     statusPill: {
       text: isB2C
         ? "Mise en concurrence RESCERT activée · Zéro compromis qualité"
@@ -204,9 +228,9 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
     bodyHtml,
     logoHref: baseUrl,
     footerLinks: [
-      { label: "Assistance technique", href: "mailto:contact@aegissolaire.com" },
-      { label: "Droits RGPD", href: "mailto:dpo@aegissolaire.com" },
-      { label: "Politique de confidentialité", href: `${baseUrl}/politique-confidentialite#desinscription` },
+      { label: "Contrôler un devis", href: verifyQuoteUrl },
+      { label: "Couper les SMS / Clôturer", href: stopSmsUrl },
+      { label: "Se désinscrire", href: stopEmailUrl },
     ],
   })
 
@@ -226,22 +250,36 @@ export async function sendProspectConfirmationEmail(
   try {
     const resend = new Resend(resendApiKey)
     const { subject, text, html } = buildProspectConfirmationEmail(payload)
-
-    const res = await resend.emails.send({
-      from: fromEmail,
-      to: payload.email,
-      replyTo: replyToEmail,
-      subject,
-      text,
-      html,
+    const unsubscribeUrl = buildShortOptoutUrl({
+      audience: "prospect",
+      channel: "email",
+      email: payload.email,
+      leadId: payload.leadId,
     })
 
+    const res = await safeSendResendEmail(
+      resend,
+      {
+        from: fromEmail,
+        to: payload.email,
+        replyTo: replyToEmail,
+        subject,
+        text,
+        html,
+      },
+      {
+        context: "ProspectConfirmation",
+        unsubscribeUrl,
+      }
+    )
+
     if (res.error) {
-      console.error("[Prospect confirmation] Erreur Resend:", res.error)
-      return { success: false, error: res.error.message }
+      const errMsg = res.error instanceof Error ? res.error.message : String(res.error)
+      console.error("[Prospect confirmation] Erreur Resend:", errMsg)
+      return { success: false, error: errMsg }
     }
 
-    return { success: true, emailId: res.data?.id ?? null }
+    return { success: !res.blocked, emailId: res.data?.id ?? null }
   } catch (err) {
     console.error("[Prospect confirmation] Exception Resend:", err)
     return { success: false, error: err instanceof Error ? err.message : String(err) }

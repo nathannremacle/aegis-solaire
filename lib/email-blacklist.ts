@@ -28,7 +28,7 @@ export async function loadGlobalEmailBlacklist(
 ): Promise<Set<string>> {
   const supabase = supabaseClient ?? createServiceRoleClient()
 
-  const [auditRes, partnersRes] = await Promise.all([
+  const [auditRes, partnersRes, commOptoutsRes] = await Promise.all([
     supabase
       .from("audit_log")
       .select("entity_id")
@@ -36,6 +36,11 @@ export async function loadGlobalEmailBlacklist(
     supabase
       .from("partners")
       .select("email, email_notifications_enabled, target_surfaces"),
+    supabase
+      .from("communication_optouts")
+      .select("email_normalized, channel, pause_until")
+      .in("channel", ["email", "all"])
+      .not("email_normalized", "is", null),
   ])
 
   if (auditRes.error) {
@@ -46,6 +51,15 @@ export async function loadGlobalEmailBlacklist(
   if (partnersRes.error) {
     throw new Error(
       `[EmailBlacklist] Échec lecture partners : ${partnersRes.error.message}`
+    )
+  }
+  if (
+    commOptoutsRes.error &&
+    commOptoutsRes.error.code !== "42P01" &&
+    !/does not exist/i.test(commOptoutsRes.error.message || "")
+  ) {
+    throw new Error(
+      `[EmailBlacklist] Échec lecture communication_optouts : ${commOptoutsRes.error.message}`
     )
   }
 
@@ -63,6 +77,17 @@ export async function loadGlobalEmailBlacklist(
   for (const row of (auditRes.data as Array<{ entity_id?: string | null }>) || []) {
     const em = normalizeEmail(row.entity_id)
     if (em && em.includes("@")) blacklist.add(em)
+  }
+
+  for (const row of (commOptoutsRes.data as Array<{
+    email_normalized?: string | null
+    pause_until?: string | null
+  }>) || []) {
+    const em = normalizeEmail(row.email_normalized)
+    if (!em || !em.includes("@")) continue
+    if (!row.pause_until || new Date(row.pause_until).getTime() > Date.now()) {
+      blacklist.add(em)
+    }
   }
 
   for (const p of (partnersRes.data as Array<{
@@ -101,6 +126,7 @@ export async function safeSendResendEmail(
     blacklistSet?: Set<string>
     supabase?: ReturnType<typeof createServiceRoleClient>
     context?: string
+    unsubscribeUrl?: string
   }
 ): Promise<{
   blocked: boolean
@@ -125,9 +151,19 @@ export async function safeSendResendEmail(
     return { blocked: true, data: null, error: null }
   }
 
+  const rfcHeaders =
+    opts?.unsubscribeUrl
+      ? {
+          ...(payload.headers || {}),
+          "List-Unsubscribe": `<${opts.unsubscribeUrl}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        }
+      : payload.headers
+
   const finalPayload: ResendSendPayload = {
     ...payload,
     to: Array.isArray(payload.to) ? allowedTo : allowedTo[0],
+    ...(rfcHeaders ? { headers: rfcHeaders } : {}),
   }
 
   const res = await resend.emails.send(finalPayload)

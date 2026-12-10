@@ -370,3 +370,53 @@ test('Meta lead tracking filter blocks internal tests, duplicates, low score and
     true
   )
 })
+
+test('computeDegradedPaybackYears and B2C/B2B ROI include 6% VAT and -0.5%/year panel degradation', () => {
+  const solar = load('lib/solar-assumptions.ts')
+
+  // Cas simple connu : 4 000 € d'investissement, 1 000 €/an année 1 avec 0,5 % de dégradation/an -> 4,0 ans
+  assert.equal(
+    solar.computeDegradedPaybackYears({
+      investmentEur: 4000,
+      year1GrossSavingsEur: 1000,
+    }),
+    4.0
+  )
+  // Cas non trivial avec OPEX : 10 000 € d'investissement, 2 200 €/an brut, 200 €/an OPEX -> > 5,0 ans
+  const withOpex = solar.computeDegradedPaybackYears({
+    investmentEur: 10000,
+    year1GrossSavingsEur: 2200,
+    annualOpexEur: 200,
+  })
+  assert.ok(withOpex > 5.0 && withOpex <= 5.3)
+
+  // Profil du dernier lead (Sanga Coulibaly : 4 500 kWh, 42 m², mitoyenne, tuiles, sans batterie ni VE)
+  const coulibaly = solar.calculateB2CSolarROI({
+    annualBill: 1480,
+    consumptionKwh: 4500,
+    surfaceAreaM2: 42,
+    roofMaterial: 'tuiles',
+    propertyType: 'maison_mitoyenne',
+    hasBattery: 'non',
+    hasEv: 'non',
+  })
+  assert.equal(coulibaly.totalNetCostHT, 3750)
+  assert.equal(coulibaly.totalNetCost, 3975)
+  assert.equal(coulibaly.annualSavings, 477)
+  assert.equal(coulibaly.roiYears, 8.5)
+  assert.ok(coulibaly.roiYears > coulibaly.totalNetCostHT / coulibaly.annualSavings)
+  assert.ok(coulibaly.roiYears >= coulibaly.totalNetCost / coulibaly.annualSavings)
+
+  // Profil B2B PME (lt_500, 10 000 € HT, bac_acier) : cohérent avec dégradation -0,5 %/an
+  const b2b = solar.calculateB2BSolarROI({
+    surfaceType: 'toiture',
+    surfaceRange: 'lt_500',
+    annualElectricityBill: 10000,
+    roofMaterial: 'bac_acier',
+  })
+  assert.ok(b2b.estimatedRoiYears >= 5.0 && b2b.estimatedRoiYears <= 8.5)
+  assert.ok(
+    b2b.estimatedRoiYears >=
+      Math.round((b2b.totalCapexEstimate / b2b.estimatedAnnualSavings) * 10) / 10
+  )
+})
