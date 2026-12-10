@@ -29,10 +29,11 @@
 
 | ID Créa | Format | Angle psychologique | Titre sur image | URL cible |
 | --- | --- | --- | --- | --- |
-| `V7_AD1_ECART_REEL_5KWC_4X5.png` | `1080×1350` (4:5) | Écart de prix réel Tier-1 (`5 340 €` vs `6 790 €`) | *Même toiture, même matériel Tier-1 : jusqu'à 1 450 € d'écart.* | `/devis-panneaux-solaires?utm_content=V7_AD1_ECART_REEL_5KWC_4X5` |
-| `V7_AD2_BRUXELLES_BRUGEL_4X5.png` | `1080×1350` (4:5) | Certificats Verts Brugel 2026 Bruxelles | *Bruxelles 2026 : ne laissez pas vos Certificats Verts sur la table.* | `/devis-panneaux-solaires?utm_content=V7_AD2_BRUXELLES_BRUGEL_4X5` |
-| `V7_AD3_BOUCLIER_ACOMPTE_4X5.png` | `1080×1350` (4:5) | Contrôle gratuit avant acompte + 1er contact écrit | *Avant de signer un acompte : faites comparer 3 installateurs RESCERT.* | `/devis-panneaux-solaires?utm_content=V7_AD3_BOUCLIER_ACOMPTE_4X5` |
-| `V7_AD4_PME_B2B_TRI_1X1.png` | `1080×1080` (1:1) | B2B Search / Retargeting PME & Toitures pros | *PME Bruxelles & Wallonie : sécurisez votre kWc et votre TRI.* | `/etude-solaire-entreprise?utm_content=V7_AD4_PME_B2B_TRI_1X1` |
+| `V7_AD1_ECART_REEL_5KWC_4X5.png` | `1080×1350` (4:5) | Écart de prix réel Tier-1 (`5 340 €` vs `6 790 €` TTC, TVA 6 % incl.) | *Panneaux solaires : pourquoi payer 1 450 € de trop ?* | `/devis-panneaux-solaires?utm_content=V7_AD1_ECART_REEL_5KWC_4X5` |
+| `V7_AD2_BRUXELLES_BRUGEL_4X5.png` | `1080×1350` (4:5) | Règle BRUGEL 2026 : RESCERT obligatoire dès janv. 2026 pour `~6 800 €` de CV (`5 kWc`) | *Sans installateur RESCERT : 0 € de Certificats Verts à Bruxelles.* | `/devis-panneaux-solaires?utm_content=V7_AD2_BRUXELLES_BRUGEL_4X5` |
+| `V7_AD3_BOUCLIER_ACOMPTE_4X5.png` | `1080×1350` (4:5) | 2 vrais devis papier sur table + Contrôle gratuit avant acompte | *Ne signez jamais un acompte avant d'avoir comparé 3 devis.* | `/devis-panneaux-solaires?utm_content=V7_AD3_BOUCLIER_ACOMPTE_4X5` |
+| `V7_AD4_PME_B2B_TRI_1X1.png` | `1080×1080` (1:1) | B2B Search / Retargeting PME & Entrepôts (`> 20 kWc`, TRI, DPI 2026) | *Toiture PME & Entrepôt : défendez votre €/kWc et votre TRI.* | `/etude-solaire-entreprise?utm_content=V7_AD4_PME_B2B_TRI_1X1` |
+| `V7_AD5_BATTERIE_10KWH_4X5.png` | `1080×1350` (4:5) | Panier haute valeur (`5,3 kWc` + batterie `10 kWh` : `7 600 €` vs `9 450 €`, `-1 850 €`) | *Panneaux + batterie 10 kWh : pourquoi payer 1 850 € de trop ?* | `/devis-panneaux-solaires?utm_content=V7_AD5_BATTERIE_10KWH_4X5` |
 
 ---
 
@@ -49,15 +50,14 @@
 - **Headline :** `3 devis RESCERT comparés (-18 % moy.)`
 - **Description :** `100 % gratuit · Cahier des charges Tier-1 · 1er contact par écrit`
 
-### Angle B — Spécial Bruxelles 2026 (Certificats Verts Brugel)
+### Angle B — Spécial Bruxelles 2026 (Règle BRUGEL : RESCERT obligatoire dès janv. 2026)
 - **Primary Text (Court) :**
-  Propriétaire à Bruxelles (1000–1299) ? Entre économies d'électricité et Certificats Verts Brugel, vos panneaux solaires restent l'un des placements les plus rentables de 2026. Comparez gratuitement 3 installateurs RESCERT bruxellois.
+  Propriétaire à Bruxelles (1000–1299) ? Depuis janvier 2026, **sans installateur certifié RESCERT, vous perdez le droit à vos ~6 800 € de Certificats Verts Brugel** (sur 10 ans pour 5 kWc). Comparez gratuitement 3 artisans RESCERT bruxellois vérifiés.
 - **Primary Text (Moyen) :**
-  À Bruxelles, chaque MWh solaire produit génère encore des **Certificats Verts Brugel**, en plus de votre autoconsommation directe sur le réseau Sibelga.
-  Mais attention : un devis surcoté de 1 500 € ou un onduleur mal dimensionné absorbe la première année de rendement.
-  Aegis Solaire met jusqu'à 3 professionnels certifiés **RESCERT** actifs à Bruxelles en concurrence stricte sur votre toiture — avec contrôle technique gratuit de votre devis avant tout acompte.
-- **Headline :** `Bruxelles : 3 devis solaires RESCERT`
-- **Description :** `Éligible Certificats Verts Brugel 2026 · Audit gratuit sans engagement`
+  À Bruxelles, la règle Brugel 2026 est stricte : pour toucher vos **~6 800 € de Certificats Verts sur 10 ans** (taux officiel 2,055 CV/MWh jusqu'à 5 kWc sur le réseau Sibelga), l'installation doit impérativement être posée par un professionnel certifié **RESCERT**.
+  En passant par Aegis Solaire, nous vérifions d'avance l'agrément RESCERT et nous mettons jusqu'à 3 installateurs bruxellois en concurrence sur un cahier des charges Tier-1 identique — avec contrôle gratuit de votre devis avant tout acompte.
+- **Headline :** `Bruxelles : 3 devis RESCERT (+ ~6 800 € CV)`
+- **Description :** `Règle Brugel 2026 · Agrément RESCERT vérifié · 1er contact écrit`
 
 ### Angle C — Bouclier Anti-Surfacturation & Contrôle Avant Acompte
 - **Primary Text (Court) :**

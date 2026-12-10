@@ -591,8 +591,10 @@ export function calculateB2CSolarROI(input: B2CCalculationInput): B2CCalculation
         : `Calibré pour ${consumptionKwh.toLocaleString("fr-BE")} kWh/an (${finalAutoconsumptionRate}% autoconso.)`
 
   const isBrussels = (input.province || "").toLowerCase().trim() === "bruxelles"
+  // Taux officiels BRUGEL en vigueur depuis le 1er avril 2026 (prix de référence 73 €/CV, RESCERT obligatoire dès janv. 2026)
+  const brusselsCvRatePerMwh = installedPowerKwc <= 5 ? 2.055 : 1.739
   const estimatedBrusselsCvPerYearEur = isBrussels
-    ? Math.round((annualProductionKwh / 1000) * 2.055 * 75)
+    ? Math.round((annualProductionKwh / 1000) * brusselsCvRatePerMwh * 73)
     : 0
 
   return {

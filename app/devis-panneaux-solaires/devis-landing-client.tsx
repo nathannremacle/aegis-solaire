@@ -104,6 +104,14 @@ const AD_HOOK_LINES: Record<string, string> = {
     "Pose printemps 2027 en Wallonie : comparez jusqu'à 3 devis RESCERT dès décembre pour obtenir jusqu'à -1 850 € à matériel Tier-1 identique — 100 % gratuit, 0 démarchage.",
   V5_AD2_CONCURRENCE_3OFFRES_4X5:
     "3 offres RESCERT comparées sur la même toiture : jusqu'à 1 850 € d'écart sans aucun compromis sur la qualité — 100 % gratuit, 1er contact écrit respecté.",
+  V7_AD1_ECART_REEL_5KWC_4X5:
+    "12 panneaux Tier-1 (5 kWc) dès ~5 340 € TTC (pose, RGIE & TVA 6 % inclus) : nous mettons jusqu'à 3 installateurs RESCERT en concurrence pour vous obtenir jusqu'à -1 450 € sans compromis qualité.",
+  V7_AD2_BRUXELLES_BRUGEL_4X5:
+    "Bruxelles 2026 (1000–1299) : l'agrément RESCERT est obligatoire pour toucher vos ~6 800 € de Certificats Verts Brugel. Comparez gratuitement jusqu'à 3 installateurs RESCERT bruxellois vérifiés.",
+  V7_AD3_BOUCLIER_ACOMPTE_4X5:
+    "Ne signez jamais un acompte sans comparer 3 offres RESCERT : Aegis Solaire défend votre budget et contrôle gratuitement votre devis avant signature — 1er contact écrit, arrêt en 1 clic.",
+  V7_AD5_BATTERIE_10KWH_4X5:
+    "Panneaux (5,3 kWc) + batterie 10 kWh dès ~7 600 € TTC (jusqu'à 1 850 € d'écart) : 3 installateurs RESCERT mis en concurrence sur matériel Tier-1 — 100 % gratuit, 1er contact écrit.",
   ASTUCE_PROPRIETAIRE:
     "L'astuce entre propriétaires : en mettant jusqu'à 3 installateurs RESCERT en concurrence sur un cahier des charges Tier-1 identique, ils réduisent leur marge dès le 1er devis (-18 % en moyenne, jusqu'à 1 850 € d'écart).",
 }
@@ -205,10 +213,58 @@ const AD_H1_BY_CONTENT: Record<string, { lead: React.ReactNode; accent: React.Re
       </>
     ),
   },
+  V7_AD1_ECART_REEL_5KWC_4X5: {
+    lead: (
+      <>
+        <span className="font-mono tabular-nums">12</span> panneaux (<span className="font-mono tabular-nums">5&nbsp;kWc</span>) dès <span className="font-mono tabular-nums">~5&nbsp;340&nbsp;€</span> TTC&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        jusqu&apos;à <span className="font-mono tabular-nums">1&nbsp;450&nbsp;€</span> d&apos;écart entre <span className="font-mono tabular-nums">3</span> devis RESCERT.
+      </>
+    ),
+  },
+  V7_AD2_BRUXELLES_BRUGEL_4X5: {
+    lead: (
+      <>
+        Bruxelles <span className="font-mono tabular-nums">2026</span> · <span className="font-mono tabular-nums">~6&nbsp;800&nbsp;€</span> de Certificats Verts&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        comparez jusqu&apos;à <span className="font-mono tabular-nums">3</span> installateurs RESCERT vérifiés.
+      </>
+    ),
+  },
+  V7_AD3_BOUCLIER_ACOMPTE_4X5: {
+    lead: (
+      <>
+        Avant de signer un acompte&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        comparez <span className="font-mono tabular-nums">3</span> devis RESCERT + audit gratuit.
+      </>
+    ),
+  },
+  V7_AD5_BATTERIE_10KWH_4X5: {
+    lead: (
+      <>
+        Panneaux + batterie <span className="font-mono tabular-nums">10&nbsp;kWh</span> dès <span className="font-mono tabular-nums">~7&nbsp;600&nbsp;€</span>&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        jusqu&apos;à <span className="font-mono tabular-nums">1&nbsp;850&nbsp;€</span> d&apos;écart comparés.
+      </>
+    ),
+  },
 }
 
 const DEFAULT_AD_H1 = {
-  lead: <>Panneaux solaires en Wallonie&nbsp;:</>,
+  lead: <>Panneaux solaires en Wallonie &amp; à Bruxelles&nbsp;:</>,
   accent: (
     <>
       comparez jusqu&apos;à <span className="font-mono tabular-nums">3</span> devis RESCERT.
@@ -402,7 +458,10 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
           if (p.roofSurface) setRoofSurface(p.roofSurface)
           if (p.batteryInterest === "non" || p.batteryInterest === "oui" || p.batteryInterest === "hesite") {
             setBatteryInterest(p.batteryInterest)
-          } else if (utm.utm_content === "V4_AD2_BATTERIE_7600_4X5") {
+          } else if (
+            utm.utm_content === "V4_AD2_BATTERIE_7600_4X5" ||
+            utm.utm_content === "V7_AD5_BATTERIE_10KWH_4X5"
+          ) {
             setBatteryInterest("oui")
           }
           if (p.postalCode) {
@@ -430,7 +489,10 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
           if (p.contactPreference) setContactPreference(p.contactPreference)
           if (typeof p.step === "number" && p.step >= 1 && p.step <= 6) setStep(p.step)
         } catch { }
-      } else if (utm.utm_content === "V4_AD2_BATTERIE_7600_4X5") {
+      } else if (
+        utm.utm_content === "V4_AD2_BATTERIE_7600_4X5" ||
+        utm.utm_content === "V7_AD5_BATTERIE_10KWH_4X5"
+      ) {
         setBatteryInterest("oui")
       }
     } catch (e) {
