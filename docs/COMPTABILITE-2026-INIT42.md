@@ -1,6 +1,6 @@
 # Livre Comptable & Fiscal 2026 — INIT42 (Aegis Solaire)
 
-> **Arrêté provisoire au 07/12/2026** — Ce document consolide l'ensemble des ventes, dépenses, avances personnelles et déclarations TVA / IPP d'**INIT42** sur base du croisement exact entre :
+> **Arrêté provisoire au 10/12/2026** — Ce document consolide l'ensemble des ventes, dépenses, avances personnelles et déclarations TVA / IPP d'**INIT42** sur base du croisement exact entre :
 > - L'export bancaire **Odoo / Hello bank!** (`BE84 0020 3534 7259`)
 > - La base de données **Supabase** (`invoices`, `accounting_expenses`, `credit_orders`, `lead_purchases`)
 > - L'**API Mollie** (paiements + facture mensuelle de frais)
@@ -69,20 +69,30 @@
 | `FA-2026-0020` | `2026-12-07` | `2026-11-17` | Marullo | `BE 1018.692.812` | Déblocage direct B2C `#0B167B89` (Lodelinsart) | 29,50 | 6,20 | 35,70 | `tr_aX5VbuVQLp7pYrznbUgZJ` |
 | **Sous-total (7 factures)** | | | | | | **275,33** | **57,85** | **333,18** | |
 
+### 2.3. Nouvelles factures émises du `07/12` au `09/12/2026` (`FA-2026-0021` → `FA-2026-0022`)
+
+> *Synchronisé dans Supabase & Odoo (`posted` / `paid` / `Peppol envoyé`) avec adresse BCE enrichie via `cbeapi.be` (`Rue du Maquis 102 bte 11, 1140 Evere`) :*
+
+| N° Facture | Date | Client B2B | TVA Client | Prestation | HTVA (€) | TVA 21 % (€) | TTC (€) | Réf. Mollie | Statut Peppol |
+| :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | :--- | :--- |
+| `FA-2026-0021` | `2026-12-07` | SOLARITY SRL | `BE 0475.524.286` | Déblocage direct B2C `#BE29EDFC` (Braine-le-Comte) | 39,00 | 8,19 | 47,19 | `tr_Wtp2Yjac7Wihs4MGJTbaJ` | `sent` |
+| `FA-2026-0022` | `2026-12-09` | SOLARITY SRL | `BE 0475.524.286` | Déblocage direct B2C `#205CDD24` (Boëlhe) | 29,50 | 6,20 | 35,70 | `tr_jMNbgvvRax5e39MC22haJ` | `sent` |
+| **Sous-total (2 factures)** | | | | | **68,50** | **14,39** | **82,89** | | |
+
 - **Opération test exclue :** `2026-11-02` · `tr_BuUdRQ2yTzvLdjtTWozYJ` (`1,00 €` test remboursé intégralement = `0,00 €` net).
-- **TOTAL VENTES B2B T4 2026 (au 07/12/2026 — 20 ventes réelles) :** **`1 283,66 € HTVA`** + **`269,64 € TVA`** = **`1 553,30 € TTC`**.
+- **TOTAL VENTES B2B T4 2026 (au 10/12/2026 — 22 ventes réelles) :** **`1 352,16 € HTVA`** + **`284,03 € TVA`** = **`1 636,19 € TTC`**.
 
 ---
 
-## 3. Journal complet des frais professionnels 2026 (`831,25 €` — 42 écritures synchronisées dans Supabase)
+## 3. Journal complet des frais professionnels 2026 (`866,25 €` — 43 écritures synchronisées dans Supabase)
 
-### 3.1. Compte professionnel Hello bank! (`BE84 0020 3534 7259`) — T4 2026 (`571,23 €`)
+### 3.1. Compte professionnel Hello bank! (`BE84 0020 3534 7259`) — T4 2026 (`606,23 €`)
 
-#### A. Meta Platforms Ireland Limited (`IE9692928F`, UE — Autoliquidation `[88]` / `[55]` / `[59]`) : **`523,00 €`**
+#### A. Meta Platforms Ireland Limited (`IE9692928F`, UE — Autoliquidation `[88]` / `[55]` / `[59]`) : **`558,00 €`**
 - **16 débits initiaux dans Supabase** (`10/11` → `20/11/2026`) : **`259,00 €`**  
   *(1 × `52,00 €` le 10/11 · 9 × `11,00 €` du 11/11 au 15/11 · 6 × `18,00 €` du 15/11 au 20/11)*
-- **12 débits bancaires ajoutés dans Supabase** (`21/11` → `02/12/2026`) : **`264,00 €`**  
-  *(9 × `18,00 €` les 21, 22, 23×2, 24, 25, 26, 28, 29/11 · 3 × `34,00 €` les 30/11, 01/12, 02/12 — refs `FACEBK-*`)*
+- **13 débits bancaires rapprochés** (`21/11` → `04/12/2026`) : **`299,00 €`**  
+  *(9 × `18,00 €` les 21, 22, 23×2, 24, 25, 26, 28, 29/11 · 3 × `34,00 €` les 30/11, 01/12, 02/12 · 1 × `35,00 €` le 04/12 `FACEBK-HJ2UNEWSA4`)*
 
 #### B. Mollie B.V. (`NL815839091B01`, UE — Autoliquidation `[88]` / `[55]` / `[59]`) : **`25,13 €`**
 - `2026-11-30` · Facture `MOL-NL-R2026.0001798234` (commissions de paiement novembre 2026, retenues sur règlements) : **`25,13 €`** HTVA (0 % TVA autoliquidation).
@@ -133,41 +143,43 @@
 
 ---
 
-## 5. Grilles Intervat T4 2026 *(provisoires au 07/12/2026)*
+## 5. Grilles Intervat T4 2026 *(provisoires au 10/12/2026)*
 
 | Grille Intervat | Libellé officiel | Montant (€) |
 | :--- | :--- | ---: |
-| **`[03]`** | Opérations à la sortie soumises au taux de 21 % (HTVA) | **1 283,66** |
-| **`[82]`** | Services et biens divers (`Meta 523,00` + `Mollie 25,13` + `Resend 18,18`) | **566,31** |
+| **`[03]`** | Opérations à la sortie soumises au taux de 21 % (HTVA) | **1 352,16** |
+| **`[82]`** | Services et biens divers (`Meta 558,00` + `Mollie 25,13` + `Resend 18,18`) | **601,31** |
 | **`[87]`** | Autres opérations à l'entrée avec TVA due par le déclarant (Hors UE : `Resend`) | **18,18** |
-| **`[88]`** | Services intracommunautaires UE reçus (`Meta 523,00` + `Mollie 25,13`) | **548,13** |
-| **`[54]`** | TVA due sur opérations grille `[03]` (`21 %`) | **269,64** |
-| **`[55]`** | TVA due sur services UE `[88]` (`21 %`) | **115,11** |
+| **`[88]`** | Services intracommunautaires UE reçus (`Meta 558,00` + `Mollie 25,13`) | **583,13** |
+| **`[54]`** | TVA due sur opérations grille `[03]` (`21 %`) | **284,03** |
+| **`[55]`** | TVA due sur services UE `[88]` (`21 %`) | **122,46** |
 | **`[56]`** | TVA due sur services hors UE `[87]` (`21 %`) | **3,82** |
-| **`[59]`** | TVA déductible (`[55] + [56]`, neutralise l'autoliquidation) | **118,93** |
-| **`[71]`** | **TAXE DUE À L'ÉTAT (À PAYER AVANT LE 25/01/2027)** | **269,64** |
+| **`[59]`** | TVA déductible (`[55] + [56]`, neutralise l'autoliquidation) | **126,28** |
+| **`[71]`** | **TAXE DUE À L'ÉTAT (À PAYER AVANT LE 25/01/2027)** | **284,03** |
 
 ---
 
-## 6. Synthèse fiscale IPP 2026 *(provisoire au 07/12/2026)*
+## 6. Synthèse fiscale IPP 2026 *(provisoire au 10/12/2026)*
 
 | Poste | Montant (€) |
 | :--- | ---: |
-| **Chiffre d'affaires HTVA 2026** | **1 283,66** |
-| Frais professionnels — Compte pro Hello bank! (T4) | − 571,23 |
+| **Chiffre d'affaires HTVA 2026** | **1 352,16** |
+| Frais professionnels — Compte pro Hello bank! (T4) | − 606,23 |
 | Frais professionnels — Avances perso Revolut (11 opérations 2026) | − 148,52 |
 | Frais professionnels — Avance perso Paribas Fortis (Xerius BCE `05/07/2026`) | − 111,50 |
-| **Total charges professionnelles déductibles 2026** | **− 831,25** |
-| **Bénéfice net imposable provisoire 2026** *(avant cotisations sociales & IPP)* | **+ 452,41** |
+| **Total charges professionnelles déductibles 2026** | **− 866,25** |
+| **Bénéfice net imposable provisoire 2026** *(avant cotisations sociales & IPP)* | **+ 485,91** |
 
 ---
 
 ## 7. Checklist de clôture (d'ici début janvier 2027)
 
-- [x] **Régularisation & synchronisation Supabase (07/12/2026) :** 20 factures (`FA-2026-0001` → `FA-2026-0020`), adresses BCE des 6 clients enrichies, et 42 dépenses (`831,25 €`) synchronisées.
-- [ ] **Envoyer sur Peppol (Odoo)** le lot des 20 factures (`FA-2026-0001` → `FA-2026-0020`) et répondre à Hervé Lalière (`JH SOLAR`, `FA-2026-0013.pdf`).
+- [x] **Régularisation & synchronisation Supabase + Odoo (10/12/2026) :** 22 factures (`FA-2026-0001` → `FA-2026-0022`), adresse BCE `SOLARITY SRL` enrichie, 43 dépenses (`866,25 €`) dont `FACEBK-HJ2UNEWSA4` (`35,00 €`), et **auto-sync Odoo 20 + Peppol activé dans le code**.
+- [x] **Envoi Peppol (Odoo) :** lot `FA-2026-0001` → `FA-2026-0022` envoyé sur Peppol (`FA-2026-0021` & `0022` expédiées le `10/12/2026`).
+- [ ] **Twilio (`20,00 USD` solde prépayé depuis le `18/11/2026`) :** confirmer le moyen de paiement (aucun débit sur Hello bank! jusqu'au `04/12`) et archiver la facture PDF (`Twilio Ireland` vs `Twilio Inc.`) + encoder `BE1039899980`.
+- [ ] **Reconnexion bancaire Hello bank! dans Odoo :** valider l'authentification forte (MFA) dans Odoo pour synchroniser les mouvements bancaires post-`04/12/2026`.
 - [x] **Vercel Billing :** `BE1039899980` + `INIT42 (Nathan Remacle)` configurés le `07/12/2026` *(vérifier aussi côté Team si le plan Pro est sur une Team)*.
 - [ ] **Resend Billing :** basculer le paiement sur la carte pro Hello bank! (`****8453`) et renseigner `INIT42 (Nathan Remacle)` + `BE1039899980`.
-- [ ] **Archivage PDF justificatifs :** télécharger les factures PDF officielles (Cursor, Resend, Vercel, Google Workspace, Google One, Infomaniak, Xerius `111,50 €`, relevés mensuels Meta Ads).
+- [ ] **Archivage PDF justificatifs :** télécharger les factures PDF officielles (Cursor, Resend, Twilio, Vercel, Google Workspace, Google One, Infomaniak, Xerius `111,50 €`, relevés mensuels Meta Ads).
 - [ ] **Cotisations sociales Xerius 2026 :** ajouter les éventuelles cotisations payées en 2026 lors du bouclage final en janvier 2027.
 - [ ] **Clôture définitive T4 2026 (2–10 janvier 2027) :** exporter le relevé Odoo jusqu'au `31/12/2026` + factures décembre → calcul final Intervat `[03]..[71]` + dépôt/paiement avant le **25/01/2027**.

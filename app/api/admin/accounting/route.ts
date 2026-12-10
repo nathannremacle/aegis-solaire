@@ -9,6 +9,7 @@ import {
   ensureInvoiceForLeadPurchase,
   getUnifiedAccountingData,
 } from "@/lib/accounting/invoice-service"
+import { isOdooSyncConfigured, syncMissingInvoicesToOdoo } from "@/lib/accounting/odoo-sync"
 import { round2 } from "@/lib/accounting/belgian-tax-rules"
 import { isTestPartnerAccount } from "@/lib/admin/partner-purchases"
 
@@ -78,6 +79,9 @@ const actionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("sync_invoices"),
+  }),
+  z.object({
+    action: z.literal("sync_odoo"),
   }),
   z.object({
     action: z.literal("mark_peppol_sent"),
@@ -275,7 +279,22 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, synced, totalChecked: queue.length })
+    const odooSync = isOdooSyncConfigured()
+      ? await syncMissingInvoicesToOdoo().catch((err) => ({
+          configured: true,
+          checked: 0,
+          synced: 0,
+          peppolSent: 0,
+          errors: [{ invoiceNumber: "ALL", error: String(err?.message || err) }],
+        }))
+      : null
+
+    return NextResponse.json({ success: true, synced, totalChecked: queue.length, odooSync })
+  }
+
+  if (payload.action === "sync_odoo") {
+    const odooSync = await syncMissingInvoicesToOdoo()
+    return NextResponse.json({ success: true, ...odooSync })
   }
 
   if (payload.action === "mark_peppol_sent") {

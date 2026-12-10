@@ -14,6 +14,7 @@ import {
   type UnifiedInvoiceRecord,
 } from "@/lib/accounting/belgian-tax-rules"
 import { isPeppolLegalAddressConfigured } from "@/lib/accounting/ubl-peppol-generator"
+import { isOdooSyncConfigured, syncInvoiceToOdoo } from "@/lib/accounting/odoo-sync"
 import {
   computeLeadPurchaseFinancials,
   isTestPartnerAccount,
@@ -274,7 +275,13 @@ export async function ensureInvoiceForCreditOrder(orderId: string): Promise<{
     }
 
     let partner = await fetchPartnerBillingSnapshot(supabase, order.partner_id)
-    if (partner && !partner.vat_number) {
+    if (
+      partner &&
+      (!partner.vat_number ||
+        !partner.billing_street ||
+        !partner.billing_postal_code ||
+        !partner.billing_city)
+    ) {
       await enrichPartnerBceData(partner.id).catch(() => null)
       partner = await fetchPartnerBillingSnapshot(supabase, order.partner_id)
     }
@@ -358,9 +365,16 @@ export async function ensureInvoiceForCreditOrder(orderId: string): Promise<{
       }
     }
 
+    const unifiedInvoice = { ...inserted, source_kind: "credit_order" } as UnifiedInvoiceRecord
+    if (isOdooSyncConfigured()) {
+      await syncInvoiceToOdoo(unifiedInvoice).catch((err) =>
+        console.warn("[Accounting] Odoo auto-sync failed:", err)
+      )
+    }
+
     return {
       invoiceNumber: inserted.invoice_number,
-      invoice: { ...inserted, source_kind: "credit_order" } as UnifiedInvoiceRecord,
+      invoice: unifiedInvoice,
     }
   } catch (err) {
     console.warn("[Accounting] ensureInvoiceForCreditOrder fallback:", err)
@@ -417,7 +431,13 @@ export async function ensureInvoiceForLeadPurchase(params: {
     }
 
     let partner = await fetchPartnerBillingSnapshot(supabase, purchase.partner_id)
-    if (partner && !partner.vat_number) {
+    if (
+      partner &&
+      (!partner.vat_number ||
+        !partner.billing_street ||
+        !partner.billing_postal_code ||
+        !partner.billing_city)
+    ) {
       await enrichPartnerBceData(partner.id).catch(() => null)
       partner = await fetchPartnerBillingSnapshot(supabase, purchase.partner_id)
     }
@@ -487,9 +507,16 @@ export async function ensureInvoiceForLeadPurchase(params: {
       return { invoiceNumber: fallbackRef, invoice: null }
     }
 
+    const unifiedInvoice = { ...inserted, source_kind: "lead_direct" } as UnifiedInvoiceRecord
+    if (isOdooSyncConfigured()) {
+      await syncInvoiceToOdoo(unifiedInvoice).catch((err) =>
+        console.warn("[Accounting] Odoo auto-sync failed:", err)
+      )
+    }
+
     return {
       invoiceNumber: inserted.invoice_number,
-      invoice: { ...inserted, source_kind: "lead_direct" } as UnifiedInvoiceRecord,
+      invoice: unifiedInvoice,
     }
   } catch (err) {
     console.warn("[Accounting] ensureInvoiceForLeadPurchase fallback:", err)
