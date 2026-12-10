@@ -383,5 +383,42 @@ test("Confirmation e-mail B2C single_vetted reste strictement cohérente avec 1 
     ],
     externalRescertList: [],
   })
+  const exclMod = load("lib/prospect-exclusive-match-email.ts")
+  const exclSingle = exclMod.buildProspectExclusiveMatchEmail({
+    leadId: "lead-single-1",
+    firstName: "Kurt",
+    email: "kurt@exemple.be",
+    province: "namur",
+    city: "Sinsin",
+    estimatedPowerKwc: 5.3,
+    surfaceArea: 65,
+    contactPreference: "written_first",
+    allocationMode: "single_vetted",
+    partnerCompany: "Horizon-Energie",
+    partnerEmail: "jerome@horizon-energie.be",
+    partnerPhone: "+32474975705",
+    partnerRescertRef: "07909",
+    partnerCity: "Philippeville",
+  })
+  assert.ok(exclSingle.html.includes("1 partenaire RESCERT sélectionné pour vous"))
+  assert.ok(exclSingle.html.includes("interlocuteur unique"))
+  assert.equal(/2 propositions écartées/i.test(exclSingle.text), false)
+  assert.equal(/1 retenu sur 3/i.test(exclSingle.text), false)
+
+  const exclShared = exclMod.buildProspectExclusiveMatchEmail({
+    leadId: "lead-shared-1",
+    firstName: "Marie",
+    email: "marie@exemple.be",
+    province: "namur",
+    city: "Namur",
+    estimatedPowerKwc: 4.5,
+    surfaceArea: 40,
+    contactPreference: "written_first",
+    allocationMode: "shared_3",
+    partnerCompany: "Horizon-Energie",
+  })
+  assert.ok(exclShared.html.includes("1 partenaire RESCERT retenu sur 3"))
+  assert.ok(exclShared.text.includes("2 propositions écartées"))
+
   assert.equal(singleRes.registeredPartners[0].requiredCredits, 6)
 })

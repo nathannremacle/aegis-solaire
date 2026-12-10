@@ -33,6 +33,7 @@ export interface ProspectPartnerMatchPayload {
   surfaceArea?: number | null
   grd?: string | null
   contactPreference?: string | null
+  allocationMode?: string | null
   partnerId?: string | null
   partnerCompany: string
   partnerEmail?: string | null
@@ -43,6 +44,30 @@ export interface ProspectPartnerMatchPayload {
   slotIndex: number
   maxSlots: number
   supabase?: ReturnType<typeof createServiceRoleClient>
+}
+
+/**
+ * Extrait la préférence de contact et le mode d'allocation (shared_3 vs single_vetted)
+ * depuis la ligne lead ou son objet qualification_metadata.
+ */
+export function resolveLeadProspectPreferences(lead: {
+  contact_preference?: string | null
+  allocation_mode?: string | null
+  qualification_metadata?: unknown
+}): { contactPreference: string | null; allocationMode: string | null } {
+  const meta =
+    lead.qualification_metadata && typeof lead.qualification_metadata === "object"
+      ? (lead.qualification_metadata as Record<string, unknown>)
+      : null
+  const contactPreference =
+    (typeof lead.contact_preference === "string" && lead.contact_preference.trim()) ||
+    (typeof meta?.contactPreference === "string" && meta.contactPreference.trim()) ||
+    null
+  const allocationMode =
+    (typeof lead.allocation_mode === "string" && lead.allocation_mode.trim()) ||
+    (typeof meta?.allocation_mode === "string" && meta.allocation_mode.trim()) ||
+    null
+  return { contactPreference, allocationMode }
 }
 
 function sanitizePartnerEmail(email?: string | null): string | null {
@@ -359,6 +384,7 @@ export async function sendProspectPartnerMatchNotification(
           surfaceArea: payload.surfaceArea,
           grd: payload.grd,
           contactPreference: payload.contactPreference,
+          allocationMode: payload.allocationMode ?? null,
           partnerCompany: payload.partnerCompany,
           partnerEmail: payload.partnerEmail,
           partnerPhone: payload.partnerPhone,
@@ -401,8 +427,11 @@ export async function sendProspectPartnerMatchNotification(
           ? "Il respecte votre choix d'un 1er contact ecrit."
           : "Vous pouvez enregistrer son numero."
       const telDisplay = cleanPhone ? ` (${cleanPhone})` : ""
+      const isSingleVetted = payload.allocationMode === "single_vetted"
       const slotText = payload.isExclusive
-        ? "seul partenaire retenu sur 3"
+        ? isSingleVetted
+          ? "interlocuteur unique RESCERT"
+          : "seul partenaire retenu sur 3"
         : `finaliste ${safeSlot}/${safeMax}`
       const smsBody = `Aegis Solaire (${cityLabel}) : l'installateur certifie RESCERT ${payload.partnerCompany}${telDisplay} a ete retenu (${slotText}) sur votre dossier. ${contactHint}`
 

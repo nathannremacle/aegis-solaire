@@ -35,7 +35,10 @@ import { createRecurringLeadPayment, getMollieClient, getValidMollieMandate } fr
 import { fulfillPaidLeadDirectPurchase } from "@/lib/mollie-fulfillment"
 import { sendLeadAssignedEmail } from "@/lib/notify-installateur"
 import { sendAdminLeadSaleNotification, type LeadSaleBuyerSummary } from "@/lib/admin-sales-emails"
-import { sendProspectPartnerMatchNotification } from "@/lib/prospect-partner-match-notification"
+import {
+  resolveLeadProspectPreferences,
+  sendProspectPartnerMatchNotification,
+} from "@/lib/prospect-partner-match-notification"
 import { sendProspectReconfirmEmail } from "@/lib/prospect-reconfirm-email"
 import { sendProspectReferralEmail } from "@/lib/prospect-referral-email"
 import { getLeadImages, getPrimaryLeadImageItem } from "@/lib/lead-images"
@@ -3173,12 +3176,7 @@ export async function runAutoMatchForLead(leadId: string): Promise<AutoMatchResu
         const effectiveMaxSlots = wantsExclusiveB2C ? 1 : maxSlots
 
         if (lead.email || lead.phone) {
-          const contactPref =
-            lead.contact_preference ||
-            ((lead.qualification_metadata as Record<string, unknown> | null)?.contactPreference as
-              | string
-              | undefined) ||
-            null
+          const { contactPreference: contactPref, allocationMode } = resolveLeadProspectPreferences(lead)
 
           postBuyNotifications.push(
             sendProspectPartnerMatchNotification({
@@ -3193,6 +3191,7 @@ export async function runAutoMatchForLead(leadId: string): Promise<AutoMatchResu
               surfaceArea: Number(lead.surface_area) || null,
               grd: lead.grd,
               contactPreference: contactPref,
+              allocationMode,
               partnerId: partner.id,
               partnerCompany: partner.company_name || "Installateur RESCERT agréé",
               partnerEmail: partner.email,

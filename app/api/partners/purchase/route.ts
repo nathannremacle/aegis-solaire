@@ -6,7 +6,10 @@ import {
   sendAdminLeadSaleNotification,
   type LeadSaleBuyerSummary,
 } from "@/lib/admin-sales-emails"
-import { sendProspectPartnerMatchNotification } from "@/lib/prospect-partner-match-notification"
+import {
+  resolveLeadProspectPreferences,
+  sendProspectPartnerMatchNotification,
+} from "@/lib/prospect-partner-match-notification"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -117,7 +120,7 @@ export async function POST(request: Request) {
   const { data: lead } = await admin
     .from("leads")
     .select(
-      "id, first_name, last_name, email, phone, company, company_vat, province, postal_code, city, site_address, segment, max_slots, surface_type, surface_area, estimated_power_kwc, annual_electricity_bill, roof_material, project_timeline, lead_score, grd, contact_preference, project_details, message, qualification_metadata, created_at"
+      "id, first_name, last_name, email, phone, company, company_vat, province, postal_code, city, site_address, segment, max_slots, allocation_mode, surface_type, surface_area, estimated_power_kwc, annual_electricity_bill, roof_material, project_timeline, lead_score, grd, contact_preference, project_details, message, qualification_metadata, created_at"
     )
     .eq("id", leadId)
     .single()
@@ -210,12 +213,7 @@ export async function POST(request: Request) {
       ]
 
       if (shouldNotifyProspect) {
-        const contactPref =
-          (lead as { contact_preference?: string | null }).contact_preference ||
-          ((lead.qualification_metadata as Record<string, unknown> | null)?.contactPreference as
-            | string
-            | undefined) ||
-          null
+        const { contactPreference: contactPref, allocationMode } = resolveLeadProspectPreferences(lead)
 
         notificationTasks.push(
           sendProspectPartnerMatchNotification({
@@ -230,6 +228,7 @@ export async function POST(request: Request) {
             surfaceArea: lead.surface_area,
             grd: lead.grd,
             contactPreference: contactPref,
+            allocationMode,
             partnerId: partner.id,
             partnerCompany: partner.company_name || "Installateur agréé RESCERT",
             partnerEmail: partner.email,

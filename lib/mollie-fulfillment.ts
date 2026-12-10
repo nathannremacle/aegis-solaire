@@ -23,7 +23,10 @@ import {
   renderInstallerEmailShell,
 } from "@/lib/email-templates/installer-email-layout"
 import { getValidMollieMandate } from "@/lib/mollie"
-import { sendProspectPartnerMatchNotification } from "@/lib/prospect-partner-match-notification"
+import {
+  resolveLeadProspectPreferences,
+  sendProspectPartnerMatchNotification,
+} from "@/lib/prospect-partner-match-notification"
 import {
   ensureInvoiceForCreditOrder,
   ensureInvoiceForLeadPurchase,
@@ -291,7 +294,7 @@ export async function fulfillPaidLeadDirectPurchase(
   const { data: lead, error: leadErr } = await supabase
     .from("leads")
     .select(
-      "id, segment, marketplace_status, credit_cost, max_slots, province, city, postal_code, site_address, surface_type, surface_area, estimated_power_kwc, annual_electricity_bill, roof_material, project_timeline, lead_score, grd, project_details, message, contact_preference, first_name, last_name, email, phone, company, company_vat, qualification_metadata, created_at"
+      "id, segment, marketplace_status, credit_cost, max_slots, allocation_mode, province, city, postal_code, site_address, surface_type, surface_area, estimated_power_kwc, annual_electricity_bill, roof_material, project_timeline, lead_score, grd, project_details, message, contact_preference, first_name, last_name, email, phone, company, company_vat, qualification_metadata, created_at"
     )
     .eq("id", leadId)
     .single()
@@ -464,12 +467,7 @@ export async function fulfillPaidLeadDirectPurchase(
   }
 
   if (lead.email || lead.phone) {
-    const contactPref =
-      (lead as { contact_preference?: string | null }).contact_preference ||
-      ((lead.qualification_metadata as Record<string, unknown> | null)?.contactPreference as
-        | string
-        | undefined) ||
-      null
+    const { contactPreference: contactPref, allocationMode } = resolveLeadProspectPreferences(lead)
     const effectiveMaxForLead = isExclusiveBuyout || maxSlots <= 1 ? 1 : maxSlots
     const slotIndexForLead = isExclusiveBuyout ? 1 : Math.min(effectiveMaxForLead, currentTaken + 1)
 
@@ -485,6 +483,7 @@ export async function fulfillPaidLeadDirectPurchase(
       surfaceArea: lead.surface_area,
       grd: lead.grd,
       contactPreference: contactPref,
+      allocationMode,
       partnerId: partner.id,
       partnerCompany: partner.company_name || "Notre installateur partenaire RESCERT",
       partnerEmail: partner.email,

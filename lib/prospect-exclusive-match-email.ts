@@ -25,6 +25,7 @@ export interface ProspectExclusiveMatchPayload {
   surfaceArea?: number | null
   grd?: string | null
   contactPreference?: string | null
+  allocationMode?: string | null
   partnerCompany: string
   partnerEmail?: string | null
   partnerPhone?: string | null
@@ -183,6 +184,7 @@ export function buildProspectExclusiveMatchEmail(
       ? ` (${payload.partnerCity.trim()})`
       : ""
 
+  const isSingleVetted = payload.allocationMode === "single_vetted"
   const contactPref = resolveContactPreferenceCopy(payload.contactPreference)
   const escapedPartner = escapeEmailHtml(payload.partnerCompany)
   const escapedCity = escapeEmailHtml(cityLabel)
@@ -206,22 +208,29 @@ export function buildProspectExclusiveMatchEmail(
   )
   const mailtoHref = `mailto:contact@aegissolaire.com?subject=${mailtoSubject}`
 
-  const subject = `Votre projet solaire à ${cityLabel} — 1 partenaire RESCERT retenu sur 3 (sans engagement)`
-  const preheader = `Notre Cellule Technique a analysé 3 solutions locales sur ${cityLabel}, écarté 2 offres moins compétitives et retenu ${payload.partnerCompany} (RESCERT).`
+  const subject = isSingleVetted
+    ? `Votre partenaire RESCERT unique à ${cityLabel} — ${payload.partnerCompany} (sans engagement)`
+    : `Votre projet solaire à ${cityLabel} — 1 partenaire RESCERT retenu sur 3 (sans engagement)`
+  const preheader = isSingleVetted
+    ? `Conformément à votre choix d'un interlocuteur unique sur ${cityLabel}, notre Cellule Technique a sélectionné ${payload.partnerCompany} (RESCERT) avec barème juste €/kWc.`
+    : `Notre Cellule Technique a analysé 3 solutions locales sur ${cityLabel}, écarté 2 offres moins compétitives et retenu ${payload.partnerCompany} (RESCERT).`
 
-  const bodyHtml = `
-    <p style="margin: 16px 0 12px 0; font-size: 15px; line-height: 1.55; color: #142D42;">
-      Bonjour <strong>${escapeEmailHtml(rawName)}</strong>,
-    </p>
+  const introParagraphHtml = isSingleVetted
+    ? `Suite à votre demande sur <strong>${escapedCity}</strong> et conformément à votre choix d&apos;un <strong>interlocuteur unique</strong> (sans démarchage multiple), notre Cellule Technique a sélectionné l&apos;installateur certifié <strong>RESCERT</strong> le plus adapté et le plus compétitif de votre secteur pour étudier votre habitation.`
+    : `Suite à votre demande sur <strong>${escapedCity}</strong>, notre Cellule Technique a <strong>analysé et trié manuellement <span class="tabular" style="font-variant-numeric: tabular-nums;">3</span> solutions d'installateurs certifiés RESCERT</strong> de votre secteur afin de ne retenir que la plus avantageuse pour votre habitation.`
 
-    <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.55; color: #142D42;">
-      Suite à votre demande sur <strong>${escapedCity}</strong>, notre Cellule Technique a <strong>analysé et trié manuellement <span class="tabular" style="font-variant-numeric: tabular-nums;">3</span> solutions d'installateurs certifiés RESCERT</strong> de votre secteur afin de ne retenir que la plus avantageuse pour votre habitation.
-    </p>
-
-    <!-- Bloc résultat du tri comparatif manuel -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 14px; width: 100%; border-collapse: collapse;">
-      <tr>
-        <td style="padding: 14px 16px; background-color: #F0F5F8; border-left: 3px solid #1D5D45; border-radius: 0 6px 6px 0;">
+  const selectionCalloutHtml = isSingleVetted
+    ? `
+          <p style="margin: 0 0 8px 0; font-size: 13px; font-weight: bold; color: #1D5D45; line-height: 1.35;">
+            Pourquoi un seul interlocuteur reste au meilleur prix
+          </p>
+          <p style="margin: 0 0 8px 0; font-size: 14px; line-height: 1.5; color: #142D42;">
+            &bull; <strong>Zéro démarchage multiple, qualité vérifiée :</strong> comme souhaité, un seul installateur certifié <strong>RESCERT</strong> reçoit votre dossier &mdash; vous évitez les appels en cascade tout en bénéficiant d&apos;une sélection rigoureuse (matériel <strong>Tier-1</strong>, conformité <strong>RGIE</strong>, assurance décennale et santé BCE contrôlées).
+          </p>
+          <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #142D42;">
+            &bull; <strong>Tarif encadré par notre barème <span class="tabular" style="font-variant-numeric: tabular-nums;">2026</span> &mdash; ${escapedPartner} :</strong> même sans mise en concurrence directe, <strong>${escapedPartner}</strong> sait que notre Cellule Technique vérifie gratuitement son devis au &euro;/kWc face au barème du marché belge avant toute signature.
+          </p>`
+    : `
           <p style="margin: 0 0 8px 0; font-size: 13px; font-weight: bold; color: #1D5D45; line-height: 1.35;">
             Résultat de notre tri comparatif (<span class="tabular" style="font-variant-numeric: tabular-nums;">3</span> options étudiées &rarr; <span class="tabular" style="font-variant-numeric: tabular-nums;">1</span> retenue)
           </p>
@@ -230,18 +239,48 @@ export function buildProspectExclusiveMatchEmail(
           </p>
           <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #142D42;">
             &bull; <strong><span class="tabular" style="font-variant-numeric: tabular-nums;">1</span> seul partenaire retenu sur le volet — ${escapedPartner} :</strong> parmi les <span class="tabular" style="font-variant-numeric: tabular-nums;">3</span> profils comparés sur <strong>${escapedCity}</strong>, c'est l'installateur certifié <strong>RESCERT</strong> qui présente aujourd'hui le <strong>meilleur équilibre prix / qualité matériel / sérieux technique</strong> que nous connaissons dans votre région.
-          </p>
+          </p>`
+
+  const selectionSpecValue = isSingleVetted
+    ? `1 partenaire unique sélectionné à ${cityLabel} (selon votre choix)`
+    : `1 retenu sur 3 analysés à ${cityLabel} (2 offres écartées)`
+
+  const step1Html = isSingleVetted
+    ? `<strong>${escapedPartner}</strong> dispose déjà de votre dossier (<span class="tabular" style="font-variant-numeric: tabular-nums;">${escapeEmailHtml(kwcLabel)}</span>) et prendra contact avec vous ${contactPref.stepClauseHtml}. Conformément à votre choix, aucun autre installateur ne vous contactera.`
+    : `<strong>${escapedPartner}</strong> dispose déjà de votre dossier (<span class="tabular" style="font-variant-numeric: tabular-nums;">${escapeEmailHtml(kwcLabel)}</span>) et prendra contact avec vous ${contactPref.stepClauseHtml}. Vous évitez d'avoir à répéter votre projet à trois sociétés.`
+
+  const bodyHtml = `
+    <p style="margin: 16px 0 12px 0; font-size: 15px; line-height: 1.55; color: #142D42;">
+      Bonjour <strong>${escapeEmailHtml(rawName)}</strong>,
+    </p>
+
+    <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.55; color: #142D42;">
+      ${introParagraphHtml}
+    </p>
+
+    <!-- Bloc sélection & protection budget -->
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 14px; width: 100%; border-collapse: collapse;">
+      <tr>
+        <td style="padding: 14px 16px; background-color: #F0F5F8; border-left: 3px solid #1D5D45; border-radius: 0 6px 6px 0;">
+          ${selectionCalloutHtml}
         </td>
       </tr>
     </table>
 
     ${renderFiguresBox(
-      {
-        label: "Tri comparatif effectué",
-        value: "1 retenu sur 3",
-        sublabel: "2 options surcotées écartées",
-        width: "50%",
-      },
+      isSingleVetted
+        ? {
+            label: "Format choisi",
+            value: "1 interlocuteur unique",
+            sublabel: "Zéro démarchage multiple",
+            width: "50%",
+          }
+        : {
+            label: "Tri comparatif effectué",
+            value: "1 retenu sur 3",
+            sublabel: "2 options surcotées écartées",
+            width: "50%",
+          },
       {
         label: "Pré-dimensionnement",
         value: kwcLabel,
@@ -289,7 +328,7 @@ export function buildProspectExclusiveMatchEmail(
             { label: "Installateur retenu", value: `${payload.partnerCompany}${partnerCitySuffix}` },
             {
               label: "Sélection technique",
-              value: `1 retenu sur 3 analysés à ${cityLabel} (2 offres écartées)`,
+              value: selectionSpecValue,
             },
             {
               label: "Agrément & conformité",
@@ -321,7 +360,7 @@ export function buildProspectExclusiveMatchEmail(
             ${renderStepRow(
               "01",
               "Prise de contact sereine",
-              `<strong>${escapedPartner}</strong> dispose déjà de votre dossier (<span class="tabular" style="font-variant-numeric: tabular-nums;">${escapeEmailHtml(kwcLabel)}</span>) et prendra contact avec vous ${contactPref.stepClauseHtml}. Vous évitez d'avoir à répéter votre projet à trois sociétés.`
+              step1Html
             )}
             ${renderStepRow(
               "02",
@@ -371,11 +410,22 @@ export function buildProspectExclusiveMatchEmail(
     subject,
     preheader,
     reference: leadRefCode ? `Dossier #${leadRefCode}` : `Suivi · ${cityLabel}`,
-    context: "Tri comparatif terminé · Label RESCERT",
+    context: isSingleVetted
+      ? "Interlocuteur unique sélectionné · Label RESCERT"
+      : "Tri comparatif terminé · Label RESCERT",
     contextColor: "#1D5D45",
-    headline: "1 partenaire RESCERT retenu sur 3",
-    subtitle: `2 propositions moins compétitives écartées pour vous · Sélection : ${payload.partnerCompany}`,
-    statusPill: { text: "Tri effectué · Étude sans frais et sans engagement", tone: "success" },
+    headline: isSingleVetted
+      ? "1 partenaire RESCERT sélectionné pour vous"
+      : "1 partenaire RESCERT retenu sur 3",
+    subtitle: isSingleVetted
+      ? `Selon votre choix d'un devis unique · Sélection : ${payload.partnerCompany}`
+      : `2 propositions moins compétitives écartées pour vous · Sélection : ${payload.partnerCompany}`,
+    statusPill: {
+      text: isSingleVetted
+        ? "Interlocuteur unique · Étude sans frais et sans engagement"
+        : "Tri effectué · Étude sans frais et sans engagement",
+      tone: "success",
+    },
     bodyHtml,
     logoHref: baseUrl,
     footerNote:
@@ -390,11 +440,21 @@ export function buildProspectExclusiveMatchEmail(
   const text = [
     `Bonjour ${rawName},`,
     "",
-    `Suite à votre demande sur ${cityLabel}, notre Cellule Technique a analysé et trié manuellement 3 solutions d'installateurs certifiés RESCERT de votre secteur afin de ne retenir que la plus avantageuse pour votre habitation.`,
-    "",
-    "RÉSULTAT DE NOTRE TRI COMPARATIF (3 OPTIONS ÉTUDIÉES -> 1 RETENUE) :",
-    "- 2 propositions écartées d'avance pour vous protéger : nos analystes ont volontairement écarté deux sociétés de la zone dont les conditions n'étaient pas à la hauteur (tarifs 25 à 35 % plus chers à puissance égale, garanties plus faibles ou délais trop longs), afin de vous éviter 2 rendez-vous inutiles et hors de prix.",
-    `- 1 seul partenaire retenu sur le volet : ${payload.partnerCompany}${partnerCitySuffix} — l'installateur certifié RESCERT qui présente aujourd'hui le meilleur équilibre prix / qualité matériel / sérieux technique que nous connaissons sur ${cityLabel}.`,
+    ...(isSingleVetted
+      ? [
+          `Suite à votre demande sur ${cityLabel} et conformément à votre choix d'un interlocuteur unique (sans démarchage multiple), notre Cellule Technique a sélectionné l'installateur certifié RESCERT le plus adapté et le plus compétitif de votre secteur pour étudier votre habitation.`,
+          "",
+          "POURQUOI UN SEUL INTERLOCUTEUR RESTE AU MEILLEUR PRIX :",
+          "- Zéro démarchage multiple, qualité vérifiée : comme souhaité, un seul installateur certifié RESCERT reçoit votre dossier (matériel Tier-1, conformité RGIE, assurance décennale et santé BCE contrôlées).",
+          `- Tarif encadré par notre barème 2026 — ${payload.partnerCompany}${partnerCitySuffix} : même sans mise en concurrence directe, notre Cellule Technique vérifie gratuitement son devis au €/kWc face au barème du marché belge avant toute signature.`,
+        ]
+      : [
+          `Suite à votre demande sur ${cityLabel}, notre Cellule Technique a analysé et trié manuellement 3 solutions d'installateurs certifiés RESCERT de votre secteur afin de ne retenir que la plus avantageuse pour votre habitation.`,
+          "",
+          "RÉSULTAT DE NOTRE TRI COMPARATIF (3 OPTIONS ÉTUDIÉES -> 1 RETENUE) :",
+          "- 2 propositions écartées d'avance pour vous protéger : nos analystes ont volontairement écarté deux sociétés de la zone dont les conditions n'étaient pas à la hauteur (tarifs 25 à 35 % plus chers à puissance égale, garanties plus faibles ou délais trop longs), afin de vous éviter 2 rendez-vous inutiles et hors de prix.",
+          `- 1 seul partenaire retenu sur le volet : ${payload.partnerCompany}${partnerCitySuffix} — l'installateur certifié RESCERT qui présente aujourd'hui le meilleur équilibre prix / qualité matériel / sérieux technique que nous connaissons sur ${cityLabel}.`,
+        ]),
     "",
     "VOS GARANTIES AEGIS SOLAIRE (SANS ENGAGEMENT) :",
     "- Transparence sur notre rémunération : ce service de sélection est sans frais pour vous. Aegis Solaire est rémunéré uniquement par les installateurs agréés du réseau pour la mise en relation qualifiée — jamais par vous, et sans aucun surcoût ajouté à votre devis.",
@@ -403,7 +463,7 @@ export function buildProspectExclusiveMatchEmail(
     "",
     "RÉCAPITULATIF DE VOTRE DOSSIER :",
     `- Installateur retenu : ${payload.partnerCompany}${partnerCitySuffix}`,
-    `- Sélection technique : 1 retenu sur 3 analysés à ${cityLabel} (2 offres écartées)`,
+    `- Sélection technique : ${selectionSpecValue}`,
     `- Agrément : ${cleanRescert ? `Certifié RESCERT PV (${cleanRescert}) · Normes RGIE` : "Certifié RESCERT Photovoltaïque · Normes RGIE"}`,
     `- Zone d'intervention : ${locationDisplay}`,
     `- Pré-dimensionnement : ${kwcDetail}`,
@@ -413,7 +473,9 @@ export function buildProspectExclusiveMatchEmail(
     "- Étude & devis : Sans frais et sans engagement",
     "",
     "COMMENT SE DÉROULE LA SUITE ?",
-    `01. Prise de contact sereine : ${payload.partnerCompany} dispose déjà de votre dossier (${kwcLabel}) et vous contactera ${contactPref.stepClauseText}.`,
+    isSingleVetted
+      ? `01. Prise de contact sereine : ${payload.partnerCompany} dispose déjà de votre dossier (${kwcLabel}) et vous contactera ${contactPref.stepClauseText}. Conformément à votre choix, aucun autre installateur ne vous contactera.`
+      : `01. Prise de contact sereine : ${payload.partnerCompany} dispose déjà de votre dossier (${kwcLabel}) et vous contactera ${contactPref.stepClauseText}.`,
     "02. Étude technique & devis détaillé : vérification de votre toiture et remise d'une offre chiffrée transparente avec matériel et garanties.",
     "03. Décision sereine à votre rythme : vous examinez l'offre tranquillement chez vous, sans aucune obligation de signer. En cas de question ou de délai de réponse inhabituel, écrivez-nous simplement.",
     "",
