@@ -114,7 +114,9 @@ ${verifyUrl
       : ""
     }Prochaines étapes & protection de votre budget :
 ${isB2C
-      ? "- Mise en concurrence directe : jusqu'à 3 installateurs certifiés RESCERT locaux sont mis en compétition sur votre dossier. Sachant qu'ils sont comparés via Aegis Solaire, ils ajustent d'eux-mêmes leur marge commerciale dès le premier devis (en moyenne -18 % constatés en Wallonie)."
+      ? isSingleVetted
+        ? "- Sélection comparative RESCERT : votre demande est confiée à 1 seul installateur certifié RESCERT retenu parmi 3 profils comparés (zéro démarchage multiple), avec contrôle technique et barème juste €/kWc à votre disposition."
+        : "- Mise en concurrence directe : jusqu'à 3 installateurs certifiés RESCERT locaux sont mis en compétition sur votre dossier. Sachant qu'ils sont comparés via Aegis Solaire, ils ajustent d'eux-mêmes leur marge commerciale dès le premier devis (en moyenne -18 % constatés en Wallonie)."
       : "- Sélection comparative RESCERT : votre dossier technique est confié à l'opérateur tertiaire certifié RESCERT le plus compétitif sur votre cahier des charges (toiture, cabine HT, raccordement ORES/RESA) pour maximiser votre rentabilité."
     }
 - Zéro compromis sur la qualité : agrément RESCERT obligatoire, matériel Tier-1, assurance décennale et conformité RGIE / Synergrid C10/11 vérifiés.
@@ -145,7 +147,11 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
     {
       label: "Amortissement indicatif",
       value: roi,
-      sublabel: isB2C ? "3 devis mis en concurrence (-18 % moy.)" : "Sélection au meilleur rapport qualité/prix B2B",
+      sublabel: isB2C
+        ? isSingleVetted
+          ? "1 partenaire RESCERT retenu (tri sur 3 profils)"
+          : "3 devis mis en concurrence (-18 % moy.)"
+        : "Sélection au meilleur rapport qualité/prix B2B",
     }
   )}
 
@@ -160,7 +166,9 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
     {
       label: "Mécanisme de prix",
       value: isB2C
-        ? "Jusqu'à 3 installateurs RESCERT mis en concurrence directe (baisse des marges commerciales dès le 1er devis)"
+        ? isSingleVetted
+          ? "1 seul installateur RESCERT retenu après tri comparatif sur 3 profils locaux (zéro démarchage multiple)"
+          : "Jusqu'à 3 installateurs RESCERT mis en concurrence directe (baisse des marges commerciales dès le 1er devis)"
         : "Sélection comparative parmi nos installateurs RESCERT tertiaires pour retenir l'offre la plus compétitive",
     },
     {

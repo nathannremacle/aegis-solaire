@@ -134,13 +134,41 @@ export async function GET(
   const { data: lead, error } = await supabase
     .from("leads")
     .select(
-      "id, segment, province, city, postal_code, estimated_power_kwc, annual_bill_eur, estimated_savings, credit_cost, last_name, allocation_mode, roof_material"
+      "id, segment, province, city, postal_code, estimated_power_kwc, annual_bill_eur, estimated_savings, credit_cost, last_name, allocation_mode, max_slots, marketplace_status, roof_material"
     )
     .eq("id", id)
     .single()
 
   if (error || !lead) {
     return NextResponse.json({ error: "Lead introuvable" }, { status: 404 })
+  }
+
+  const { data: purchases } = await supabase
+    .from("lead_purchases")
+    .select("id, partners(is_test, company_name)")
+    .eq("lead_id", id)
+  const realTaken = (purchases || []).filter((r: any) => {
+    const pRel = Array.isArray(r.partners) ? r.partners[0] : r.partners
+    return !pRel?.is_test && !pRel?.company_name?.toLowerCase().includes("test")
+  }).length
+  const maxSlots =
+    typeof lead.max_slots === "number" && lead.max_slots > 0
+      ? lead.max_slots
+      : lead.allocation_mode === "single_vetted"
+        ? 1
+        : lead.segment === "B2B"
+          ? 2
+          : 3
+  if (lead.marketplace_status === "sold_out" || realTaken >= maxSlots) {
+    return NextResponse.json({
+      ok: true,
+      blockedReason: "sold_out",
+      leadId: id,
+      radiusKmUsed: 15,
+      requiredCredits: Number(lead.credit_cost) || calculateLeadCreditCost(lead as any),
+      registeredPartners: [],
+      externalRescertCandidates: [],
+    })
   }
 
   const result = await loadSniperMatchesForLead({ lead, supabase })
@@ -164,13 +192,39 @@ export async function POST(
   const { data: lead, error } = await supabase
     .from("leads")
     .select(
-      "id, segment, province, city, postal_code, estimated_power_kwc, annual_bill_eur, estimated_savings, credit_cost, last_name, allocation_mode"
+      "id, segment, province, city, postal_code, estimated_power_kwc, annual_bill_eur, estimated_savings, credit_cost, last_name, allocation_mode, max_slots, marketplace_status"
     )
     .eq("id", id)
     .single()
 
   if (error || !lead) {
     return NextResponse.json({ error: "Lead introuvable" }, { status: 404 })
+  }
+
+  const { data: purchases } = await supabase
+    .from("lead_purchases")
+    .select("id, partners(is_test, company_name)")
+    .eq("lead_id", id)
+  const realTaken = (purchases || []).filter((r: any) => {
+    const pRel = Array.isArray(r.partners) ? r.partners[0] : r.partners
+    return !pRel?.is_test && !pRel?.company_name?.toLowerCase().includes("test")
+  }).length
+  const maxSlots =
+    typeof lead.max_slots === "number" && lead.max_slots > 0
+      ? lead.max_slots
+      : lead.allocation_mode === "single_vetted"
+        ? 1
+        : lead.segment === "B2B"
+          ? 2
+          : 3
+  if (lead.marketplace_status === "sold_out" || realTaken >= maxSlots) {
+    return NextResponse.json(
+      {
+        error:
+          "Dossier clôturé (exclusivité ou quota maximal déjà atteint) : impossible d'envoyer un lien Express à un autre installateur.",
+      },
+      { status: 409 }
+    )
   }
 
   const cleanEmail = normalizeOptoutEmail(body?.recipientEmail)
@@ -244,10 +298,11 @@ export async function POST(
   }
 
   const requiredCredits = Number(lead.credit_cost) || calculateLeadCreditCost(lead as any)
+  const hasExplicitCreditCost = typeof lead.credit_cost === "number" && lead.credit_cost > 0
   const financials = calculateLeadComplementFinancials({
     segment: lead.segment === "B2B" ? "B2B" : "B2C",
     creditCost: requiredCredits,
-    exclusive: lead.allocation_mode === "single_vetted",
+    exclusive: !hasExplicitCreditCost && lead.allocation_mode === "single_vetted",
     availableCredits,
   })
   const hybridBreakdownLabel =

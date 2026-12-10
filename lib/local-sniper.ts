@@ -193,10 +193,11 @@ export function computeSniperMatchesForLead(params: {
     if (!coversProvince && (dist === null || dist > fallbackRadiusKm)) continue
 
     const availableCredits = Math.max(0, Number(p.credits) || 0)
+    const hasExplicitCreditCost = typeof lead.credit_cost === "number" && lead.credit_cost > 0
     const financials = calculateLeadComplementFinancials({
       segment: lead.segment === "B2B" ? "B2B" : "B2C",
       creditCost: requiredCredits,
-      exclusive: lead.allocation_mode === "single_vetted",
+      exclusive: !hasExplicitCreditCost && lead.allocation_mode === "single_vetted",
       availableCredits,
     })
 
@@ -278,10 +279,11 @@ export function computeSniperMatchesForLead(params: {
       const dist = lead.postal_code && cp ? estimateDistanceBetweenPostcodesKm(lead.postal_code, cp) : null
       if (dist === null || dist > radiusKm) continue
 
+      const hasExplicitCreditCost = typeof lead.credit_cost === "number" && lead.credit_cost > 0
       const financials = calculateLeadComplementFinancials({
         segment: lead.segment === "B2B" ? "B2B" : "B2C",
         creditCost: requiredCredits,
-        exclusive: lead.allocation_mode === "single_vetted",
+        exclusive: !hasExplicitCreditCost && lead.allocation_mode === "single_vetted",
         availableCredits: 0,
       })
       const companyName = String(

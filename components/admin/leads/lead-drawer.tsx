@@ -145,6 +145,8 @@ export type LeadDetail = {
   status: string
   marketplace_status?: string | null
   credit_cost?: number | null
+  max_slots?: number | null
+  allocation_mode?: string | null
   lead_score?: number | null
   installateur_id?: string | null
   wants_irve?: boolean
@@ -2940,6 +2942,9 @@ export function LeadDrawer({
             dispatchMode={dispatchMode}
             onDispatchModeChange={setDispatchMode}
             existingPurchases={lead.lead_purchases as any}
+            maxSlots={lead.max_slots ?? null}
+            allocationMode={lead.allocation_mode ?? null}
+            marketplaceStatus={effectiveMarketplaceStatus}
           />
 
           {/* Notes Internes Admin */}

@@ -18,7 +18,7 @@ export async function GET(
   // 1. Récupérer le lead
   const { data: lead, error: leadErr } = await supabase
     .from("leads")
-    .select("id, segment, marketplace_status, relance_wave, last_relance_at, created_at, province, city, postal_code, credit_cost")
+    .select("id, segment, marketplace_status, max_slots, allocation_mode, relance_wave, last_relance_at, created_at, province, city, postal_code, credit_cost")
     .eq("id", id)
     .single()
 
@@ -26,7 +26,14 @@ export async function GET(
     return NextResponse.json({ error: "Lead introuvable" }, { status: 404 })
   }
 
-  const maxSlots = lead.segment === "B2B" ? MAX_SLOTS_B2B : MAX_SLOTS_B2C
+  const maxSlots =
+    typeof lead.max_slots === "number" && lead.max_slots > 0
+      ? lead.max_slots
+      : lead.allocation_mode === "single_vetted"
+        ? 1
+        : lead.segment === "B2B"
+          ? MAX_SLOTS_B2B
+          : MAX_SLOTS_B2C
 
   // 2. Récupérer les achats réels (slots vendus, hors comptes de test DEV)
   const { data: purchases } = await supabase
@@ -96,6 +103,42 @@ export async function POST(
   }
 
   const { id } = await params
+  const supabase = createServiceRoleClient()
+  const { data: leadStatus } = await supabase
+    .from("leads")
+    .select("segment, marketplace_status, max_slots, allocation_mode")
+    .eq("id", id)
+    .maybeSingle()
+
+  if (leadStatus) {
+    const maxSlots =
+      typeof leadStatus.max_slots === "number" && leadStatus.max_slots > 0
+        ? leadStatus.max_slots
+        : leadStatus.allocation_mode === "single_vetted"
+          ? 1
+          : leadStatus.segment === "B2B"
+            ? MAX_SLOTS_B2B
+            : MAX_SLOTS_B2C
+    const { data: existingPurchases } = await supabase
+      .from("lead_purchases")
+      .select("id, partners(is_test, email)")
+      .eq("lead_id", id)
+    const realTaken = (existingPurchases || []).filter((p: any) => {
+      const partnerObj = Array.isArray(p.partners) ? p.partners[0] : p.partners
+      return !isDevTestPartner({ ...partnerObj, email: partnerObj?.email })
+    }).length
+
+    if (leadStatus.marketplace_status === "sold_out" || realTaken >= maxSlots) {
+      return NextResponse.json(
+        {
+          error:
+            "Dossier clôturé (exclusivité ou quota maximal déjà atteint) : relance impossible.",
+        },
+        { status: 409 }
+      )
+    }
+  }
+
   let waveNumber = 1
   let force = false
   let touchWave = false // Par défaut, un envoi ciblé manuel n'affecte jamais le cycle des vagues

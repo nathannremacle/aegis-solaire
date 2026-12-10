@@ -318,3 +318,70 @@ test("Sniper Local calcule la proximité < 15 km, masque ****** et détaille le 
   assert.equal(res.externalRescertCandidates[0].companyName, "Proche Ottignies Solaire")
   assert.ok((res.externalRescertCandidates[0].distanceKm ?? 99) < 15)
 })
+
+test("Géolocalisation 4 chiffres BE ne retourne jamais 0.0 km entre deux codes postaux distincts (5377 vs 5300/5380)", () => {
+  const load = createCachedLoader()
+  const geo = load("lib/belgium-postcodes-geo.ts")
+
+  const sameCp = geo.estimateDistanceBetweenPostcodesKm("5377", "5377")
+  const sinsinAndenne = geo.estimateDistanceBetweenPostcodesKm("5377", "5300")
+  const sinsinFernelmont = geo.estimateDistanceBetweenPostcodesKm("5377", "5380")
+  const liegeHerstal = geo.estimateDistanceBetweenPostcodesKm("4000", "4040")
+
+  assert.equal(sameCp, 2.5)
+  assert.ok(sinsinAndenne !== null && sinsinAndenne > 10, `5377<->5300=${sinsinAndenne}`)
+  assert.ok(sinsinFernelmont !== null && sinsinFernelmont > 15, `5377<->5380=${sinsinFernelmont}`)
+  assert.ok(liegeHerstal !== null && liegeHerstal > 1, `4000<->4040=${liegeHerstal}`)
+})
+
+test("Confirmation e-mail B2C single_vetted reste strictement cohérente avec 1 seul installateur et Sniper ne double pas 6 cr.", () => {
+  const load = createCachedLoader(
+    { "@/lib/supabase/admin": { createServiceRoleClient: () => ({}) } },
+    { PARTNER_NOTIFY_SECRET: "test-secret-v7", NEXT_PUBLIC_SITE_URL: "https://www.aegissolaire.com" }
+  )
+  const conf = load("lib/prospect-confirmation-email.ts")
+  const sniper = load("lib/local-sniper.ts")
+
+  const rendered = conf.buildProspectConfirmationEmail({
+    leadId: "lead-single-1",
+    firstName: "Kurt",
+    email: "kurt@exemple.be",
+    segment: "B2C",
+    province: "namur",
+    allocationMode: "single_vetted",
+    surfaceArea: 30,
+    estimatedSavings: 1400,
+    estimatedROIYears: 5.5,
+  })
+  assert.equal(/3 devis mis en concurrence/i.test(rendered.html), false)
+  assert.equal(/Jusqu'à 3 installateurs RESCERT mis en concurrence/i.test(rendered.html), false)
+  assert.ok(rendered.html.includes("1 seul installateur RESCERT retenu"))
+
+  const singleRes = sniper.computeSniperMatchesForLead({
+    lead: {
+      id: "lead-single-6",
+      segment: "B2C",
+      province: "namur",
+      city: "Sinsin",
+      postal_code: "5377",
+      estimated_power_kwc: 4.0,
+      credit_cost: 6,
+      last_name: "Test",
+      allocation_mode: "single_vetted",
+    },
+    registeredPartners: [
+      {
+        id: "p1",
+        company_name: "Namur PV",
+        email: "namur@example.be",
+        credits: 0,
+        segment: "ALL",
+        target_provinces: ["namur"],
+        is_test: false,
+        email_notifications_enabled: true,
+      },
+    ],
+    externalRescertList: [],
+  })
+  assert.equal(singleRes.registeredPartners[0].requiredCredits, 6)
+})

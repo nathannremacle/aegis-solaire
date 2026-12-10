@@ -1,7 +1,13 @@
+import belgiumPostcodesCoordsRaw from "@/lib/data/belgium-postcodes-coords.json"
+
 /**
- * Calcul géospatial rapide (Haversine) par préfixes postaux belges (Wallonie & Bruxelles)
- * pour le ciblage Sniper < 20 km des 784 installateurs RESCERT.
+ * Calcul géospatial rapide (Haversine) par codes postaux belges à 4 chiffres
+ * (1 147 codes postaux officiels GeoNames BE + fallback par préfixe à 2 chiffres)
+ * pour le ciblage Sniper des installateurs RESCERT.
  */
+
+const BELGIUM_POSTCODES_4D: Record<string, [number, number]> =
+  belgiumPostcodesCoordsRaw as unknown as Record<string, [number, number]>
 
 const BELGIUM_POSTAL_PREFIX_CENTROIDS: Record<string, [number, number]> = {
   "10": [50.8503, 4.3517], // Bruxelles Centre
@@ -42,12 +48,31 @@ const BELGIUM_POSTAL_PREFIX_CENTROIDS: Record<string, [number, number]> = {
   "79": [50.5620, 3.6480], // Péruwelz / Leuze
 }
 
-export function getBelgianPostalCentroid(postalCode?: string | null): [number, number] | null {
+function normalizeBelgianPostcode(postalCode?: string | null): string | null {
   if (!postalCode) return null
-  const clean = String(postalCode).trim()
-  if (!/^\d{4}$/.test(clean)) return null
+  const clean = String(postalCode).trim().replace(/^0(?=\d{4}$)/, "")
+  return /^\d{4}$/.test(clean) ? clean : null
+}
+
+function getBelgianPostalCentroidWithPrecision(
+  postalCode?: string | null
+): { coords: [number, number]; precision: "4digit" | "prefix2" } | null {
+  const clean = normalizeBelgianPostcode(postalCode)
+  if (!clean) return null
+  const exact = BELGIUM_POSTCODES_4D[clean]
+  if (exact) {
+    return { coords: exact, precision: "4digit" }
+  }
   const prefix2 = clean.slice(0, 2)
-  return BELGIUM_POSTAL_PREFIX_CENTROIDS[prefix2] ?? null
+  const fallback = BELGIUM_POSTAL_PREFIX_CENTROIDS[prefix2]
+  if (fallback) {
+    return { coords: fallback, precision: "prefix2" }
+  }
+  return null
+}
+
+export function getBelgianPostalCentroid(postalCode?: string | null): [number, number] | null {
+  return getBelgianPostalCentroidWithPrecision(postalCode)?.coords ?? null
 }
 
 export function computeHaversineKm(
@@ -71,9 +96,19 @@ export function estimateDistanceBetweenPostcodesKm(
   cpA?: string | null,
   cpB?: string | null
 ): number | null {
-  if (cpA && cpB && cpA.trim() === cpB.trim()) return 2.5
-  const cA = getBelgianPostalCentroid(cpA)
-  const cB = getBelgianPostalCentroid(cpB)
-  if (!cA || !cB) return null
-  return computeHaversineKm(cA, cB)
+  const cleanA = normalizeBelgianPostcode(cpA)
+  const cleanB = normalizeBelgianPostcode(cpB)
+  if (!cleanA || !cleanB) return null
+  if (cleanA === cleanB) return 2.5
+
+  const resA = getBelgianPostalCentroidWithPrecision(cleanA)
+  const resB = getBelgianPostalCentroidWithPrecision(cleanB)
+  if (!resA || !resB) return null
+
+  const km = computeHaversineKm(resA.coords, resB.coords)
+  if (km < 0.5) {
+    // Deux codes postaux distincts ayant des centroïdes quasi confondus (ou fallback 2 chiffres)
+    return resA.precision === "prefix2" || resB.precision === "prefix2" ? 7.5 : 2.5
+  }
+  return km
 }

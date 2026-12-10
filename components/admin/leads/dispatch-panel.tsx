@@ -51,6 +51,9 @@ export function DispatchPanel({
   dispatchMode,
   onDispatchModeChange,
   existingPurchases = [],
+  maxSlots: propMaxSlots,
+  allocationMode,
+  marketplaceStatus,
 }: {
   leadId?: string
   segment: "B2B" | "B2C" | string
@@ -71,10 +74,25 @@ export function DispatchPanel({
     updated_at?: string | null
     partners?: any
   }[]
+  maxSlots?: number | null
+  allocationMode?: string | null
+  marketplaceStatus?: string | null
 }) {
-  const maxSlots = segment === "B2B" ? 1 : 3
+  const isSingleVetted = allocationMode === "single_vetted"
+  const maxSlots =
+    typeof propMaxSlots === "number" && propMaxSlots > 0
+      ? propMaxSlots
+      : isSingleVetted
+        ? 1
+        : segment === "B2B"
+          ? 2
+          : 3
   const existingPartnerIds = new Set((existingPurchases || []).map((p) => p.partner_id))
-  const remainingSlots = Math.max(0, maxSlots - existingPurchases.length)
+  const isSoldOutLead =
+    marketplaceStatus === "sold_out" ||
+    existingPurchases.length >= maxSlots ||
+    (isSingleVetted && existingPurchases.length >= 1)
+  const remainingSlots = isSoldOutLead ? 0 : Math.max(0, maxSlots - existingPurchases.length)
 
   // Sélection manuelle des destinataires d'alerte e-mail (mode marketplace)
   const [selectedEmailPartnerIds, setSelectedEmailPartnerIds] = useState<string[]>([])
@@ -204,8 +222,8 @@ export function DispatchPanel({
   }, [partners, province])
 
   function toggleDirectPartner(id: string) {
-    if (existingPartnerIds.has(id)) return
-    if (segment === "B2B") {
+    if (isSoldOutLead || remainingSlots <= 0 || existingPartnerIds.has(id)) return
+    if (maxSlots <= 1) {
       onSelectionChange(selectedPartnerIds.includes(id) ? [] : [id])
     } else {
       if (selectedPartnerIds.includes(id)) {
@@ -418,12 +436,30 @@ export function DispatchPanel({
         </div>
       )}
 
+      {/* Avertissement exclusivité / quota atteint */}
+      {isSoldOutLead && (
+        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-foreground flex flex-col gap-1">
+          <span className="font-bold text-amber-800 dark:text-amber-300">
+            Dossier clôturé ({maxSlots <= 1 ? "Exclusivité client" : "Quota complet"})
+          </span>
+          <span className="text-[11px] text-muted-foreground leading-relaxed">
+            {isSingleVetted
+              ? "Ce client a choisi 1 seul installateur certifié (mode exclusif) et son dossier est déjà attribué. Pour respecter notre engagement e-mail envers le client, aucun autre installateur ne peut être sollicité via Teaser ou Sniper."
+              : "Toutes les places autorisées pour ce dossier ont été attribuées. Les relances Teaser et le Sniper Local sont verrouillés."}
+          </span>
+        </div>
+      )}
+
       {/* Coût d'acquisition officiel */}
       <div className="flex items-center justify-between border-t border-border pt-3 text-xs">
         <div>
           <Label className="text-muted-foreground block font-medium">Coût du dossier</Label>
           <span className="text-[10px] text-muted-foreground font-mono">
-            Value-Based · {segment === "B2B" ? "B2B (Max 2 ou Exclusif)" : "B2C résidentiel (Excl. 6–12 cr.)"}
+            Value-Based · {isSingleVetted
+              ? "B2C Exclusif client (single_vetted · 3× barème)"
+              : segment === "B2B"
+                ? "B2B (Max 2 ou Exclusif)"
+                : "B2C partagé (jusqu'à 3 · Excl. 6–12 cr.)"}
           </span>
         </div>
         <div className="flex items-center gap-1.5 font-mono">
@@ -578,7 +614,7 @@ export function DispatchPanel({
                       </span>
 
                       {/* Bouton d'envoi individuel rapide (1 clic, sans toucher aux vagues) */}
-                      {dispatchMode === "marketplace" && (
+                      {dispatchMode === "marketplace" && !isSoldOutLead && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -626,7 +662,7 @@ export function DispatchPanel({
             <Button
               type="button"
               onClick={handleSendTeaserEmails}
-              disabled={isSendingEmails || selectedEmailPartnerIds.length === 0}
+              disabled={isSoldOutLead || remainingSlots <= 0 || isSendingEmails || selectedEmailPartnerIds.length === 0}
               className="w-full h-9 gap-2 text-xs font-bold shadow-xs cursor-pointer"
             >
               {isSendingEmails ? (
@@ -648,7 +684,7 @@ export function DispatchPanel({
       </div>
 
       {/* 3. Sniper Local < 15 km & Speed-Dial GSM (complément hybride + externes RESCERT) */}
-      {leadId && remainingSlots > 0 && (
+      {leadId && !isSoldOutLead && remainingSlots > 0 && (
         <div className="border-t border-border pt-3 flex flex-col gap-2.5">
           <button
             type="button"
