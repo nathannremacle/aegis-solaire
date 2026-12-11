@@ -210,8 +210,8 @@ export async function recordCommunicationOptout(params: {
     console.warn("[communication-optout] audit_log warning:", err)
   }
 
-  // 3. Synchronisation directe sur partners si installateur inscrit
-  if (params.audience === "installer" && (params.partnerId || cleanEmail)) {
+  // 3. Synchronisation directe sur partners si installateur inscrit (y compris lors d'un STOP par téléphone uniquement)
+  if (params.audience === "installer" && (params.partnerId || cleanEmail || cleanPhone)) {
     const partnerUpdate: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
     }
@@ -223,13 +223,22 @@ export async function recordCommunicationOptout(params: {
       partnerUpdate.email_relances_enabled = false
     }
     try {
-      let query = supabase.from("partners").update(partnerUpdate)
       if (params.partnerId) {
-        query = query.eq("id", params.partnerId)
+        await supabase.from("partners").update(partnerUpdate).eq("id", params.partnerId)
       } else if (cleanEmail) {
-        query = query.ilike("email", cleanEmail)
+        await supabase.from("partners").update(partnerUpdate).ilike("email", cleanEmail)
+      } else if (cleanPhone) {
+        const { data: phonePartners } = await supabase
+          .from("partners")
+          .select("id, phone")
+          .not("phone", "is", null)
+        const matchingIds = (phonePartners || [])
+          .filter((p) => normalizeOptoutPhone(p.phone) === cleanPhone)
+          .map((p) => p.id)
+        if (matchingIds.length > 0) {
+          await supabase.from("partners").update(partnerUpdate).in("id", matchingIds)
+        }
       }
-      await query
     } catch (err) {
       console.warn("[communication-optout] partners sync warning:", err)
     }

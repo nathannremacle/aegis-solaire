@@ -8,7 +8,6 @@ import {
   doesSurfaceMatchPreference,
   getEffectivePartnerSegment,
   getPartnerNotificationMode,
-  normalizeBelgianPhoneToE164,
   OPTOUT_ALL_MARKER,
   OPTOUT_RELANCES_MARKER,
 } from "@/lib/partner-notification-prefs"
@@ -44,6 +43,7 @@ import { sendProspectReferralEmail } from "@/lib/prospect-referral-email"
 import { getLeadImages, getPrimaryLeadImageItem } from "@/lib/lead-images"
 import b2cOptoutEmails from "@/lib/data/b2c-optout-emails.json"
 import { loadGlobalEmailBlacklist, safeSendResendEmail } from "@/lib/email-blacklist"
+import { safeSendTransactionalSms } from "@/lib/twilio-sms"
 
 // ==============================================================================
 // 1. CONFIGURATION & CONSTANTES MÉTIER
@@ -1223,12 +1223,16 @@ export async function dispatchLeadWave(
       pendingSmsPromises.push(
         sendOptionalSmsUrgencyAlert({
           toPhone: partner.phone,
+          partnerId: partner.id,
+          partnerEmail: partner.email,
+          leadId: lead.id,
           city: lead.city || lead.province || "Wallonie",
           segment: lead.segment || "B2C",
           powerKwc: financials.estimatedPowerKwc,
           creditCost,
           expressUrl,
           muteSmsUrl: notifUrls.muteSmsUrl,
+          supabase,
         }).catch(() => undefined)
       )
     }
@@ -2904,42 +2908,35 @@ export async function recordCatchUpDispatches(
 
 async function sendOptionalSmsUrgencyAlert(params: {
   toPhone: string
+  partnerId?: string | null
+  partnerEmail?: string | null
+  leadId?: string | null
   city: string
   segment: string
   powerKwc: number
   creditCost: number
   expressUrl?: string
   muteSmsUrl?: string
+  supabase?: ReturnType<typeof createServiceRoleClient>
 }): Promise<void> {
-  const accountSid = process.env.TWILIO_ACCOUNT_SID
-  const authToken = process.env.TWILIO_AUTH_TOKEN
-  const fromNumber = process.env.TWILIO_FROM_NUMBER
-  if (!accountSid || !authToken || !fromNumber || !params.toPhone) return
-
-  const cleanPhone = normalizeBelgianPhoneToE164(params.toPhone)
-  if (!cleanPhone) return
+  if (!params.toPhone) return
 
   const kwcLabel = params.powerKwc > 0 ? `${params.powerKwc} kWc` : "PV"
   const actionPart = params.expressUrl ? ` Voir: ${params.expressUrl}` : " Consultez votre espace partenaire."
   const stopPart = params.muteSmsUrl ? ` | Stop SMS: ${params.muteSmsUrl}` : ""
   const body = `Aegis Solaire: Nouveau chantier ${params.segment} ${kwcLabel} a ${params.city} (${params.creditCost} cr.).${actionPart}${stopPart}`
-  const credentials = Buffer.from(`${accountSid}:${authToken}`).toString("base64")
 
-  await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        From: fromNumber,
-        To: cleanPhone,
-        Body: body,
-      }).toString(),
-    }
-  )
+  await safeSendTransactionalSms({
+    toPhone: params.toPhone,
+    body,
+    audience: "installer",
+    email: params.partnerEmail,
+    leadId: params.leadId,
+    partnerId: params.partnerId,
+    context: "wave1_urgency_alert",
+    includeStopLink: !params.muteSmsUrl,
+    supabase: params.supabase,
+  })
 }
 
 export interface AutoMatchResult {

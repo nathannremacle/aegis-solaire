@@ -1,9 +1,16 @@
-import crypto from "node:crypto"
 import { NextRequest, NextResponse } from "next/server"
+import { Resend } from "resend"
 import {
   normalizeOptoutPhone,
   recordCommunicationOptout,
 } from "@/lib/communication-optout"
+import { createServiceRoleClient } from "@/lib/supabase/admin"
+import { getAdminAlertRecipients } from "@/lib/notify-admin-lead"
+import {
+  buildTwimlXmlResponse,
+  escapeTwimlText,
+  validateTwilioSignature,
+} from "@/lib/twilio-webhook-auth"
 
 export const dynamic = "force-dynamic"
 
@@ -16,54 +23,9 @@ export function isInboundSmsStopKeyword(body: string | null | undefined): boolea
   return STOP_KEYWORD_REGEX.test(clean)
 }
 
-function validateTwilioSignature(
-  request: NextRequest,
-  params: Record<string, string>
-): boolean {
-  const authToken = (process.env.TWILIO_AUTH_TOKEN ?? "").trim()
-  const signature = request.headers.get("x-twilio-signature")
-  if (!authToken || !signature) {
-    // Si Twilio signature absente en local, on refuse uniquement si un token prod est exigé et un header bidon est envoyé
-    return !authToken
-  }
-
-  const proto = request.headers.get("x-forwarded-proto") || "https"
-  const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || ""
-  const urlObj = new URL(request.url)
-  const fullUrl = host ? `${proto}://${host}${urlObj.pathname}${urlObj.search}` : request.url
-
-  const sortedKeys = Object.keys(params).sort()
-  let dataToSign = fullUrl
-  for (const key of sortedKeys) {
-    dataToSign += key + params[key]
-  }
-
-  const expected = crypto
-    .createHmac("sha1", authToken)
-    .update(dataToSign, "utf8")
-    .digest("base64")
-
-  try {
-    const a = Buffer.from(expected, "utf8")
-    const b = Buffer.from(signature, "utf8")
-    if (a.length !== b.length) return false
-    return crypto.timingSafeEqual(a, b)
-  } catch {
-    return false
-  }
-}
-
-function twimlResponse(message?: string): NextResponse {
-  const body = message
-    ? `<?xml version="1.0" encoding="UTF-8"?><Response><Message>${message
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")}</Message></Response>`
-    : `<?xml version="1.0" encoding="UTF-8"?><Response></Response>`
-  return new NextResponse(body, {
-    status: 200,
-    headers: { "Content-Type": "text/xml; charset=utf-8" },
-  })
+function twimlResponse(message?: string): Response {
+  const inner = message ? `<Message>${escapeTwimlText(message)}</Message>` : ""
+  return buildTwimlXmlResponse(inner)
 }
 
 export async function POST(request: NextRequest) {
@@ -80,7 +42,9 @@ export async function POST(request: NextRequest) {
     }
 
     const fromRaw = params.From || ""
+    const toRaw = params.To || ""
     const bodyText = params.Body || ""
+    const messageSid = params.MessageSid || params.SmsSid || null
     const phoneE164 = normalizeOptoutPhone(fromRaw)
 
     if (phoneE164 && isInboundSmsStopKeyword(bodyText)) {
@@ -105,6 +69,55 @@ export async function POST(request: NextRequest) {
       return twimlResponse(
         "Aegis Solaire : vos notifications par SMS sont desactivees immediatement. Support : contact@aegissolaire.com"
       )
+    }
+
+    // Journaliser et relayer à l'équipe support toute réponse SMS non-STOP afin qu'aucune question ne soit perdue
+    const cleanBody = bodyText.trim()
+    if (cleanBody && (phoneE164 || fromRaw)) {
+      const senderDisplay = phoneE164 || fromRaw
+      try {
+        const supabase = createServiceRoleClient()
+        await supabase.from("audit_log").insert({
+          admin_email: "system@aegissolaire.com",
+          action: "TWILIO_INBOUND_SMS",
+          entity_type: "sms_inbound",
+          entity_id: senderDisplay,
+          details: {
+            from: senderDisplay,
+            to: toRaw || null,
+            message_sid: messageSid,
+            body: cleanBody.slice(0, 1000),
+          },
+        })
+      } catch {
+        // Non bloquant
+      }
+
+      const resendApiKey = (process.env.RESEND_API_KEY ?? "").trim()
+      if (resendApiKey) {
+        try {
+          const resend = new Resend(resendApiKey)
+          const fromEmail = process.env.RESEND_FROM_EMAIL ?? "contact@aegissolaire.com"
+          await resend.emails.send({
+            from: `Aegis Solaire — Relais SMS <${fromEmail}>`,
+            to: getAdminAlertRecipients(),
+            subject: `[SMS entrant] Réponse reçue de ${senderDisplay}`,
+            text: [
+              `Un SMS entrant a été reçu sur ${toRaw || "le numéro Twilio Aegis Solaire"}.`,
+              "",
+              `Expéditeur : ${senderDisplay}`,
+              messageSid ? `MessageSid : ${messageSid}` : "",
+              "",
+              "Message :",
+              cleanBody,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          })
+        } catch {
+          // Non bloquant
+        }
+      }
     }
 
     return twimlResponse()
