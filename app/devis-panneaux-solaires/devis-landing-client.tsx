@@ -112,6 +112,14 @@ const AD_HOOK_LINES: Record<string, string> = {
     "Ne signez jamais un acompte sans comparer 3 offres RESCERT : Aegis Solaire défend votre budget et contrôle gratuitement votre devis avant signature — 1er contact écrit, arrêt en 1 clic.",
   V7_AD5_BATTERIE_10KWH_4X5:
     "Panneaux (5,3 kWc) + batterie 10 kWh dès ~7 600 € TTC (jusqu'à 1 850 € d'écart) : 3 installateurs RESCERT mis en concurrence sur matériel Tier-1 — 100 % gratuit, 1er contact écrit.",
+  V8_AD1_DEVIS_CLOSEUP_5340_4X5:
+    "Mêmes 12 panneaux Tier-1 (5 kWc, TVA 6 % & RGIE inclus) : dès ~5 340 € TTC au lieu de 6 790 € en mettant jusqu'à 3 installateurs RESCERT en concurrence (-1 450 € sans compromis qualité).",
+  V8_AD2_NOTE_IPHONE_5340_4X5:
+    "Ne signez jamais un acompte avant d'avoir comparé 3 offres RESCERT : Aegis Solaire défend votre budget (-18 % en moyenne) et contrôle gratuitement votre devis — 0 centre d'appels, 1er contact écrit.",
+  V8_AD3_FACTURE_BATTERIE_4X5:
+    "Facture d'électricité lourde ? Pack 12 panneaux Tier-1 (5,3 kWc) + batterie 10 kWh dès ~7 600 € TTC au lieu de 9 450 € (-1 850 €) via 3 installateurs RESCERT comparés — 100 % gratuit.",
+  V8_AD4_CAROUSEL_BXL_BRUGEL_1X1:
+    "Bruxelles (1000–1299) : l'agrément RESCERT est obligatoire depuis janv. 2026 pour conserver vos ~6 800 € de Certificats Verts Brugel. Comparez 3 installateurs RESCERT bruxellois vérifiés.",
   ASTUCE_PROPRIETAIRE:
     "L'astuce entre propriétaires : en mettant jusqu'à 3 installateurs RESCERT en concurrence sur un cahier des charges Tier-1 identique, ils réduisent leur marge dès le 1er devis (-18 % en moyenne, jusqu'à 1 850 € d'écart).",
 }
@@ -258,6 +266,54 @@ const AD_H1_BY_CONTENT: Record<string, { lead: React.ReactNode; accent: React.Re
     accent: (
       <>
         jusqu&apos;à <span className="font-mono tabular-nums">1&nbsp;850&nbsp;€</span> d&apos;écart comparés.
+      </>
+    ),
+  },
+  V8_AD1_DEVIS_CLOSEUP_5340_4X5: {
+    lead: (
+      <>
+        <span className="font-mono tabular-nums">5&nbsp;340&nbsp;€</span> au lieu de <span className="font-mono tabular-nums">6&nbsp;790&nbsp;€</span> (<span className="font-mono tabular-nums">5&nbsp;kWc</span>)&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        comparez jusqu&apos;à <span className="font-mono tabular-nums">3</span> offres RESCERT en <span className="font-mono tabular-nums">45&nbsp;s</span>.
+      </>
+    ),
+  },
+  V8_AD2_NOTE_IPHONE_5340_4X5: {
+    lead: (
+      <>
+        Avant de signer un acompte&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        comparez <span className="font-mono tabular-nums">3</span> devis RESCERT (<span className="font-mono tabular-nums">-1&nbsp;450&nbsp;€</span> en moyenne).
+      </>
+    ),
+  },
+  V8_AD3_FACTURE_BATTERIE_4X5: {
+    lead: (
+      <>
+        Solaire + batterie <span className="font-mono tabular-nums">10&nbsp;kWh</span> dès <span className="font-mono tabular-nums">~7&nbsp;600&nbsp;€</span>&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        jusqu&apos;à <span className="font-mono tabular-nums">1&nbsp;850&nbsp;€</span> économisés entre <span className="font-mono tabular-nums">3</span> offres RESCERT.
+      </>
+    ),
+  },
+  V8_AD4_CAROUSEL_BXL_BRUGEL_1X1: {
+    lead: (
+      <>
+        Bruxelles (<span className="font-mono tabular-nums">1000–1299</span>) · <span className="font-mono tabular-nums">~6&nbsp;800&nbsp;€</span> de CV&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        comparez <span className="font-mono tabular-nums">3</span> installateurs RESCERT vérifiés.
       </>
     ),
   },

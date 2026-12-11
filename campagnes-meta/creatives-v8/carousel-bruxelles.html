@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="fr-BE">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAROUSEL_BRUXELLES_BRUGEL_6800 — 5 Slides (1080x1080)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #1A1A1D;
+      padding: 48px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 64px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .slide-wrapper-label {
+      color: #A1A1AA;
+      font-size: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-bottom: -44px;
+      letter-spacing: 0.5px;
+    }
+
+    .slide {
+      width: 1080px;
+      height: 1080px;
+      position: relative;
+      overflow: hidden;
+      background-color: #F6F3EC;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      color: #141413;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #slide-1 { background: #2C3036; }
+    #slide-1 .bg-photo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+    #slide-1 .natural-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(15, 16, 18, 0.32) 0%,
+        rgba(15, 16, 18, 0.0) 36%,
+        rgba(15, 16, 18, 0.05) 68%,
+        rgba(15, 16, 18, 0.58) 100%
+      );
+    }
+    #slide-1 .s1-content {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      padding: 58px 56px 52px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .native-tag {
+      background: rgba(255, 255, 255, 0.94);
+      color: #141413;
+      font-size: 32px;
+      font-weight: 700;
+      padding: 14px 26px;
+      border-radius: 12px;
+      letter-spacing: -0.5px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+    }
+    .s1-bottom {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 20px;
+    }
+    .native-headline-box {
+      background: rgba(20, 20, 19, 0.88);
+      color: #FFFFFF;
+      font-size: 50px;
+      line-height: 1.18;
+      font-weight: 800;
+      padding: 26px 32px;
+      border-radius: 14px;
+      letter-spacing: -1px;
+      max-width: 940px;
+    }
+    .native-headline-box .accent-yellow { color: #FDE047; }
+    .s1-swipe {
+      background: rgba(255, 255, 255, 0.94);
+      color: #141413;
+      font-size: 27px;
+      font-weight: 600;
+      padding: 12px 24px;
+      border-radius: 10px;
+    }
+
+    .ed-pad {
+      padding: 64px 72px 58px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .ed-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 22px;
+      border-bottom: 2px solid #141413;
+      margin-bottom: 48px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #3F3F3C;
+    }
+    .ed-title {
+      font-size: 58px;
+      line-height: 1.1;
+      font-weight: 800;
+      letter-spacing: -1.6px;
+      color: #141413;
+      margin-bottom: 36px;
+    }
+    .ed-lead {
+      font-size: 34px;
+      line-height: 1.4;
+      color: #292926;
+      margin-bottom: 34px;
+      letter-spacing: -0.3px;
+    }
+    .ed-lead strong { color: #141413; }
+    .ed-footer {
+      margin-top: auto;
+      padding-top: 24px;
+      border-top: 1px solid #CFC9BC;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 25px;
+      font-weight: 600;
+      color: #3F3F3C;
+    }
+
+    .alert-strip {
+      border-left: 8px solid #B91C1C;
+      background: rgba(185, 28, 28, 0.08);
+      padding: 32px 36px;
+      margin-top: 10px;
+    }
+    .alert-strip-kicker {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 21px;
+      font-weight: 700;
+      color: #991B1B;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .alert-strip-text {
+      font-size: 42px;
+      line-height: 1.2;
+      font-weight: 800;
+      color: #7F1D1D;
+      letter-spacing: -0.8px;
+    }
+    .marker-yellow {
+      background: rgba(250, 204, 21, 0.45);
+      padding: 2px 8px;
+    }
+
+    .ledger {
+      width: 100%;
+      border-top: 2px solid #141413;
+      margin-top: 8px;
+    }
+    .ledger-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 28px 0;
+      border-bottom: 1px solid #CBC5B8;
+    }
+    .ledger-label {
+      font-size: 31px;
+      font-weight: 600;
+      color: #141413;
+    }
+    .ledger-sub {
+      display: block;
+      font-size: 23px;
+      font-weight: 400;
+      color: #575651;
+      margin-top: 4px;
+    }
+    .ledger-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 42px;
+      font-weight: 800;
+      white-space: nowrap;
+      padding: 6px 14px;
+    }
+    .val-cv {
+      background: rgba(22, 163, 74, 0.16);
+      color: #14532D;
+    }
+    .val-bad {
+      color: #7F1D1D;
+      text-decoration: line-through;
+      text-decoration-color: #B91C1C;
+      text-decoration-thickness: 4px;
+    }
+    .val-good {
+      color: #14532D;
+      border: 3.5px solid #15803D;
+      border-radius: 50px;
+    }
+    .s3-takeaway {
+      margin-top: 32px;
+      font-size: 30px;
+      line-height: 1.38;
+      font-weight: 700;
+      color: #141413;
+    }
+
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      margin-top: 4px;
+    }
+    .step-item {
+      display: flex;
+      gap: 32px;
+      padding: 30px 0;
+      border-bottom: 1px solid #CBC5B8;
+      align-items: flex-start;
+    }
+    .step-item:last-child { border-bottom: none; }
+    .step-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 38px;
+      font-weight: 800;
+      color: #15803D;
+      line-height: 1.1;
+      min-width: 64px;
+    }
+    .step-text {
+      font-size: 31px;
+      line-height: 1.36;
+      color: #1F1F1D;
+    }
+    .step-text strong { color: #141413; }
+
+    .sim-box {
+      border: 2px solid #141413;
+      background: #FFFFFF;
+      padding: 34px 36px;
+      margin-top: 6px;
+    }
+    .sim-q {
+      font-size: 28px;
+      font-weight: 700;
+      color: #141413;
+      margin-bottom: 24px;
+    }
+    .sim-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .sim-btn {
+      border: 1.5px solid #A8A29E;
+      padding: 18px 20px;
+      font-size: 26px;
+      font-weight: 600;
+      color: #1C1917;
+      background: #FAF9F6;
+      text-align: center;
+    }
+    .sim-btn.active {
+      border: 2.5px solid #141413;
+      background: rgba(250, 204, 21, 0.35);
+      font-weight: 800;
+    }
+    .sim-btn-full { grid-column: span 2; }
+    .cta-line {
+      margin-top: 30px;
+      font-size: 29px;
+      font-weight: 700;
+      color: #141413;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="slide-wrapper-label">SLIDE 1 / 5 — #slide-1 (1080×1080) — Placez slide1-bruxelles-nb3.png dans le même dossier</div>
+  <section class="slide" id="slide-1">
+    <img class="bg-photo" src="./slide1-bruxelles-nb3.jpg" alt="Toitures bruxelloises hiver avec panneaux solaires" />
+    <div class="natural-scrim"></div>
+    <div class="s1-content">
+      <div class="native-tag">Propriétaire à Bruxelles (1000–1299) ?</div>
+      <div class="s1-bottom">
+        <div class="native-headline-box" style="font-size: 46px;">
+          Cette ligne manquante sur un devis solaire peut vous faire perdre <span class="accent-yellow" style="white-space: nowrap;">~6 800&nbsp;€</span>.
+        </div>
+        <div class="s1-swipe">Règle BRUGEL en vigueur depuis 2026 · Glisser →</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="slide-wrapper-label">SLIDE 2 / 5 — #slide-2 (1080×1080)</div>
+  <section class="slide" id="slide-2">
+    <div class="ed-pad">
+      <div class="ed-top">
+        <span>Bruxelles (1000–1299) · Règle BRUGEL</span>
+        <span>02 / 05</span>
+      </div>
+      <h2 class="ed-title">Depuis janvier 2026, BRUGEL ne laisse plus rien passer.</h2>
+      <p class="ed-lead">
+        Pour toucher vos Certificats Verts sur le réseau Sibelga (<strong>2,055 CV/MWh</strong> jusqu’à 5 kWc, soit <span class="marker-yellow">~6 800 € sur 10 ans</span>), votre installateur <strong>doit obligatoirement détenir l’agrément RESCERT valide</strong>.
+      </p>
+      <div class="alert-strip">
+        <div class="alert-strip-kicker">Point de vigilance critique</div>
+        <div class="alert-strip-text">Installateur non agréé RESCERT = 0 € de Certificats Verts.</div>
+      </div>
+      <div class="ed-footer">
+        <span>Aegis Solaire · Information indépendante</span>
+        <span>Voir les vrais chiffres 2026 →</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="slide-wrapper-label">SLIDE 3 / 5 — #slide-3 (1080×1080)</div>
+  <section class="slide" id="slide-3">
+    <div class="ed-pad">
+      <div class="ed-top">
+        <span>Calcul réel Bruxelles · 5 kWc Tier-1</span>
+        <span>03 / 05</span>
+      </div>
+      <h2 class="ed-title">Ce qui est en jeu sur votre toit bruxellois :</h2>
+
+      <div class="ledger">
+        <div class="ledger-row">
+          <div class="ledger-label">
+            Certificats Verts BRUGEL (10 ans)
+            <span class="ledger-sub">2,055 CV/MWh · en plus des économies Sibelga</span>
+          </div>
+          <div class="ledger-val val-cv">~6 800 €</div>
+        </div>
+        <div class="ledger-row">
+          <div class="ledger-label">
+            1er devis commercial isolé (5 kWc)
+            <span class="ledger-sub">12 panneaux Tier-1 · Pose + RGIE + TVA 6 %</span>
+          </div>
+          <div class="ledger-val val-bad">6 790 €</div>
+        </div>
+        <div class="ledger-row">
+          <div class="ledger-label">
+            Offre RESCERT mise en concurrence
+            <span class="ledger-sub">Même matériel Tier-1 · -1 450 € en moyenne</span>
+          </div>
+          <div class="ledger-val val-good">5 340 €</div>
+        </div>
+      </div>
+
+      <p class="s3-takeaway">
+        À Bruxelles, exiger l’agrément RESCERT et mettre 3 offres en concurrence protège votre budget deux fois.
+      </p>
+
+      <div class="ed-footer">
+        <span>Barème réel Belgique 2026 (maison &gt; 10 ans)</span>
+        <span>Comment vous protéger →</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="slide-wrapper-label">SLIDE 4 / 5 — #slide-4 (1080×1080)</div>
+  <section class="slide" id="slide-4">
+    <div class="ed-pad">
+      <div class="ed-top">
+        <span>Allié protecteur indépendant</span>
+        <span>04 / 05</span>
+      </div>
+      <h2 class="ed-title">Comment Aegis Solaire sécurise votre dossier :</h2>
+
+      <div class="step-list">
+        <div class="step-item">
+          <div class="step-num">01</div>
+          <div class="step-text">
+            <strong>Agrément RESCERT vérifié</strong> sur chacun des 3 installateurs mis en concurrence : vos ~6 800 € de Certificats Verts BRUGEL sont protégés.
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">02</div>
+          <div class="step-text">
+            <strong>Cahier des charges Tier-1 + RGIE identique</strong> : les installateurs réduisent eux-mêmes leur marge (-18 % constatés en moyenne, zéro low-cost).
+          </div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">03</div>
+          <div class="step-text">
+            <strong>Contrôle gratuit de votre devis avant acompte.</strong> 100 % gratuit, 0 centre d’appels, 1er contact écrit respecté, arrêt en 1 clic.
+          </div>
+        </div>
+      </div>
+
+      <div class="ed-footer">
+        <span>Bruxelles-Capitale (1000–1299)</span>
+        <span>Estimer en 45 s →</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="slide-wrapper-label">SLIDE 5 / 5 — #slide-5 (1080×1080)</div>
+  <section class="slide" id="slide-5">
+    <div class="ed-pad">
+      <div class="ed-top">
+        <span>Simulateur rapide · 45 secondes</span>
+        <span>05 / 05</span>
+      </div>
+      <h2 class="ed-title">Vérifiez votre tarif RESCERT à Bruxelles en 45 s.</h2>
+
+      <div class="sim-box">
+        <div class="sim-q">Étape 1 : Combien payez-vous d’électricité par mois (environ) ?</div>
+        <div class="sim-options">
+          <div class="sim-btn">Moins de 85 € / mois</div>
+          <div class="sim-btn">85 – 115 € / mois</div>
+          <div class="sim-btn active">115 – 145 € / mois</div>
+          <div class="sim-btn">145 – 175 € / mois</div>
+          <div class="sim-btn sim-btn-full">Plus de 175 € / mois</div>
+        </div>
+      </div>
+
+      <p class="cta-line">
+        Pas besoin de connaître vos kWh · Max 3 offres RESCERT écrites · 100 % gratuit ↓
+      </p>
+
+      <div class="ed-footer">
+        <span>Aegis Solaire · 0 centre d’appels · Arrêt 1 clic</span>
+        <span>Cliquer ci-dessous ↓</span>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

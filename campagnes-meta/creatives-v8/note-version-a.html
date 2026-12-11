@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr-BE">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UI_NOTE_IPHONE_ACOMPTE — Version A (1080x1350)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #141416;
+      display: flex;
+      justify-content: center;
+      padding: 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas {
+      width: 1080px;
+      height: 1350px;
+      background-color: #FCFBF7;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+      color: #1C1C1E;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ios-status {
+      height: 78px;
+      padding: 26px 56px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 29px;
+      font-weight: 600;
+      letter-spacing: -0.4px;
+      color: #1C1C1E;
+    }
+    .ios-icons {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .notes-nav {
+      height: 82px;
+      padding: 10px 44px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #D99B00;
+      font-size: 32px;
+      font-weight: 400;
+    }
+    .nav-back {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 34px;
+    }
+
+    .timestamp {
+      text-align: center;
+      font-size: 23px;
+      color: #8E8E93;
+      margin-top: 6px;
+      margin-bottom: 26px;
+      letter-spacing: -0.2px;
+    }
+
+    .note-body {
+      padding: 0 64px 36px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    h1 {
+      font-size: 46px;
+      line-height: 1.16;
+      font-weight: 700;
+      letter-spacing: -1px;
+      color: #111113;
+      margin-bottom: 26px;
+    }
+
+    p {
+      font-size: 30px;
+      line-height: 1.4;
+      color: #242426;
+      margin-bottom: 22px;
+      letter-spacing: -0.25px;
+    }
+
+    .highlight-yellow {
+      background: rgba(255, 214, 10, 0.34);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      color: #111113;
+    }
+
+    .compare-block {
+      border-left: 5px solid #D99B00;
+      padding: 12px 0 12px 28px;
+      margin: 4px 0 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .compare-line {
+      font-size: 30px;
+      line-height: 1.35;
+      color: #1C1C1E;
+    }
+    .strike {
+      text-decoration: line-through;
+      text-decoration-color: #C62828;
+      text-decoration-thickness: 3px;
+      color: #6E6E73;
+      font-weight: 600;
+    }
+    .good-price {
+      background: rgba(52, 199, 89, 0.22);
+      color: #14532D;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 6px;
+    }
+
+    .checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin: 4px 0 24px;
+    }
+    .checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      font-size: 29px;
+      line-height: 1.34;
+      color: #1C1C1E;
+    }
+    .check-circle {
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      border-radius: 50%;
+      background: #E0A500;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    .bottom-note {
+      margin-top: auto;
+      padding-top: 20px;
+      border-top: 1px solid #E5E5EA;
+      font-size: 26px;
+      line-height: 1.4;
+      color: #55555A;
+    }
+    .bottom-note strong {
+      color: #111113;
+    }
+    .ios-home-bar {
+      width: 340px;
+      height: 10px;
+      background: #1C1C1E;
+      border-radius: 100px;
+      margin: 18px auto 16px;
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas">
+    <div class="ios-status">
+      <span>20:42</span>
+      <div class="ios-icons">
+        <svg width="34" height="24" viewBox="0 0 34 24" fill="currentColor">
+          <rect x="0" y="15" width="6" height="9" rx="1.5"/>
+          <rect x="9" y="11" width="6" height="13" rx="1.5"/>
+          <rect x="18" y="6" width="6" height="18" rx="1.5"/>
+          <rect x="27" y="1" width="6" height="23" rx="1.5"/>
+        </svg>
+        <svg width="32" height="24" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+          <path d="M3 9C10 2.5 22 2.5 29 9"/>
+          <path d="M8 14.5C12.5 10.5 19.5 10.5 24 14.5"/>
+          <circle cx="16" cy="20" r="2.2" fill="currentColor" stroke="none"/>
+        </svg>
+        <svg width="50" height="24" viewBox="0 0 50 24" fill="none">
+          <rect x="1.5" y="2" width="42" height="20" rx="5.5" stroke="#1C1C1E" stroke-width="2.5"/>
+          <rect x="5" y="5.5" width="27" height="13" rx="2.5" fill="#1C1C1E"/>
+          <path d="M46 8.5V15.5" stroke="#1C1C1E" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="notes-nav">
+      <div class="nav-back">
+        <svg width="24" height="36" viewBox="0 0 24 36" fill="none" stroke="#D99B00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 4L6 18L18 32"/>
+        </svg>
+        <span>Notes</span>
+      </div>
+      <div class="nav-actions">
+        <svg width="32" height="34" viewBox="0 0 32 34" fill="none" stroke="#D99B00" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 22V4M16 4L9 11M16 4L23 11"/>
+          <path d="M6 15V29C6 30.6 7.4 32 9 32H23C24.6 32 26 30.6 26 29V15"/>
+        </svg>
+        <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#D99B00" stroke-width="2.6">
+          <circle cx="17" cy="17" r="14"/>
+          <circle cx="11.5" cy="17" r="1.6" fill="#D99B00"/>
+          <circle cx="17" cy="17" r="1.6" fill="#D99B00"/>
+          <circle cx="22.5" cy="17" r="1.6" fill="#D99B00"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="timestamp">11 décembre 2026 à 20:38</div>
+
+    <div class="note-body">
+      <h1>Ce qu’il faut vérifier avant de signer un devis solaire en décembre</h1>
+
+      <p>En fin d’année, beaucoup de commerciaux poussent pour signer l’acompte avant le 31 décembre. Pourtant, un devis sans mise en concurrence laisse presque toujours <span class="highlight-yellow">18 % de marge en trop</span>.</p>
+
+      <div class="compare-block">
+        <div class="compare-line"><strong>5 kWc (12 panneaux Tier-1, TVA 6 % + RGIE) :</strong><br/>1er devis isolé <span class="strike">6 790 €</span> → RESCERT comparé <span class="good-price">5 340 €</span> <strong>(-1 450 €)</strong></div>
+        <div class="compare-line"><strong>5,3 kWc + batterie 10 kWh :</strong><br/>1er devis isolé <span class="strike">9 450 €</span> → RESCERT comparé <span class="good-price">~7 600 €</span> <strong>(-1 850 €)</strong></div>
+      </div>
+
+      <ul class="checklist">
+        <li>
+          <span class="check-circle"><svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="#FFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.5L6.5 12L16 2"/></svg></span>
+          <span>Mettre <strong>max 3 installateurs RESCERT</strong> face à face sur le même cahier des charges Tier-1</span>
+        </li>
+        <li>
+          <span class="check-circle"><svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="#FFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.5L6.5 12L16 2"/></svg></span>
+          <span>Faire <strong>contrôler gratuitement votre devis</strong> avant de verser le moindre acompte</span>
+        </li>
+        <li>
+          <span class="check-circle"><svg width="18" height="14" viewBox="0 0 18 14" fill="none" stroke="#FFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7.5L6.5 12L16 2"/></svg></span>
+          <span>Exiger <strong>0 centre d’appels</strong>, 1er contact écrit respecté et arrêt en 1 clic</span>
+        </li>
+      </ul>
+
+      <div class="bottom-note">
+        <strong>Mémo indépendant — Aegis Solaire (Wallonie &amp; Bruxelles)</strong><br/>
+        Estimez votre juste prix en 45 s à partir de votre facture mensuelle ↓
+      </div>
+    </div>
+
+    <div class="ios-home-bar"></div>
+  </div>
+</body>
+</html>

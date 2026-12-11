@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, initial-scale=1.0" />
+  <title>V9_NOTE_IPHONE_NATIVE_1080x1350</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --ink: #1c1c1e;
+      --ink-secondary: #3c3c43;
+      --ink-muted: #6e6e73;
+      --ink-timestamp: #8e8e93;
+      --grid: #d1d1d6;
+      --notes-yellow: #e5a900;
+      --mint-bg: rgba(52, 199, 89, 0.16);
+      --mint-ink: #147846;
+      --orange-bg: rgba(255, 149, 0, 0.18);
+      --orange-ink: #b35900;
+      --glass-bg: rgba(246, 246, 248, 0.86);
+      --glass-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.95) inset,
+        0 0 0 1px rgba(0, 0, 0, 0.06),
+        0 6px 20px rgba(0, 0, 0, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 1080px;
+      height: 1350px;
+      overflow: hidden;
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      font-family: "SF Pro Text", "SF Pro Display", "Inter", sans-serif;
+      font-feature-settings: "cv05" 1, "cv06" 1, "cv11" 1, "ss01" 1;
+      color: var(--ink);
+    }
+
+    .screen {
+      position: relative;
+      width: 1080px;
+      height: 1350px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .status-bar {
+      height: 96px;
+      padding: 20px 56px 0;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .status-time {
+      font-size: 38px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: #000000;
+      padding-left: 8px;
+    }
+
+    .dynamic-island {
+      width: 286px;
+      height: 74px;
+      background: #000000;
+      border-radius: 999px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 22px;
+    }
+
+    .dynamic-island-lens {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle at 38% 35%,
+        #2b3556 0%,
+        #111524 45%,
+        #07080d 100%
+      );
+      box-shadow: inset 0 0 2px rgba(255, 255, 255, 0.14);
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 16px;
+      padding-right: 4px;
+    }
+
+    .nav-bar {
+      height: 82px;
+      padding: 6px 42px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .glass-circle {
+      width: 72px;
+      height: 72px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      box-shadow: var(--glass-shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .glass-group {
+      height: 72px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      box-shadow: var(--glass-shadow);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .glass-icon-btn {
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+    }
+
+    .glass-ok {
+      height: 72px;
+      padding: 0 28px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      box-shadow: var(--glass-shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .note-body {
+      flex: 1;
+      padding: 6px 56px 0;
+    }
+
+    .timestamp {
+      text-align: center;
+      font-size: 25px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      color: var(--ink-timestamp);
+      margin-bottom: 20px;
+    }
+
+    .note-title {
+      font-family: "SF Pro Display", "Inter", sans-serif;
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      margin-bottom: 16px;
+    }
+
+    .note-meta {
+      font-size: 30px;
+      font-weight: 400;
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      color: var(--ink-secondary);
+      margin-bottom: 24px;
+    }
+
+    .notes-table {
+      width: 100%;
+      border-collapse: collapse;
+      border-spacing: 0;
+      background: #ffffff;
+      margin-bottom: 24px;
+      table-layout: fixed;
+    }
+
+    .notes-table td {
+      border: 1.5px solid var(--grid);
+      padding: 18px 20px;
+      vertical-align: middle;
+      background: #ffffff;
+    }
+
+    .col-label {
+      width: 72%;
+    }
+
+    .col-price {
+      width: 28%;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .cell-main {
+      display: block;
+      font-size: 31px;
+      font-weight: 600;
+      line-height: 1.28;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .cell-sub {
+      display: block;
+      margin-top: 4px;
+      font-size: 28px;
+      font-weight: 400;
+      line-height: 1.28;
+      letter-spacing: -0.015em;
+      color: var(--ink-secondary);
+    }
+
+    .price-struck {
+      font-size: 38px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-muted);
+      text-decoration: line-through;
+      text-decoration-thickness: 2.8px;
+      text-decoration-color: var(--ink-secondary);
+    }
+
+    .hl-mint {
+      display: inline-block;
+      background: var(--mint-bg);
+      color: var(--mint-ink);
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      font-variant-numeric: tabular-nums;
+      padding: 3px 10px;
+      border-radius: 7px;
+      line-height: 1.18;
+    }
+
+    .hl-orange {
+      background: var(--orange-bg);
+      color: var(--orange-ink);
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 7px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
+    .callout {
+      font-size: 32.5px;
+      font-weight: 400;
+      line-height: 1.38;
+      letter-spacing: -0.018em;
+      color: var(--ink);
+      margin-bottom: 26px;
+    }
+
+    .callout strong {
+      font-weight: 600;
+    }
+
+    .section-heading {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.022em;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+
+    .checklist {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 26px;
+    }
+
+    .checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      font-size: 30px;
+      font-weight: 400;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .check-circle {
+      width: 34px;
+      height: 34px;
+      margin-top: 2px;
+      border-radius: 50%;
+      background: var(--notes-yellow);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .note-quote {
+      border-left: 5px solid var(--grid);
+      padding: 3px 0 3px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .quote-title {
+      font-size: 27px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+      color: var(--ink-secondary);
+    }
+
+    .quote-sub {
+      font-size: 26px;
+      font-weight: 400;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+      color: var(--ink-muted);
+    }
+
+    .bottom-dock {
+      height: 134px;
+      padding: 0 42px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 20px;
+      flex-shrink: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.94) 32%,
+        #ffffff 100%
+      );
+    }
+
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .toolbar-pill {
+      height: 78px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      box-shadow: var(--glass-shadow);
+      display: flex;
+      align-items: center;
+      gap: 44px;
+    }
+
+    .toolbar-btn {
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+    }
+
+    .toolbar-new-note {
+      width: 78px;
+      height: 78px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      box-shadow: var(--glass-shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink);
+    }
+
+    .home-indicator {
+      width: 348px;
+      height: 11px;
+      border-radius: 999px;
+      background: #000000;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+  <main class="screen">
+    <header class="status-bar">
+      <div class="status-time">20:42</div>
+
+      <div class="dynamic-island" aria-hidden="true">
+        <div class="dynamic-island-lens"></div>
+      </div>
+
+      <div class="status-icons" aria-hidden="true">
+        <svg width="44" height="30" viewBox="0 0 22 15" fill="none">
+          <rect x="0.5" y="10" width="3.4" height="4.5" rx="1.1" fill="#000" />
+          <rect x="6" y="7.5" width="3.4" height="7" rx="1.1" fill="#000" />
+          <rect x="11.5" y="4.2" width="3.4" height="10.3" rx="1.1" fill="#000" />
+          <rect x="17" y="1" width="3.4" height="13.5" rx="1.1" fill="#000" />
+        </svg>
+
+        <svg width="38" height="30" viewBox="0 0 20 15" fill="none">
+          <path d="M1.4 4.8C6.1 0.6 13.9 0.6 18.6 4.8" stroke="#000" stroke-width="2" stroke-linecap="round" />
+          <path d="M4.5 8.1C7.6 5.3 12.4 5.3 15.5 8.1" stroke="#000" stroke-width="2" stroke-linecap="round" />
+          <path d="M7.7 11.4C9.0 10.2 11.0 10.2 12.3 11.4" stroke="#000" stroke-width="2" stroke-linecap="round" />
+          <circle cx="10" cy="13.7" r="1.25" fill="#000" />
+        </svg>
+
+        <svg width="62" height="30" viewBox="0 0 31 15" fill="none">
+          <rect x="1" y="1.5" width="25" height="12" rx="3.4" stroke="#000" stroke-opacity="0.38" stroke-width="1.4" />
+          <rect x="3" y="3.5" width="18.2" height="8" rx="1.8" fill="#000" />
+          <path d="M27.6 5.2C28.7 5.5 29.4 6.4 29.4 7.5C29.4 8.6 28.7 9.5 27.6 9.8V5.2Z" fill="#000" fill-opacity="0.45" />
+        </svg>
+      </div>
+    </header>
+
+    <nav class="nav-bar" aria-hidden="true">
+      <div class="glass-circle">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+          <path d="M15 5L8 12L15 19" stroke="#1C1C1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+
+      <div class="nav-right">
+        <div class="glass-group">
+          <div class="glass-icon-btn">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3V15" stroke="#1C1C1E" stroke-width="2.1" stroke-linecap="round" />
+              <path d="M8 7L12 3L16 7" stroke="#1C1C1E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M5 11.5V18.5C5 19.6 5.9 20.5 7 20.5H17C18.1 20.5 19 19.6 19 18.5V11.5" stroke="#1C1C1E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+
+          <div class="glass-icon-btn">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+              <circle cx="5.5" cy="12" r="1.8" fill="#1C1C1E" />
+              <circle cx="12" cy="12" r="1.8" fill="#1C1C1E" />
+              <circle cx="18.5" cy="12" r="1.8" fill="#1C1C1E" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="glass-ok">OK</div>
+      </div>
+    </nav>
+
+    <section class="note-body">
+      <div class="timestamp">11 décembre 2026 à 20:38</div>
+
+      <h1 class="note-title">
+        Comparatif reçu avant de verser l’acompte<br />
+        (Maison &gt; 10 ans)
+      </h1>
+
+      <p class="note-meta">
+        Même toiture · 12 panneaux Tier-1 · 5 kWc<br />
+        Onduleur · Pose + RGIE + TVA 6 %
+      </p>
+
+      <table class="notes-table">
+        <tbody>
+          <tr>
+            <td class="col-label">
+              <span class="cell-main">1. Devis commercial isolé</span>
+              <span class="cell-sub">Demandé seul · acompte poussé fin déc.</span>
+            </td>
+            <td class="col-price">
+              <span class="price-struck">6 790 €</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="col-label">
+              <span class="cell-main">2. Offre RESCERT mise en concurrence</span>
+              <span class="cell-sub">3 installateurs RESCERT · cahier identique</span>
+            </td>
+            <td class="col-price">
+              <span class="hl-mint">5 340 €</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="callout">
+        → <span class="hl-orange">−1 450 € d’écart constaté</span> pour exactement le même matériel Tier-1 et la même garantie.
+      </p>
+
+      <h2 class="section-heading">Points bloquants vérifiés avant signature :</h2>
+
+      <ul class="checklist">
+        <li>
+          <span class="check-circle" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M4.5 10.4L8.2 14L15.6 6.3" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span>Agrément RESCERT + contrôle RGIE inclus (zéro low-cost)</span>
+        </li>
+        <li>
+          <span class="check-circle" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M4.5 10.4L8.2 14L15.6 6.3" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span>100 % gratuit, aucun surcoût ajouté sur le devis</span>
+        </li>
+        <li>
+          <span class="check-circle" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M4.5 10.4L8.2 14L15.6 6.3" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span>0 centre d’appels · 1er contact écrit respecté</span>
+        </li>
+        <li>
+          <span class="check-circle" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M4.5 10.4L8.2 14L15.6 6.3" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span>Contrôle gratuit du devis avant acompte · arrêt 1 clic</span>
+        </li>
+      </ul>
+
+      <blockquote class="note-quote">
+        <span class="quote-title">Barème réel constaté en Belgique 2026 — Aegis Solaire.</span>
+        <span class="quote-sub">Testez votre prix en 45 s (juste votre tranche de facture mensuelle) ↓</span>
+      </blockquote>
+    </section>
+
+    <footer class="bottom-dock" aria-hidden="true">
+      <div class="toolbar-row">
+        <div class="toolbar-pill">
+          <div class="toolbar-btn">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+              <circle cx="6.2" cy="7.5" r="2.7" stroke="#1C1C1E" stroke-width="1.9" />
+              <path d="M5.1 7.6L6 8.5L7.6 6.8" stroke="#1C1C1E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M11.8 7.5H20.5" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round" />
+              <circle cx="6.2" cy="16.5" r="2.7" stroke="#1C1C1E" stroke-width="1.9" />
+              <path d="M11.8 16.5H20.5" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </div>
+
+          <div class="toolbar-btn">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M17.5 10.2L10.3 17.4C8.7 19 6.2 19 4.6 17.4C3 15.8 3 13.3 4.6 11.7L12.7 3.6C13.8 2.5 15.6 2.5 16.7 3.6C17.8 4.7 17.8 6.5 16.7 7.6L8.8 15.5C8.2 16.1 7.3 16.1 6.7 15.5C6.1 14.9 6.1 14 6.7 13.4L13.8 6.3"
+                stroke="#1C1C1E"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+
+          <div class="toolbar-btn">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9.2" stroke="#1C1C1E" stroke-width="1.9" />
+              <path d="M8.5 19.6V13.8L12 7.2L15.5 13.8V19.6" stroke="#1C1C1E" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M9.6 13.8H14.4" stroke="#1C1C1E" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="toolbar-new-note">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none">
+            <path d="M12.5 4.5H6.5C5.1 4.5 4 5.6 4 7V17.5C4 18.9 5.1 20 6.5 20H17C18.4 20 19.5 18.9 19.5 17.5V11.5" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M17.8 3.7C18.5 3 19.6 3 20.3 3.7C21 4.4 21 5.5 20.3 6.2L12.6 13.9L9.4 14.7L10.2 11.5L17.8 3.7Z" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="home-indicator"></div>
+    </footer>
+  </main>
+</body>
+</html>
