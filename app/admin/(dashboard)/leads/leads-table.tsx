@@ -54,7 +54,7 @@ import { LeadScoreBadge } from "@/components/admin-lead-score-badge"
 import { LeadDrawer, type LeadDetail } from "@/components/admin/leads/lead-drawer"
 import { BulkActionBar } from "@/components/admin/leads/bulk-action-bar"
 import { type CompatiblePartner } from "@/components/admin/leads/dispatch-panel"
-import { isWalloonPostalCode } from "@/lib/admin/lead-risk"
+import { isSupportedB2CPostalCode } from "@/lib/admin/lead-risk"
 import { hasBelgianHouseNumber } from "@/lib/leads-validation"
 import { getPhoneVerificationDiagnostic } from "@/lib/lead-verification-display"
 import { resolveLeadBatteryInterest } from "@/lib/lead-display-helpers"
@@ -866,7 +866,7 @@ export function LeadsTable({
                 const isB2B = lead.segment === "B2B"
                 const isB2C = lead.segment === "B2C"
                 const title = isB2B && lead.company ? lead.company : `${lead.first_name} ${lead.last_name || ""}`
-                const isOutOfWallonia = lead.postal_code && !isWalloonPostalCode(lead.postal_code)
+                const isOutOfWallonia = lead.postal_code && !isSupportedB2CPostalCode(lead.postal_code)
                 const localOverride = localStatusMap[lead.id]
                 const effectiveMarketplaceStatus =
                   localOverride?.marketplace_status ?? lead.marketplace_status
@@ -1088,15 +1088,15 @@ export function LeadsTable({
                             {isB2C && !hasBelgianHouseNumber(lead.site_address) && (
                               <span
                                 className="shrink-0 font-mono tabular-nums text-[9px] font-semibold px-1 py-0.2 rounded bg-accent/15 text-accent border border-accent/30"
-                                title="Numéro de maison manquant — non publiable"
+                                title="Numéro de maison manquant — publiable (à confirmer au 1er contact)"
                               >
                                 N° ?
                               </span>
                             )}
                           </div>
                         ) : isB2C ? (
-                          <span className="text-[10px] text-accent font-medium" title="Adresse de chantier manquante — non publiable">
-                            Adresse manquante
+                          <span className="text-[10px] text-amber-700 dark:text-amber-400 font-medium" title="Adresse chantier non précisée en 6B — publiable (commune vérifiée)">
+                            Rue à confirmer
                           </span>
                         ) : (
                           <span className="text-[10px] text-muted-foreground/80 capitalize">

@@ -1950,7 +1950,7 @@ function CrmPortfolioCard({
             <span className="truncate">
               {item.site_address
                 ? `${item.site_address}, ${location.city} (${item.postal_code || ""})`
-                : `${location.fullTitle} • ${location.provinceLabel}`}
+                : `${location.fullTitle} • ${location.provinceLabel} (rue à confirmer)`}
             </span>
           </p>
 

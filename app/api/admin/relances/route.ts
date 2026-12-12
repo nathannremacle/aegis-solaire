@@ -151,6 +151,7 @@ export async function POST(request: NextRequest) {
           provinceFreeText: lead.province_free_text || null,
           postalCode: lead.postal_code || null,
           city: lead.city || null,
+          siteAddress: lead.site_address ?? null,
           surfaceType: lead.surface_type || "toiture",
           surfaceArea: lead.surface_area_m2 || lead.surface_area || 45,
           roofMaterial: lead.roof_material || null,

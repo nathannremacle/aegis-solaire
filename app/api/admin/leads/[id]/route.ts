@@ -15,6 +15,7 @@ import { analyzeRoofWithGoogleSolar, isGoogleSolarConfigured } from "@/lib/googl
 import { getBelgiumProvinceKeyFromPostalCode } from "@/lib/belgium-regions"
 import { getEmailError, normalizeFrBePhone } from "@/lib/leads-validation"
 import { getPrimaryLeadImageItem } from "@/lib/lead-images"
+import { notifyInstallersLeadAddressAdded } from "@/lib/lead-address-notifications"
 
 const LEAD_SELECT =
   "id, first_name, last_name, email, phone, job_title, company, company_vat, message, project_details, surface_type, surface_area, estimated_power_kwc, annual_electricity_bill, roof_material, ownership_status, project_timeline, estimated_roi_years, autoconsumption_rate, estimated_savings, status, marketplace_status, credit_cost, max_slots, allocation_mode, lead_score, installateur_id, wants_irve, segment, province, postal_code, city, site_address, grd, media_partner_code, admin_notes, qualification_metadata, created_at"
@@ -214,6 +215,7 @@ export async function PATCH(
     province !== undefined
 
   const reverifyAddress = reverify_address === true && !addressEdited
+  let previousSiteAddress: string | null = null
 
   if (addressEdited || reverifyAddress || contactEdited) {
     const { data: existing } = await supabase
@@ -227,6 +229,7 @@ export async function PATCH(
     if (!existing) {
       return NextResponse.json({ error: "Lead introuvable" }, { status: 404 })
     }
+    previousSiteAddress = existing.site_address ?? null
 
     const existingMeta =
       (existing.qualification_metadata as Record<string, unknown> | null) ?? {}
@@ -373,6 +376,10 @@ export async function PATCH(
         last_name: data.last_name,
         email: data.email,
         phone: data.phone,
+        postal_code: data.postal_code ?? null,
+        city: data.city ?? null,
+        site_address: data.site_address ?? null,
+        province: data.province ?? null,
         job_title: data.job_title,
         company: data.company ?? null,
         surface_type: data.surface_type,
@@ -388,6 +395,28 @@ export async function PATCH(
       installateur_notified = true
     } catch (err) {
       console.error("Notify installateur failed:", err)
+    }
+  }
+
+  let address_update_notifications: { buyersNotified: number; teaserPartnersNotified: number } | null =
+    null
+  const nextAddressStr = typeof updates.site_address === "string" ? updates.site_address.trim() : ""
+  const prevAddressStr = (previousSiteAddress ?? "").trim()
+  if (
+    addressEdited &&
+    nextAddressStr.length > 0 &&
+    nextAddressStr.toLowerCase() !== prevAddressStr.toLowerCase()
+  ) {
+    try {
+      const notifRes = await notifyInstallersLeadAddressAdded(id)
+      if (!notifRes.skipped) {
+        address_update_notifications = {
+          buyersNotified: notifRes.buyersNotified,
+          teaserPartnersNotified: notifRes.teaserPartnersNotified,
+        }
+      }
+    } catch (addrNotifErr) {
+      console.warn("Address update installer notification failed:", addrNotifErr)
     }
   }
 
@@ -408,11 +437,12 @@ export async function PATCH(
         city: addressEdited ? updates.city : undefined,
         site_address: addressEdited ? updates.site_address : undefined,
         installateur_notified,
+        address_update_notifications,
       },
     })
   } catch (auditErr) {
     console.error("Audit log failed:", auditErr)
   }
 
-  return NextResponse.json({ ...data, installateur_notified })
+  return NextResponse.json({ ...data, installateur_notified, address_update_notifications })
 }

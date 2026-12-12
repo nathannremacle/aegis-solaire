@@ -422,3 +422,235 @@ test("Confirmation e-mail B2C single_vetted reste strictement cohérente avec 1 
 
   assert.equal(singleRes.registeredPartners[0].requiredCredits, 6)
 })
+
+test("6B optional address : lead B2C Wallonie/Bruxelles publiable sans rue, risk warning non critique, et lien signé /completer-adresse", () => {
+  const load = createCachedLoader(
+    { "@/lib/supabase/admin": { createServiceRoleClient: () => ({}) } },
+    { NEXT_PUBLIC_SITE_URL: "https://www.aegissolaire.com", PARTNER_NOTIFY_SECRET: "test-secret-v8" }
+  )
+  const qualityMod = load("lib/lead-quality.ts")
+  const riskMod = load("lib/admin/lead-risk.ts")
+  const addrTokenMod = load("lib/address-completion-token.ts")
+  const confirmMod = load("lib/prospect-confirmation-email.ts")
+
+  const wavreNoAddress = qualityMod.evaluateLeadPublishability({
+    segment: "B2C",
+    province: "brabant_wallon",
+    postal_code: "1300",
+    city: "Wavre",
+    site_address: null,
+    surface_area: 45,
+    surface_type: "toiture",
+    annual_electricity_bill: 2100,
+    first_name: "Laurence",
+    last_name: "Hollinger",
+    email: "laurence@hotmail.com",
+    phone: "+32475524637",
+  })
+  assert.equal(wavreNoAddress.isPublishable, true)
+  assert.equal(wavreNoAddress.missingFields.length, 0)
+  assert.ok(wavreNoAddress.warnings.some((w) => /Adresse chantier/i.test(w)))
+
+  const uccleNoAddress = qualityMod.evaluateLeadPublishability({
+    segment: "B2C",
+    province: "bruxelles",
+    postal_code: "1180",
+    city: "Uccle",
+    site_address: "",
+    surface_area: 40,
+    surface_type: "toiture",
+    annual_electricity_bill: 1900,
+    first_name: "Jean",
+    last_name: "Dupont",
+    email: "jean.dupont@gmail.com",
+    phone: "+32475524637",
+  })
+  assert.equal(uccleNoAddress.isPublishable, true)
+
+  const flandersBlocked = qualityMod.evaluateLeadPublishability({
+    segment: "B2C",
+    province: "antwerpen",
+    postal_code: "2000",
+    city: "Antwerpen",
+    site_address: "Meir 1",
+    surface_area: 45,
+    surface_type: "toiture",
+    annual_electricity_bill: 2100,
+    email: "jan@gmail.com",
+    phone: "+32475524637",
+  })
+  assert.equal(flandersBlocked.isPublishable, false)
+
+  const flags = riskMod.detectLeadRiskFlags({
+    firstName: "Laurence",
+    lastName: "Hollinger",
+    email: "laurence@hotmail.com",
+    phone: "+32475524637",
+    postalCode: "1300",
+    city: "Wavre",
+    siteAddress: null,
+    province: "brabant_wallon",
+    segment: "B2C",
+  })
+  const missingFlag = flags.find((f) => f.code === "MISSING_ADDRESS")
+  assert.ok(missingFlag)
+  assert.equal(missingFlag.severity, "warning")
+  assert.equal(flags.some((f) => f.severity === "critical"), false)
+
+  const tok = addrTokenMod.createAddressCompletionToken("lead-123", "laurence@hotmail.com")
+  assert.equal(addrTokenMod.verifyAddressCompletionToken("lead-123", "laurence@hotmail.com", tok), true)
+  assert.equal(addrTokenMod.verifyAddressCompletionToken("lead-123", "autre@hotmail.com", tok), false)
+  assert.equal(addrTokenMod.verifyAddressCompletionToken("lead-123", "laurence@hotmail.com", `${tok}x`), false)
+
+  const mailWithoutAddr = confirmMod.buildProspectConfirmationEmail({
+    leadId: "lead-123",
+    email: "laurence@hotmail.com",
+    firstName: "Laurence",
+    segment: "B2C",
+    province: "brabant_wallon",
+    siteAddress: null,
+  })
+  assert.ok(mailWithoutAddr.html.includes("/completer-adresse?id=lead-123&amp;token="))
+  assert.ok(mailWithoutAddr.text.includes("/completer-adresse?id=lead-123&token="))
+
+  const mailWithAddr = confirmMod.buildProspectConfirmationEmail({
+    leadId: "lead-123",
+    email: "laurence@hotmail.com",
+    firstName: "Laurence",
+    segment: "B2C",
+    province: "brabant_wallon",
+    siteAddress: "Rue de Bruxelles 14",
+  })
+  assert.equal(mailWithAddr.html.includes("/completer-adresse"), false)
+})
+
+test("E-mails installateurs : mention sans adresse à la publication, puis notification dédiée quand l'adresse arrive", () => {
+  const load = createCachedLoader(
+    { "@/lib/supabase/admin": { createServiceRoleClient: () => ({}) } },
+    { NEXT_PUBLIC_SITE_URL: "https://www.aegissolaire.com", PARTNER_NOTIFY_SECRET: "test-secret-v8" }
+  )
+  const teaserMod = load("lib/email-templates/installer-lead-teaser.ts")
+  const assignedMod = load("lib/notify-installateur.ts")
+  const updateMod = load("lib/email-templates/installer-lead-address-update.ts")
+  const pricingMod = load("lib/marketplace-pricing.ts")
+
+  const financials = pricingMod.calculateMarketplaceFinancials({
+    segment: "B2C",
+    surfaceArea: 45,
+    surfaceType: "toiture",
+    annualBill: 2100,
+    creditCost: 3,
+  })
+
+  const teaserNoAddr = teaserMod.renderInstallerLeadTeaserEmail({
+    partner: { id: "p-1", companyName: "Solar BW", credits: 10 },
+    lead: {
+      id: "11111111-1111-1111-1111-111111111111",
+      segment: "B2C",
+      province: "brabant_wallon",
+      postalCode: "1300",
+      city: "Wavre",
+      siteAddress: null,
+      surfaceType: "toiture",
+      surfaceArea: 45,
+      annualElectricityBill: 2100,
+      firstName: "Laurence",
+      lastName: "Hollinger",
+      createdAt: "2026-12-12T12:00:00.000Z",
+    },
+    waveNumber: 1,
+    takenSlots: 0,
+    maxSlots: 3,
+    creditCost: 3,
+    financials,
+  })
+  assert.ok(teaserNoAddr.html.includes("Adresse chantier non encore renseignée par le prospect"))
+  assert.ok(teaserNoAddr.text.includes("rue exacte pas encore renseignée"))
+
+  const teaserWithAddr = teaserMod.renderInstallerLeadTeaserEmail({
+    partner: { id: "p-1", companyName: "Solar BW", credits: 10 },
+    lead: {
+      id: "11111111-1111-1111-1111-111111111111",
+      segment: "B2C",
+      province: "brabant_wallon",
+      postalCode: "1300",
+      city: "Wavre",
+      siteAddress: "Rue de Bruxelles 14",
+      surfaceType: "toiture",
+      surfaceArea: 45,
+      annualElectricityBill: 2100,
+      firstName: "Laurence",
+      lastName: "Hollinger",
+      createdAt: "2026-12-12T12:00:00.000Z",
+    },
+    waveNumber: 1,
+    takenSlots: 0,
+    maxSlots: 3,
+    creditCost: 3,
+    financials,
+  })
+  assert.equal(teaserWithAddr.html.includes("Adresse chantier non encore renseignée"), false)
+
+  const assignedNoAddr = assignedMod.buildLeadAssignedEmail({
+    first_name: "Laurence",
+    last_name: "Hollinger",
+    email: "laurence@hotmail.com",
+    phone: "+32475524637",
+    postal_code: "1300",
+    city: "Wavre",
+    site_address: null,
+    province: "brabant_wallon",
+    job_title: "Propriétaire",
+    company: null,
+    surface_type: "toiture",
+    surface_area: 45,
+    annual_electricity_bill: 2100,
+  })
+  assert.ok(assignedNoAddr.html.includes("rue exacte non encore renseignée"))
+
+  const buyerUpdate = updateMod.renderInstallerLeadAddressUpdateEmail({
+    mode: "unlocked_buyer",
+    partner: { id: "p-1", companyName: "Solar BW", email: "contact@solarbw.be", credits: 10 },
+    lead: {
+      id: "11111111-1111-1111-1111-111111111111",
+      segment: "B2C",
+      firstName: "Laurence",
+      lastName: "Hollinger",
+      email: "laurence@hotmail.com",
+      phone: "+32475524637",
+      province: "brabant_wallon",
+      postalCode: "1300",
+      city: "Wavre",
+      siteAddress: "Rue de Bruxelles 14",
+      estimatedPowerKwc: 5.4,
+    },
+  })
+  assert.ok(buyerUpdate.subject.includes("Adresse exacte ajoutée"))
+  assert.ok(buyerUpdate.html.includes("Rue de Bruxelles 14"))
+  assert.ok(buyerUpdate.html.includes("Google Maps"))
+  assert.equal(buyerUpdate.html.includes("Nathan Remacle"), true) // uniquement footer légal INIT42
+
+  const teaserUpdate = updateMod.renderInstallerLeadAddressUpdateEmail({
+    mode: "marketplace_teaser",
+    partner: { id: "p-2", companyName: "Solar Namur", email: "contact@solarnamur.be", credits: 6 },
+    lead: {
+      id: "11111111-1111-1111-1111-111111111111",
+      segment: "B2C",
+      firstName: "Laurence",
+      lastName: "Hollinger",
+      province: "brabant_wallon",
+      postalCode: "1300",
+      city: "Wavre",
+      siteAddress: "Rue de Bruxelles 14",
+      estimatedPowerKwc: 5.4,
+      creditCost: 3,
+      remainingSlots: 2,
+      maxSlots: 3,
+    },
+  })
+  assert.ok(teaserUpdate.subject.includes("Mise à jour dossier"))
+  assert.ok(teaserUpdate.html.includes("****** Hollinger"))
+  assert.equal(teaserUpdate.html.includes("Rue de Bruxelles 14"), false)
+  assert.equal(teaserUpdate.text.includes("Rue de Bruxelles 14"), false)
+  assert.equal(teaserUpdate.html.includes("Laurence"), false)
+})

@@ -498,10 +498,19 @@ export function LeadDrawer({
       setIsAnalyzingSolar(false)
       setIsGeneratingSolarLayers(false)
       const spwOk = (json.qualification_metadata?.verifications?.walloniaAddress as Record<string, unknown> | undefined)?.houseVerified
+      const notifInfo = json.address_update_notifications as
+        | { buyersNotified?: number; teaserPartnersNotified?: number }
+        | null
+        | undefined
+      const totalNotified =
+        (notifInfo?.buyersNotified ?? 0) + (notifInfo?.teaserPartnersNotified ?? 0)
+      const baseMsg = spwOk
+        ? "Adresse mise à jour et certifiée par le cadastre SPW ICAR"
+        : "Adresse mise à jour et re-vérifiée"
       toast.success(
-        spwOk
-          ? "Adresse mise à jour et certifiée par le cadastre SPW ICAR"
-          : "Adresse mise à jour et re-vérifiée"
+        totalNotified > 0
+          ? `${baseMsg} · ${totalNotified} installateur(s) notifié(s) par e-mail`
+          : baseMsg
       )
       router.refresh()
     } catch {
@@ -1878,15 +1887,15 @@ export function LeadDrawer({
 
                   {/* Outil de récupération rapide si adresse ou numéro manquant */}
                   {(!effectiveSiteAddress || !hasHouse) && (
-                    <div className="mt-1 rounded-md border border-destructive/25 bg-destructive/5 p-2.5 flex flex-col gap-2">
+                    <div className="mt-1 rounded-md border border-amber-500/30 bg-amber-500/5 p-2.5 flex flex-col gap-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-[11px] text-foreground leading-snug">
-                          <span className="font-semibold text-destructive">
-                            Adresse incomplète avant mise en vente :
+                          <span className="font-semibold text-amber-700 dark:text-amber-400">
+                            Adresse à préciser (dossier publiable) :
                           </span>{" "}
                           {contactPref === "written_first"
                             ? "le prospect préfère un contact écrit d'abord (e-mail / SMS)."
-                            : "demandez la précision d'adresse avant publication."}
+                            : "vous pouvez publier tel quel ou demander la rue exacte en 1 clic."}
                           {addressRequestSentAt && (
                             <span className="block text-[10px] text-primary font-mono mt-0.5">
                               ✓ Demande envoyée par e-mail le{" "}
@@ -1900,7 +1909,7 @@ export function LeadDrawer({
                             size="sm"
                             variant="outline"
                             onClick={openAddressEmailComposer}
-                            className="h-7 text-xs gap-1.5 border-destructive/30 hover:bg-destructive/10 text-foreground shrink-0"
+                            className="h-7 text-xs gap-1.5 border-amber-500/35 hover:bg-amber-500/10 text-foreground shrink-0"
                           >
                             <Send className="h-3 w-3 text-primary" />
                             Demander par e-mail

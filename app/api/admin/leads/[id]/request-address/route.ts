@@ -6,8 +6,10 @@ import { logAudit } from "@/lib/audit-log"
 import {
   escapeEmailHtml,
   getEmailSiteBaseUrl,
+  renderActionBox,
   renderInstallerEmailShell,
 } from "@/lib/email-templates/installer-email-layout"
+import { buildAddressCompletionUrl } from "@/lib/address-completion-token"
 
 export async function POST(
   request: NextRequest,
@@ -52,16 +54,20 @@ export async function POST(
   const locality = [lead.postal_code, lead.city].filter(Boolean).join(" ") || "Wallonie"
   const currentStreet = (lead.site_address || "").trim()
 
+  const baseUrl = getEmailSiteBaseUrl()
+  const completeAddressUrl = buildAddressCompletionUrl(baseUrl, lead.id, lead.email)
+
   const defaultSubject = `Précision requise pour votre étude solaire (${locality}) — Aegis Solaire`
   const defaultBody = `Bonjour ${firstName},
 
-Nous finalisons la vérification technique de votre projet photovoltaïque situé sur ${locality} afin de sélectionner les installateurs certifiés RESCERT les plus adaptés.
+Nous finalisons la vérification technique de votre projet photovoltaïque situé sur ${locality} afin de mettre en concurrence les installateurs certifiés RESCERT les plus compétitifs pour votre toiture.
 
-Pour réaliser le repérage satellite préalable de votre toiture et établir un dimensionnement fiable, il nous manque le numéro exact de votre habitation${currentStreet ? ` (vous aviez indiqué « ${currentStreet} »)` : ""}.
+Pour réaliser le repérage satellite préalable de votre toiture et obtenir des devis comparatifs au meilleur prix sans compromis qualité, il nous manque le numéro et la rue exacte de votre habitation${currentStreet ? ` (vous aviez indiqué « ${currentStreet} »)` : ""}.
 
-Pourriez-vous simplement répondre à cet e-mail en nous confirmant votre adresse complète (rue et numéro) ?
+Complétez votre adresse en 20 secondes via ce lien sécurisé :
+${completeAddressUrl}
 
-Dès réception, nous validons votre dossier dans les plus brefs délais.
+Vous pouvez aussi simplement répondre à cet e-mail en nous confirmant votre adresse complète (rue et numéro).
 
 Bien cordialement,
 La Cellule Technique Aegis Solaire
@@ -86,7 +92,6 @@ Confidentialité & RGPD : dpo@aegissolaire.com`
     )
     .join("")
 
-  const baseUrl = getEmailSiteBaseUrl()
   const html = renderInstallerEmailShell({
     subject: finalSubject,
     preheader: "Merci de préciser l'adresse exacte de votre projet solaire pour finaliser votre étude.",
@@ -94,8 +99,18 @@ Confidentialité & RGPD : dpo@aegissolaire.com`
     context: "Cellule Technique · Vérification de dossier",
     headline: "Précision d’adresse requise",
     subtitle: [lead.postal_code, lead.city].filter(Boolean).join(" ") || "Wallonie",
-    statusPill: { text: "Action requise par retour d'e-mail", tone: "warning" },
-    bodyHtml: paragraphsHtml,
+    statusPill: { text: "Compléter en 20 secondes", tone: "warning" },
+    bodyHtml: `
+      ${paragraphsHtml}
+      ${renderActionBox({
+        kicker: "Lien sécurisé · 20 secondes",
+        title: "Compléter l'adresse de votre toiture",
+        subtext:
+          "Permet d'attacher immédiatement l'analyse satellite à votre mise en concurrence RESCERT.",
+        ctaLabel: "Préciser mon adresse maintenant →",
+        ctaUrl: completeAddressUrl,
+      })}
+    `,
     logoHref: baseUrl,
     footerLinks: [
       { label: "Répondre à la cellule technique", href: "mailto:contact@aegissolaire.com" },

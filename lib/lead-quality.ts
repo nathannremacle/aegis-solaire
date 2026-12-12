@@ -2,10 +2,11 @@ import {
   detectCityPostalContradiction,
   getEmailError,
   hasBelgianHouseNumber,
+  isBrusselsPostalCode,
+  isSupportedB2CPostalCode,
   isSuspiciousPersonName,
   isValidBelgianVat,
   isValidFrBePhone,
-  isWalloonPostalCode,
 } from "@/lib/leads-validation"
 
 /**
@@ -138,21 +139,21 @@ export function evaluateLeadPublishability(lead: {
     warnings.push("Raison sociale déclarée différente de la BCE")
   }
 
-  // Périmètre géographique Wallonie & adresse complète
+  // Périmètre géographique Wallonie & Bruxelles-Capitale + adresse (optionnelle en 6B)
   if (!isB2B) {
     if ("postal_code" in lead) {
       const cp = (lead.postal_code ?? "").trim()
-      if (!cp || !isWalloonPostalCode(cp)) {
-        missingFields.push("Code postal hors Wallonie (1300-1499 ou 4000-7999 requis)")
+      if (!cp || !isSupportedB2CPostalCode(cp)) {
+        missingFields.push("Code postal hors Wallonie/Bruxelles (1000-1499 ou 4000-7999 requis)")
       }
     }
 
     if ("site_address" in lead) {
       const trimmedAddr = (lead.site_address ?? "").trim()
       if (!trimmedAddr) {
-        missingFields.push("Adresse du bien (rue et numéro) manquante")
+        warnings.push("Adresse chantier non précisée — commune vérifiée, rue à confirmer au 1er contact")
       } else if (!hasBelgianHouseNumber(trimmedAddr)) {
-        missingFields.push("Numéro de maison manquant dans l'adresse (localisation toiture impossible)")
+        warnings.push("Numéro de maison non précisé — vue satellite précise à confirmer au 1er contact")
       }
     }
 
@@ -161,6 +162,7 @@ export function evaluateLeadPublishability(lead: {
       city: lead.city,
       siteAddress: lead.site_address,
       walloniaOnly: true,
+      allowBrussels: true,
     })
     if (geoContradiction) {
       missingFields.push(geoContradiction)
@@ -182,11 +184,15 @@ export function evaluateLeadPublishability(lead: {
       "luxembourg",
       "brabant_wallon",
     ].includes((lead.province ?? "").trim())
+    const isBrusselsClaim =
+      (lead.province ?? "").trim() === "bruxelles" ||
+      isBrusselsPostalCode((lead.postal_code ?? "").trim())
     const geoContradiction = detectCityPostalContradiction({
       postalCode: lead.postal_code,
       city: lead.city,
       siteAddress: lead.site_address,
-      walloniaOnly: isWalloonClaim,
+      walloniaOnly: isWalloonClaim || isBrusselsClaim,
+      allowBrussels: isBrusselsClaim || true,
     })
     if (geoContradiction) {
       missingFields.push(geoContradiction)

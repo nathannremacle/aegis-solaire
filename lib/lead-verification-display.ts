@@ -1,5 +1,7 @@
 import {
   getEmailError,
+  isBrusselsPostalCode,
+  isSupportedB2CPostalCode,
   isValidBelgianVat,
   isValidFrBePhone,
   isWalloonPostalCode,
@@ -669,7 +671,7 @@ export function getLeadVerificationSummary(
   const isB2B = lead.segment === "B2B"
 
   let address: ChannelVerificationBadge
-  if (spw?.postalMismatch || (!isB2B && cp.length === 4 && !isWalloonPostalCode(cp))) {
+  if (spw?.postalMismatch || (!isB2B && cp.length === 4 && !isSupportedB2CPostalCode(cp))) {
     address = { tier: "none", compactLabel: null, shortLabel: null, detailLabel: null }
   } else if (spw?.houseVerified) {
     address = {
@@ -691,6 +693,13 @@ export function getLeadVerificationSummary(
       compactLabel: "Commune wallonne",
       shortLabel: "Commune wallonne",
       detailLabel: "Code postal en Wallonie, adresse à confirmer",
+    }
+  } else if (cp.length === 4 && isBrusselsPostalCode(cp)) {
+    address = {
+      tier: "plausible",
+      compactLabel: "Bruxelles-Capitale",
+      shortLabel: "Bruxelles-Capitale",
+      detailLabel: "Code postal bruxellois vérifié, adresse à confirmer",
     }
   } else {
     address = { tier: "none", compactLabel: null, shortLabel: null, detailLabel: null }

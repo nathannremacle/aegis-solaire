@@ -23,7 +23,7 @@ export async function POST(
 
   const { data: lead, error: leadError } = await supabase
     .from("leads")
-    .select("id, first_name, last_name, email, phone, job_title, company, message, surface_type, surface_area, project_timeline, annual_electricity_bill, estimated_roi_years, estimated_savings, installateur_id, qualification_metadata")
+    .select("id, first_name, last_name, email, phone, postal_code, city, site_address, province, job_title, company, message, surface_type, surface_area, project_timeline, annual_electricity_bill, estimated_roi_years, estimated_savings, installateur_id, qualification_metadata")
     .eq("id", id)
     .single()
 
@@ -56,6 +56,10 @@ export async function POST(
       last_name: lead.last_name,
       email: lead.email,
       phone: lead.phone,
+      postal_code: lead.postal_code ?? null,
+      city: lead.city ?? null,
+      site_address: lead.site_address ?? null,
+      province: lead.province ?? null,
       job_title: lead.job_title,
       company: lead.company ?? null,
       surface_type: lead.surface_type,

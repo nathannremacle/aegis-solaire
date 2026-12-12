@@ -150,6 +150,7 @@ export async function GET() {
       projectTimeline: lead.project_timeline,
       estimatedRoiYears: financials.estimatedRoiYears,
       postalCode: lead.postal_code ?? null,
+      hasExactAddress: Boolean(lead.site_address && lead.site_address.trim()),
       roofMaterial: lead.roof_material ?? null,
       ownershipStatus: lead.ownership_status ?? null,
       projectDriver: lead.project_driver ?? null,

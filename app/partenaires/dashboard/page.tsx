@@ -250,6 +250,8 @@ async function PartnerDashboardLoader({
         const remainingSlots = Math.max(0, maxSlots - takenSlots)
         return {
           ...l,
+          hasExactAddress: Boolean(l.site_address && String(l.site_address).trim()),
+          site_address: null,
           max_slots: maxSlots,
           taken_slots: takenSlots,
           remaining_slots: remainingSlots,
@@ -312,6 +314,8 @@ async function PartnerDashboardLoader({
           const remainingSlots = Math.max(0, maxSlots - takenSlots)
           const formattedLead = {
             ...specificLead,
+            hasExactAddress: Boolean(specificLead.site_address && String(specificLead.site_address).trim()),
+            site_address: null,
             max_slots: maxSlots,
             taken_slots: takenSlots,
             remaining_slots: remainingSlots,

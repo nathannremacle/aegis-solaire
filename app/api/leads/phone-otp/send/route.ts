@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import {
   getEmailError,
   getPersonNameError,
-  isWalloonPostalCode,
+  isSupportedB2CPostalCode,
   resolveLeadPhoneE164,
 } from "@/lib/leads-validation"
 import { checkOtpSendRateLimit } from "@/lib/rate-limit"
@@ -68,11 +68,11 @@ export async function POST(request: NextRequest) {
       const lastErr = getPersonNameError(rawLastName, "nom")
       if (lastErr) return NextResponse.json({ error: lastErr }, { status: 400 })
     }
-    if (segment === "B2C" && rawPostalCode && !isWalloonPostalCode(rawPostalCode)) {
+    if (segment === "B2C" && rawPostalCode && !isSupportedB2CPostalCode(rawPostalCode)) {
       return NextResponse.json(
         {
           error:
-            "Zone non couverte : notre comparateur RESCERT couvre exclusivement la Wallonie (1300-1499 et 4000-7999).",
+            "Zone non couverte : notre comparateur RESCERT couvre Bruxelles (1000-1299) et la Wallonie (1300-1499 et 4000-7999).",
         },
         { status: 400 }
       )

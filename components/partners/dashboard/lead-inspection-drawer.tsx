@@ -1181,7 +1181,11 @@ export function LeadInspectionDrawer({
               </li>
               <li className="flex items-center gap-2 text-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>Adresse exacte du chantier (numéro et rue)</span>
+                <span>
+                  {lead.hasExactAddress ?? Boolean(lead.site_address && String(lead.site_address).trim())
+                    ? "Adresse exacte du chantier (numéro et rue)"
+                    : "Commune et code postal certifiés (rue à confirmer au 1er contact)"}
+                </span>
               </li>
               <li className="flex items-center gap-2 text-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
@@ -1244,7 +1248,9 @@ export function LeadInspectionDrawer({
 
                 <div className="flex items-center gap-2">
                   <Home className="h-3.5 w-3.5 text-primary shrink-0" />
-                  <span className="text-foreground truncate">{lead.site_address || `${location.city} (${location.postalCode})`}</span>
+                  <span className="text-foreground truncate">
+                    {lead.site_address || `${location.city} (${location.postalCode}) · Rue à confirmer au 1er contact`}
+                  </span>
                 </div>
               </div>
             </div>

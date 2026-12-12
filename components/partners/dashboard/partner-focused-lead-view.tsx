@@ -758,9 +758,13 @@ export function PartnerFocusedLeadView({
             </div>
 
             <p className="mt-3 text-[13px] text-[var(--aegis-muted)]">
-              {isPurchased && lead.site_address
-                ? `Adresse du chantier : ${lead.site_address}, ${headlineLocation}.`
-                : "Localisation par commune avant déblocage. La rue et le numéro exact sont fournis immédiatement après validation."}
+              {isPurchased
+                ? lead.site_address
+                  ? `Adresse du chantier : ${lead.site_address}, ${headlineLocation}.`
+                  : `Commune certifiée : ${headlineLocation} (rue exacte à confirmer lors du 1er contact).`
+                : lead.hasExactAddress === false || (lead.hasExactAddress === undefined && !lead.site_address)
+                  ? `Localisation certifiée sur ${headlineLocation}. La rue exacte n'a pas encore été saisie par le prospect et sera à confirmer au 1er contact.`
+                  : "Localisation par commune avant déblocage. La rue et le numéro exact sont fournis immédiatement après validation."}
             </p>
           </section>
         </div>
@@ -827,14 +831,14 @@ export function PartnerFocusedLeadView({
                   </div>
                 </div>
 
-                {lead.site_address && (
-                  <div className="pt-2.5 border-t border-[var(--aegis-divider)] text-[13px]">
-                    <span className="block text-[var(--aegis-muted)]">Adresse exacte</span>
-                    <strong className="mt-0.5 block font-semibold text-[var(--aegis-ink)]">
-                      {lead.site_address}, {headlineLocation}
-                    </strong>
-                  </div>
-                )}
+                <div className="pt-2.5 border-t border-[var(--aegis-divider)] text-[13px]">
+                  <span className="block text-[var(--aegis-muted)]">Adresse chantier</span>
+                  <strong className="mt-0.5 block font-semibold text-[var(--aegis-ink)]">
+                    {lead.site_address
+                      ? `${lead.site_address}, ${headlineLocation}`
+                      : `À confirmer au 1er contact (${headlineLocation})`}
+                  </strong>
+                </div>
 
                 <div className="pt-2 flex flex-wrap gap-2">
                   <button

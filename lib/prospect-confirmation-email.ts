@@ -11,6 +11,7 @@ import {
 } from "@/lib/email-templates/installer-email-layout"
 import { buildShortOptoutUrl } from "@/lib/communication-optout"
 import { safeSendResendEmail } from "@/lib/email-blacklist"
+import { buildAddressCompletionUrl } from "@/lib/address-completion-token"
 
 const resendApiKey = process.env.RESEND_API_KEY
 const fromEmail = process.env.RESEND_FROM_EMAIL ?? "contact@aegissolaire.com"
@@ -52,6 +53,7 @@ export type ProspectConfirmationPayload = {
   estimatedSavings?: number | null
   estimatedROIYears?: number | null
   province?: string | null
+  siteAddress?: string | null
   allocationMode?: string | null
 }
 
@@ -98,6 +100,10 @@ export function buildProspectConfirmationEmail(payload: ProspectConfirmationPayl
       createProspectEmailVerifyToken(payload.leadId, payload.email)
     )}`
     : null
+  const completeAddressUrl =
+    isB2C && payload.leadId && !payload.siteAddress?.trim()
+      ? buildAddressCompletionUrl(baseUrl, payload.leadId, payload.email)
+      : null
 
   const text = `Bonjour ${rawName},
 
@@ -111,6 +117,9 @@ Synthèse de votre modélisation :
 
 ${verifyUrl
       ? `Confirmez votre adresse e-mail en 1 clic pour lancer vos devis en priorité :\n${verifyUrl}\n\n`
+      : ""
+    }${completeAddressUrl
+      ? `Précisez la rue et le numéro de votre habitation (20 s) pour attacher l'étude satellite de votre toiture et obtenir des devis RESCERT plus précis :\n${completeAddressUrl}\n\n`
       : ""
     }Prochaines étapes & protection de votre budget :
 ${isB2C
@@ -192,6 +201,18 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
           "En certifiant votre adresse, vous activez l'envoi prioritaire de vos offres chiffrées. Les installateurs savent que votre dossier est vérifié et qu'ils sont mis en concurrence : ils vous proposent d'emblée leur meilleur tarif.",
         ctaLabel: "Activer ma mise en concurrence en 1 clic →",
         ctaUrl: verifyUrl,
+      })
+      : ""
+    }
+
+    ${completeAddressUrl
+      ? renderActionBox({
+        kicker: "Optionnel · Étude satellite 3D (20 s)",
+        title: "Précisez l'adresse exacte de votre toiture",
+        subtext:
+          "Vous n'avez pas encore indiqué votre rue et numéro : ajoutez-les en 20 secondes pour permettre aux installateurs RESCERT d'analyser l'ensoleillement exact de votre toit et affiner leur meilleur tarif.",
+        ctaLabel: "Ajouter mon adresse pour l'étude satellite →",
+        ctaUrl: completeAddressUrl,
       })
       : ""
     }

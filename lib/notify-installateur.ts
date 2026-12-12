@@ -18,6 +18,10 @@ export type LeadDetailsForEmail = {
   last_name: string | null
   email: string
   phone: string | null
+  postal_code?: string | null
+  city?: string | null
+  site_address?: string | null
+  province?: string | null
   job_title: string
   company: string | null
   surface_type: string | null
@@ -60,6 +64,15 @@ export function buildLeadAssignedEmail(lead: LeadDetailsForEmail): {
     lead.estimated_savings != null
       ? `${lead.estimated_savings.toLocaleString("fr-BE")} € / an`
       : "—"
+  const localityText = [lead.postal_code, lead.city].filter(Boolean).join(" ").trim() || lead.province || ""
+  const hasStreetAddress = Boolean(lead.site_address && lead.site_address.trim())
+  const addressDisplay = hasStreetAddress
+    ? [lead.site_address!.trim(), localityText].filter(Boolean).join(", ")
+    : localityText
+      ? `${localityText} — rue exacte non encore renseignée (à relever au 1er contact ; mise à jour auto si complétée)`
+      : lead.site_address === null
+        ? "Rue exacte non encore renseignée (à relever au 1er contact ; mise à jour auto si complétée)"
+        : null
 
   const specRows: EmailSpecRow[] = [
     { label: "Surface", value: surface },
@@ -98,6 +111,7 @@ export function buildLeadAssignedEmail(lead: LeadDetailsForEmail): {
             ...(lead.company ? [{ label: "Entreprise", value: lead.company }] : []),
             { label: "Téléphone", value: lead.phone ?? "—" },
             { label: "E-mail", value: lead.email },
+            ...(addressDisplay ? [{ label: "Adresse du chantier", value: addressDisplay }] : []),
           ])}
         </td>
       </tr>
@@ -166,7 +180,7 @@ ${contactName}${lead.company ? ` (${lead.company})` : ""}
 COORDONNÉES :
 • Fonction : ${lead.job_title || "—"}
 • Téléphone : ${lead.phone ?? "—"}
-• E-mail : ${lead.email}
+• E-mail : ${lead.email}${addressDisplay ? `\n• Adresse du chantier : ${addressDisplay}` : ""}
 
 PROJET :
 ${specRows.map((r) => `• ${r.label} : ${r.value}`).join("\n")}${

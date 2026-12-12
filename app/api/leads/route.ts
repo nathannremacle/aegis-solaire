@@ -767,6 +767,7 @@ export async function POST(request: NextRequest) {
           estimatedSavings: computedSavings,
           estimatedROIYears: computedRoiYears,
           province: canonicalProvince,
+          siteAddress: canonicalAddressText,
           allocationMode: resolvedAllocationMode,
         })
           .then(async (res) => {

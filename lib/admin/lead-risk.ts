@@ -2,6 +2,8 @@ import {
   detectCityPostalContradiction,
   extractBelgianStreetAndNumber,
   getEmailError,
+  isBrusselsPostalCode,
+  isSupportedB2CPostalCode,
   isSuspiciousPersonName,
   isValidBelgianVat,
   isValidFrBePhone,
@@ -10,7 +12,7 @@ import {
 } from "../leads-validation"
 import { extractGoogleSolarFromMetadata, isGoogleSolarUsable } from "../google-solar"
 
-export { isWalloonPostalCode }
+export { isWalloonPostalCode, isSupportedB2CPostalCode }
 
 export type RiskSeverity = "critical" | "warning"
 
@@ -129,14 +131,14 @@ export function detectLeadRiskFlags(lead: LeadRiskInput): RiskFlag[] {
     })
   }
 
-  // 3. Localisation en Région Wallonne & Contradictions Géographiques
+  // 3. Localisation en Région Wallonne & Bruxelles-Capitale + Contradictions Géographiques
   if (lead.postalCode && lead.postalCode.trim().length === 4) {
-    if (!isWalloonPostalCode(lead.postalCode)) {
+    if (!isSupportedB2CPostalCode(lead.postalCode)) {
       flags.push({
         code: "OUT_OF_WALLONIA",
-        label: "Hors Wallonie",
+        label: "Hors zone couverte",
         severity: "critical",
-        description: `Code postal ${lead.postalCode} situé hors du territoire wallon (Flandre ou Bruxelles).`,
+        description: `Code postal ${lead.postalCode} situé hors Wallonie et Bruxelles-Capitale (Flandre).`,
       })
     }
   }
@@ -148,11 +150,15 @@ export function detectLeadRiskFlags(lead: LeadRiskInput): RiskFlag[] {
     "luxembourg",
     "brabant_wallon",
   ].includes((lead.province ?? "").trim())
+  const isBrusselsClaim =
+    (lead.province ?? "").trim() === "bruxelles" ||
+    Boolean(lead.postalCode && isBrusselsPostalCode(lead.postalCode))
   const geoContradiction = detectCityPostalContradiction({
     postalCode: lead.postalCode,
     city: lead.city,
     siteAddress: lead.siteAddress,
-    walloniaOnly: lead.segment === "B2C" || isWalloonClaim,
+    walloniaOnly: lead.segment === "B2C" || isWalloonClaim || isBrusselsClaim,
+    allowBrussels: lead.segment === "B2C" || isBrusselsClaim || true,
   })
   if (geoContradiction) {
     flags.push({
@@ -163,7 +169,7 @@ export function detectLeadRiskFlags(lead: LeadRiskInput): RiskFlag[] {
     })
   }
 
-  // 3b. Adresse de voirie & numéro de bâtiment (requis pour Street View / étude satellite)
+  // 3b. Adresse de voirie & numéro de bâtiment (optionnel en 6B : avertissement non bloquant pour Street View / étude satellite)
   const spwVerif = verifs?.walloniaAddress as Record<string, unknown> | undefined
   const trimmedAddr = (lead.siteAddress ?? "").trim()
   const isB2C = lead.segment === "B2C"
@@ -171,10 +177,10 @@ export function detectLeadRiskFlags(lead: LeadRiskInput): RiskFlag[] {
   if (!trimmedAddr) {
     flags.push({
       code: "MISSING_ADDRESS",
-      label: "Adresse chantier absente",
-      severity: isB2C ? "critical" : "warning",
+      label: "Adresse chantier à confirmer",
+      severity: "warning",
       description:
-        "Aucune rue/adresse précise renseignée : impossible de localiser la toiture avant appel.",
+        "Rue/numéro non renseignés en étape 6B : commune vérifiée, adresse précise à confirmer au 1er contact ou via le lien d'enrichissement.",
     })
   } else {
     const parsedAddr = extractBelgianStreetAndNumber(trimmedAddr)
@@ -182,8 +188,8 @@ export function detectLeadRiskFlags(lead: LeadRiskInput): RiskFlag[] {
       flags.push({
         code: "MISSING_HOUSE_NUMBER",
         label: "Numéro de maison manquant",
-        severity: isB2C ? "critical" : "warning",
-        description: `L'adresse « ${trimmedAddr} » ne comporte pas de numéro de bâtiment — vue satellite / Street View précise impossible.`,
+        severity: "warning",
+        description: `L'adresse « ${trimmedAddr} » ne comporte pas de numéro de bâtiment — vue satellite précise à confirmer au 1er contact.`,
       })
     } else if (spwVerif) {
       if (spwVerif.postalMismatch === true) {

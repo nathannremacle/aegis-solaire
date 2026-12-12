@@ -49,6 +49,8 @@ export interface InstallerLeadTeaserData {
     provinceFreeText?: string | null
     postalCode?: string | null
     city?: string | null
+    siteAddress?: string | null
+    hasExactAddress?: boolean
     surfaceType: string
     surfaceArea: number
     roofMaterial?: string | null
@@ -539,9 +541,22 @@ export function renderInstallerLeadTeaserEmail(data: InstallerLeadTeaserData): {
 
   const googleSolar = extractGoogleSolarFromMetadata(data.lead)
   const hasGoogleSolar = isGoogleSolarUsable(googleSolar)
+  const hasExactAddress =
+    data.lead.hasExactAddress ??
+    (data.lead.siteAddress !== undefined
+      ? Boolean(data.lead.siteAddress && data.lead.siteAddress.trim())
+      : true)
 
   // Lignes techniques du chantier
   const specRows: Array<{ label: string; value: string; italic?: boolean }> = [
+    ...(!hasExactAddress
+      ? [
+          {
+            label: "Adresse du chantier",
+            value: "Commune vérifiée · rue à confirmer (alerte auto si complétée)",
+          },
+        ]
+      : []),
     {
       label: "Toiture",
       value: `${roofMaterialLabel} · ${compactRoofSurface}`,
@@ -669,7 +684,7 @@ CHIFFRES CLÉS :
 PROSPECT : ${leadMaskedName}
 ${contactPreferenceDisplay ? `• Premier contact souhaité : ${contactPreferenceDisplay}\n` : ""}• ${phoneDisplayLabel} : ${maskedPhoneDisplay}
 • ${emailDisplayLabel} : ••••@••••.••
-• Secteur : ${provinceLabel}
+• Secteur : ${provinceLabel}${!hasExactAddress ? `\n• Adresse du chantier : Commune vérifiée (${headlineLocation}) — rue exacte pas encore renseignée par le prospect (à relever au 1er contact ; un nouvel e-mail vous est envoyé automatiquement dès qu'il la complète).` : ""}
 
 DÉBLOCAGE DES COORDONNÉES :
 • Tarif : ${creditCostEur} ou ${data.creditCost} crédits (Solde disponible : ${data.partner.credits} crédit${data.partner.credits > 1 ? "s" : ""})${data.takenSlots === 0 && data.maxSlots > 1 && remainingSlots > 0 ? `\n• Option Exclusivité Totale (0 concurrent) : ${exclusivePriceLabel} € HTVA ou ${exclusiveCreditsCost} crédits` : ""}
@@ -831,6 +846,16 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
                         </td>
                       </tr>
                     </table>
+                    ${!hasExactAddress ? `
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin-top: 10px; border-collapse: collapse;">
+                      <tr>
+                        <td style="padding: 8px 10px; background-color: #fff5df; border-left: 3px solid #d69729; border-radius: 0 5px 5px 0;">
+                          <span style="display: block; font-size: 13px; color: #684916; line-height: 1.35;">Adresse chantier non encore renseignée par le prospect</span>
+                          <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: #142d42;">Commune certifiée (<strong>${escapeHtml(headlineLocation)}</strong>), rue exacte à confirmer lors du 1er contact. Vous recevrez automatiquement un nouvel e-mail dès que le prospect la complète.</span>
+                        </td>
+                      </tr>
+                    </table>
+                    ` : ""}
                   </td>
                 </tr>
               </table>
@@ -853,6 +878,16 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
                         </td>
                       </tr>
                     </table>
+                    ${!hasExactAddress ? `
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin-top: 10px; border-collapse: collapse;">
+                      <tr>
+                        <td style="padding: 8px 10px; background-color: #fff5df; border-left: 3px solid #d69729; border-radius: 0 5px 5px 0;">
+                          <span style="display: block; font-size: 13px; color: #684916; line-height: 1.35;">Adresse chantier non encore renseignée par le prospect</span>
+                          <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: #142d42;">Commune certifiée (<strong>${escapeHtml(headlineLocation)}</strong>), rue exacte à confirmer lors du 1er contact. Vous recevrez automatiquement un nouvel e-mail dès que le prospect la complète.</span>
+                        </td>
+                      </tr>
+                    </table>
+                    ` : ""}
                   </td>
                 </tr>
               </table>
@@ -895,6 +930,16 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
                         </td>
                       </tr>
                     </table>
+                    ${!hasExactAddress ? `
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; margin-top: 10px; border-collapse: collapse;">
+                      <tr>
+                        <td style="padding: 8px 10px; background-color: #fff5df; border-left: 3px solid #d69729; border-radius: 0 5px 5px 0;">
+                          <span style="display: block; font-size: 13px; color: #684916; line-height: 1.35;">Adresse chantier non encore renseignée par le prospect</span>
+                          <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: #142d42;">Commune certifiée (<strong>${escapeHtml(headlineLocation)}</strong>), rue exacte à confirmer lors du 1er contact. Vous recevrez automatiquement un nouvel e-mail dès que le prospect la complète.</span>
+                        </td>
+                      </tr>
+                    </table>
+                    ` : ""}
                   </td>
                 </tr>
               </table>

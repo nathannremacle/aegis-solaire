@@ -548,7 +548,7 @@ export async function fulfillPaidLeadDirectPurchase(
       const locationSubtitle = [lead.postal_code, lead.city].filter(Boolean).join(" ") || lead.province || "Wallonie"
       const addressLine = lead.site_address
         ? `${lead.site_address}, ${locationSubtitle}`
-        : locationSubtitle
+        : `${locationSubtitle} (rue exacte non renseignée — à confirmer au 1er contact ; alerte auto si complétée)`
 
       const referralCode = await ensurePartnerReferralCode(
         supabase,
