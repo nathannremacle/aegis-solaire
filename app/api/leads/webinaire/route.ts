@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/admin"
 import { webinaireLeadSchema } from "@/lib/webinaire-schema"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { sendAdminWebinarAlertEmail } from "@/lib/notify-admin-lead"
+import { resolveActiveMediaPartnerCode } from "@/lib/media-partner-attribution"
 
 function sanitizeString(input: string, maxLength = 255): string {
   const trimmed = String(input).trim().slice(0, maxLength)
@@ -56,12 +57,18 @@ export async function POST(request: NextRequest) {
     else if (data.surfaceRange === "gt_1500") surface_area = 2000
 
     const supabase = createServiceRoleClient()
+    const mediaPartnerCode = await resolveActiveMediaPartnerCode({
+      supabase,
+      request,
+      bodyCode: typeof body.mediaPartnerCode === "string" ? body.mediaPartnerCode : null,
+    })
     const consentDate = new Date()
     const dataRetentionUntil = new Date()
     dataRetentionUntil.setFullYear(dataRetentionUntil.getFullYear() + 3)
 
     const insertPayload: Record<string, unknown> = {
       first_name,
+      media_partner_code: mediaPartnerCode,
       last_name: null,
       email,
       phone: null,

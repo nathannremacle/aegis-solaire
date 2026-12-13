@@ -19,7 +19,7 @@ export default function CGV() {
     >
       <div className="prose prose-gray max-w-none text-muted-foreground">
         <p className="mb-8 text-sm font-mono text-muted-foreground">
-          Dernière révision contractuelle : Novembre 2026 — Applicable de plein droit à tout utilisateur et partenaire
+          Dernière révision contractuelle : Décembre 2026 (v2026.12) — Applicable de plein droit à tout utilisateur et partenaire
         </p>
 
         {/* AVERTISSEMENT PRÉALABLE */}
@@ -239,13 +239,55 @@ export default function CGV() {
         </section>
 
         {/* 7. Programme Media Partners & Affiliation */}
-        <section className="mb-8">
-          <h2 className="text-xl font-semibold text-foreground">7. Programme Media Partners & Rémunération d&apos;apport de trafic</h2>
-          <p className="mt-4 leading-relaxed">
-            Les partenaires médias et régies générant du trafic qualifié via leur code de tracking exclusif (<code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">?ref=CODE</code>) perçoivent des commissions forfaitaires par Lead vérifié et validé par l&apos;Exploitant : <strong className="font-mono tabular-nums text-foreground">30,00 € HTVA</strong> par Lead B2B validé et <strong className="font-mono tabular-nums text-foreground">10,00 € HTVA</strong> par Lead B2C validé.
-          </p>
+        <section id="media-partners-terms" className="mb-8 scroll-mt-24">
+          <h2 className="text-xl font-semibold text-foreground">7. Programme Media Partners, Apporteurs d&apos;Affaires &amp; Clauses de Protection</h2>
+
+          <h3 className="mt-5 text-lg font-medium text-foreground">7.1. Statut professionnel exclusif (B2B) &amp; Agrément révocable</h3>
           <p className="mt-3 leading-relaxed">
-            Les commissions sont versées mensuellement à terme échu sur facture conforme. Tout trafic frauduleux, automatisé (bots, spiders), incitatif (« incentivized clicks »), mensonger ou généré en violation des règles publicitaires Meta / Google entraîne l&apos;annulation immédiate et rétroactive de l&apos;intégralité des commissions impayées et l&apos;exclusion définitive du partenaire média, sans préjudice de poursuites en dommages et intérêts pour atteinte à la réputation de la Plateforme.
+            La participation au Programme Media Partners d&apos;Aegis Solaire est strictement réservée à des professionnels agissant dans le cadre de leur activité d&apos;entreprise enregistrée (société ou indépendant assujetti disposant d&apos;un numéro d&apos;entreprise BCE en Belgique ou d&apos;un numéro de TVA intracommunautaire actif et vérifiable dans la base européenne VIES pour les partenaires établis dans l&apos;Union européenne). L&apos;Exploitant se réserve le droit souverain d&apos;accepter, de refuser, de mettre en pause ou de clôturer tout compte affilié sans préavis en cas de non-conformité, de risque réputationnel ou de modification de sa stratégie d&apos;acquisition.
+          </p>
+
+          <h3 className="mt-5 text-lg font-medium text-foreground">7.2. Rémunération de référence &amp; Attribution technique exclusive</h3>
+          <p className="mt-3 leading-relaxed">
+            Sauf grille particulière écrite et signée par l&apos;Exploitant dans l&apos;espace partenaire, la commission forfaitaire de référence s&apos;élève à <strong className="font-mono tabular-nums text-foreground">30,00 € HTVA</strong> par Lead B2B validé et <strong className="font-mono tabular-nums text-foreground">10,00 € HTVA</strong> par Lead B2C validé. Seuls les Leads effectivement attribués par le système de suivi technique de la Plateforme (<code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">?ref=CODE</code>, attribution dernier clic sur <span className="font-mono tabular-nums">30 jours</span>) sont pris en compte. Aucune réclamation manuelle d&apos;attribution rétroactive ne sera admise si le paramètre technique n&apos;a pas été transmis lors de la soumission.
+          </p>
+
+          <h3 className="mt-5 text-lg font-medium text-foreground">7.3. Condition suspensive de Validation Qualité &amp; Motifs de non-exigibilité</h3>
+          <p className="mt-3 leading-relaxed">
+            La simple soumission d&apos;un formulaire par un visiteur ou l&apos;attribution d&apos;un score algorithmique interne (y compris la mention technique interne <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">HOT_LEAD</code>) ne fait naître aucun droit à rémunération. La créance de commission est soumise à la <strong className="text-foreground">condition suspensive cumulative de la Validation Qualité par la Cellule Technique d&apos;Aegis Solaire</strong> et de la publication effective du dossier sur la marketplace sans opposition ni litige. Sont notamment exclus de plein droit de toute rémunération les Leads :
+          </p>
+          <ul className="mt-2 list-disc space-y-1.5 pl-6">
+            <li>Incomplets, contenant de fausses coordonnées, des numéros virtuels/non attribués, des adresses e-mail jetables ou un prospect injoignable lors du contrôle téléphonique ou OTP ;</li>
+            <li>Hors périmètre géographique (hors Wallonie et périmètres belges éligibles), hors cible technique (locataire sans autorisation du propriétaire, bâtiment déjà équipé ou projet non réalisable) ou non conformes aux critères de surface et d&apos;éligibilité publiés ;</li>
+            <li>En doublon sur les <span className="font-mono tabular-nums">90 derniers jours</span> calendaires avec un dossier déjà présent dans la base de la Plateforme (même téléphone, même e-mail, même entreprise ou même adresse), quel que soit le canal d&apos;origine ;</li>
+            <li>Retirés du triage ou archivés avant publication pour défaut de qualité, incohérence technique, suspicion de soumission assistée sans mandat ou saturation locale ;</li>
+            <li>Faisant l&apos;objet d&apos;une contestation fondée et approuvée d&apos;un Partenaire Installateur (prospect non averti, injoignable, hors zone, déjà équipé ou faux projet) avant la clôture du lot mensuel.</li>
+          </ul>
+
+          <h3 className="mt-5 text-lg font-medium text-foreground">7.4. Conformité RGPD stricte, Opt-in prouvable &amp; Interdictions absolues</h3>
+          <p className="mt-3 leading-relaxed">
+            Le Partenaire Média garantit sous sa responsabilité exclusive que <strong className="text-foreground">100 % des Leads</strong> orientés vers Aegis Solaire proviennent d&apos;une démarche licite et conforme au RGPD (Règlement UE 2016/679), à la directive ePrivacy et au Code de droit économique belge (Livre VI et Livre XII). En particulier :
+          </p>
+          <ul className="mt-2 list-disc space-y-1.5 pl-6">
+            <li><strong className="text-foreground">Preuve de consentement sous 48 heures :</strong> Pour toute mise en relation ou campagne de génération de leads, le Partenaire Média doit conserver la preuve horodatée du consentement libre, spécifique, éclairé et univoque du Prospect (adresse IP, URL source, date/heure, texte de consentement mentionnant la transmission pour devis solaire) et la fournir à première demande d&apos;Aegis Solaire sous <span className="font-mono tabular-nums">48 heures</span> ouvrées ;</li>
+            <li><strong className="text-foreground">Interdiction de démarchage non consenti :</strong> Sont strictement interdits le démarchage téléphonique froid non opt-in, le spam e-mail/SMS/WhatsApp, les données achetées ou scrappées sans consentement, le trafic automatisé (bots), le trafic incitatif (concours, récompenses) et les fausses promesses commerciales (« panneaux gratuits », « aide de l&apos;État garantie ») ;</li>
+            <li><strong className="text-foreground">Protection de la marque :</strong> Il est interdit d&apos;enchérir sur la marque « Aegis Solaire » ou ses dérivés, d&apos;usurper l&apos;identité d&apos;Aegis Solaire ou d&apos;organismes publics/GRD (SPW, ORES, RESA, CWaPE) dans les publicités ou prises de contact ;</li>
+            <li><strong className="text-foreground">Garantie et indemnisation :</strong> Le Partenaire Média s&apos;engage à indemniser intégralement l&apos;Exploitant contre toute amende administrative (APD), réclamation de tiers, coût de défense ou condamnation résultant d&apos;un manquement à la présente clause.</li>
+          </ul>
+
+          <h3 className="mt-5 text-lg font-medium text-foreground">7.5. Audit anti-fraude, rétention préventive &amp; Compensation (Clawback)</h3>
+          <p className="mt-3 leading-relaxed">
+            En cas d&apos;anomalie statistique (taux de rejet ou de litige installateur supérieur à <span className="font-mono tabular-nums">25 %</span>, plainte d&apos;un prospect déclarant ne jamais avoir sollicité de devis, suspicion de fraude, de bots ou d&apos;absence d&apos;opt-in), l&apos;Exploitant est expressément autorisé à <strong className="text-foreground">suspendre à titre conservatoire tout paiement en cours pendant une durée maximale de quatre-vingt-dix (90) jours</strong> aux fins d&apos;audit. Tout Lead non conforme, frauduleux ou contesté à juste titre est annulé rétroactivement sans indemnité ; si une commission a déjà été réglée, l&apos;Exploitant procède de plein droit à sa déduction par compensation sur les paiements ultérieurs ou en exige le remboursement.
+          </p>
+
+          <h3 className="mt-5 text-lg font-medium text-foreground">7.6. Facturation conforme, TVA &amp; Forclusion des contestations</h3>
+          <p className="mt-3 leading-relaxed">
+            Les règlements interviennent mensuellement à terme échu par virement SEPA, exclusivement après réception d&apos;une facture régulière conforme au droit fiscal applicable (TVA belge de <span className="font-mono tabular-nums">21 %</span> pour les assujettis belges, ou mention obligatoire d&apos;autoliquidation intracommunautaire B2B <span className="font-mono tabular-nums">0 %</span> avec numéro de TVA VIES actif pour les prestataires de l&apos;Union européenne) et renseignement d&apos;un IBAN SEPA au nom exact de l&apos;entité facturante. En l&apos;absence de facture conforme, de numéro de TVA valide ou d&apos;IBAN vérifié, l&apos;exigibilité du paiement est suspendue de plein droit sans intérêts de retard (exception d&apos;inexécution, art. 5.239 du Code civil). Les relevés figurant dans le tableau de bord affilié font foi entre les parties, sauf contestation écrite et documentée adressée à <a href="mailto:contact@aegissolaire.com" className="text-primary font-medium hover:underline">contact@aegissolaire.com</a> dans un délai forclos de <strong className="font-mono tabular-nums text-foreground">sept (7) jours ouvrés</strong> suivant la clôture mensuelle.
+          </p>
+
+          <h3 className="mt-5 text-lg font-medium text-foreground">7.7. Indépendance &amp; Absence d&apos;exclusivité</h3>
+          <p className="mt-3 leading-relaxed">
+            Le Partenaire Média agit en totale indépendance. Les présentes stipulations ne créent ni contrat de travail, ni mandat d&apos;agent commercial au sens du Livre X du Code de droit économique (aucune indemnité d&apos;éviction ou de clientèle n&apos;est due en fin de collaboration), ni société de fait. L&apos;Exploitant ne garantit aucun volume minimal ni aucune pérennité du programme, et peut y mettre fin à tout moment moyennant le règlement des seuls Leads déjà définitivement validés, conformes et non litigieux.
           </p>
         </section>
 

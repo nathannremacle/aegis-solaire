@@ -9,13 +9,21 @@ export type MediaPartnerRow = {
   commission_b2b: number
   commission_b2c: number
   status: string
+  auth_user_id: string | null
+  company_name?: string | null
+  country?: string | null
+  vat_number?: string | null
+  iban?: string | null
+  bic?: string | null
+  billing_address?: string | null
+  website_url?: string | null
   created_at: string
   updated_at: string
 }
 
 /**
  * Vérifie que la requête actuelle a une session Supabase
- * et que l'email correspond à un media_partner actif.
+ * et que l'utilisateur correspond à un media_partner actif (par auth_user_id ou e-mail).
  */
 export async function getMediaPartner(): Promise<MediaPartnerRow | null> {
   const supabase = await createClient()
@@ -26,12 +34,32 @@ export async function getMediaPartner(): Promise<MediaPartnerRow | null> {
   if (error || !user?.email) return null
 
   const admin = createServiceRoleClient()
-  const { data } = await admin
-    .from("media_partners")
-    .select("id, name, email, tracking_code, commission_b2b, commission_b2c, status, created_at, updated_at")
-    .eq("email", user.email.toLowerCase().trim())
-    .eq("status", "active")
-    .single()
+  const cleanEmail = user.email.toLowerCase().trim()
 
-  return (data as MediaPartnerRow) ?? null
+  const { data: byAuth } = await admin
+    .from("media_partners")
+    .select("*")
+    .eq("auth_user_id", user.id)
+    .eq("status", "active")
+    .maybeSingle()
+
+  if (byAuth) {
+    return byAuth as MediaPartnerRow
+  }
+
+  const { data: byEmail } = await admin
+    .from("media_partners")
+    .select("*")
+    .eq("email", cleanEmail)
+    .eq("status", "active")
+    .maybeSingle()
+
+  if (byEmail && !byEmail.auth_user_id) {
+    await admin
+      .from("media_partners")
+      .update({ auth_user_id: user.id })
+      .eq("id", byEmail.id)
+  }
+
+  return (byEmail as MediaPartnerRow) ?? null
 }

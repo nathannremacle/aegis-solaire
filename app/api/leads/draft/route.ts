@@ -9,6 +9,7 @@ import {
 import { verifyEmailDomainMx } from "@/lib/lead-verification-engine"
 import { sendMetaConversionApiEvent } from "@/lib/meta-capi"
 import { isInternalOrTestLead } from "@/lib/meta-lead-filter"
+import { resolveActiveMediaPartnerCode } from "@/lib/media-partner-attribution"
 
 export async function POST(request: NextRequest) {
   try {
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
     // 1. Vérifier si ce lead est déjà finalisé pour cette session
     const { data: existing } = await supabase
       .from("leads")
-      .select("id, status")
+      .select("id, status, media_partner_code")
       .eq("session_id", sessionId)
       .maybeSingle()
 
@@ -111,10 +112,19 @@ export async function POST(request: NextRequest) {
     }
     const safeProvince = derivedWalloonProvince || province || "liege"
     const parsedKwc = estimatedKwc ? Number(estimatedKwc) : null
+    const mediaPartnerCode = await resolveActiveMediaPartnerCode({
+      supabase,
+      request,
+      bodyCode: typeof body.mediaPartnerCode === "string" ? body.mediaPartnerCode : null,
+    })
+
+    const resolvedMediaPartnerCode =
+      mediaPartnerCode ?? existing?.media_partner_code ?? null
 
     // 3. Payload brouillon sécurisé (non visible sur la marketplace des installateurs)
     const draftPayload = {
       session_id: sessionId,
+      media_partner_code: resolvedMediaPartnerCode,
       first_name: firstName,
       last_name: lastName,
       email: cleanEmail,

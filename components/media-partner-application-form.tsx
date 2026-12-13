@@ -1,10 +1,13 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useForm, type DefaultValues } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { AnimatePresence, motion } from "framer-motion"
 import {
+  ACQUISITION_CHANNEL_LABELS,
+  ACQUISITION_CHANNEL_OPTIONS,
   mediaPartnerRegistrationSchema,
   type MediaPartnerRegistrationInput,
 } from "@/lib/media-partner-registration-schema"
@@ -19,16 +22,24 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
-import { CheckCircle2, Loader2 } from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
+import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react"
 
 const MP_STEP_FIELDS: (keyof MediaPartnerRegistrationInput)[][] = [
-  ["name", "email", "companyName", "websiteUrl"],
-  ["experienceDescription", "expectedLeadsPerMonth"],
+  ["name", "email", "companyName", "country", "vatNumber", "websiteUrl"],
+  [
+    "acquisitionChannel",
+    "experienceDescription",
+    "expectedLeadsPerMonth",
+    "b2bStatusCertified",
+    "rgpdOptinCertified",
+    "termsAccepted",
+  ],
 ]
 
 const MP_STEP_META = [
-  { title: "Vous & structure", hint: "Coordonnées et société représentée." },
-  { title: "Activité & volume", hint: "Canaux, expérience et objectif de leads." },
+  { title: "Vous & structure B2B", hint: "Coordonnées légales et identification fiscale (TVA / BCE)." },
+  { title: "Acquisition & engagements", hint: "Canaux conformes RGPD, volume et cadre contractuel." },
 ] as const
 
 const btnSolar =
@@ -51,9 +62,15 @@ export function MediaPartnerApplicationForm() {
       name: "",
       email: "",
       companyName: "",
+      country: "BE",
+      vatNumber: "",
       websiteUrl: "",
+      acquisitionChannel: "meta_google_ads",
       experienceDescription: "",
       expectedLeadsPerMonth: undefined,
+      b2bStatusCertified: false,
+      rgpdOptinCertified: false,
+      termsAccepted: false,
     } as DefaultValues<MediaPartnerRegistrationInput>,
   })
 
@@ -100,7 +117,7 @@ export function MediaPartnerApplicationForm() {
   }
 
   return (
-    <div className="w-full max-w-lg">
+    <div className="w-full max-w-lg text-left">
       <AnimatePresence mode="wait">
         {success ? (
           <motion.div
@@ -125,7 +142,8 @@ export function MediaPartnerApplicationForm() {
               Candidature reçue.
             </p>
             <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-              Notre équipe vous recontactera sous <span className="font-mono tabular-nums">48h</span>.
+              Notre équipe vérifie vos informations légales et vous répond sous{" "}
+              <span className="font-mono tabular-nums">48h</span> ouvrées.
             </p>
           </motion.div>
         ) : (
@@ -135,10 +153,10 @@ export function MediaPartnerApplicationForm() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.35 }}
-            className="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-xl backdrop-blur-xl sm:p-8 [padding-left:max(1.25rem,env(safe-area-inset-left))] [padding-right:max(1.25rem,env(safe-area-inset-right))] [padding-bottom:max(1.25rem,env(safe-area-inset-bottom))]"
+            className="rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-xl backdrop-blur-xl sm:p-8 [padding-left:max(1.25rem,env(safe-area-inset-left))] [padding-right:max(1.25rem,env(safe-area-inset-right))] [padding-bottom:max(1.25rem,env(safe-area-inset-bottom))]"
           >
             <p className="mb-5 text-sm leading-relaxed text-slate-600">
-              Deux étapes courtes : identité, puis votre projet et volumes indicatifs.
+              Programme réservé aux professionnels B2B enregistrés (TVA / BCE).
             </p>
 
             {errorBanner && (
@@ -228,12 +246,49 @@ export function MediaPartnerApplicationForm() {
                           name="companyName"
                           render={({ field }) => (
                             <FormItem className="sm:col-span-2">
-                              <FormLabel className="text-slate-700">Structure / société</FormLabel>
+                              <FormLabel className="text-slate-700">Raison sociale</FormLabel>
                               <FormControl>
                                 <Input
-                                  placeholder="Nom commercial ou raison sociale"
+                                  placeholder="Nom légal de l'entreprise"
                                   className={fieldClass}
                                   {...field}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="country"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-slate-700">Pays (ISO 2)</FormLabel>
+                              <FormControl>
+                                <Input
+                                  maxLength={2}
+                                  placeholder="BE"
+                                  className={`${fieldClass} font-mono uppercase`}
+                                  {...field}
+                                  onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="vatNumber"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-slate-700">N° TVA / BCE / NIF</FormLabel>
+                              <FormControl>
+                                <Input
+                                  placeholder="BE0123456789"
+                                  className={`${fieldClass} font-mono uppercase`}
+                                  {...field}
+                                  onChange={(e) => field.onChange(e.target.value.toUpperCase())}
                                 />
                               </FormControl>
                               <FormMessage />
@@ -268,16 +323,42 @@ export function MediaPartnerApplicationForm() {
                   {step === 1 && (
                     <div className="animate-in fade-in-0 flex flex-col gap-4 duration-200">
                       <h3 className="text-sm font-semibold text-foreground sm:hidden">{MP_STEP_META[1].title}</h3>
+
+                      <FormField
+                        control={form.control}
+                        name="acquisitionChannel"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-slate-700">Canal d&apos;acquisition principal</FormLabel>
+                            <FormControl>
+                              <select
+                                name={field.name}
+                                className="h-12 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                value={field.value}
+                                onChange={field.onChange}
+                              >
+                                {ACQUISITION_CHANNEL_OPTIONS.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {ACQUISITION_CHANNEL_LABELS[opt]}
+                                  </option>
+                                ))}
+                              </select>
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
                       <FormField
                         control={form.control}
                         name="experienceDescription"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel className="text-slate-700">Expérience & canaux</FormLabel>
+                            <FormLabel className="text-slate-700">Expérience &amp; preuve de consentement RGPD</FormLabel>
                             <FormControl>
                               <Textarea
-                                placeholder="Canaux utilisés, niches, preuves de performance, conformité publicitaire…"
-                                className="min-h-[min(28vh,8rem)] max-h-[min(40vh,14rem)] resize-y rounded-xl border-input bg-card text-base shadow-xs focus-visible:border-ring focus-visible:ring-ring sm:min-h-[140px] sm:max-h-none sm:text-sm"
+                                placeholder="Précisez vos sources de trafic, votre méthode d'obtention de l'opt-in RGPD et vos volumes passés…"
+                                className="min-h-[min(24vh,7rem)] max-h-[min(40vh,13rem)] resize-y rounded-xl border-input bg-card text-base shadow-xs focus-visible:border-ring focus-visible:ring-ring sm:min-h-[110px] sm:max-h-none sm:text-sm"
                                 {...field}
                               />
                             </FormControl>
@@ -285,6 +366,7 @@ export function MediaPartnerApplicationForm() {
                           </FormItem>
                         )}
                       />
+
                       <FormField
                         control={form.control}
                         name="expectedLeadsPerMonth"
@@ -293,6 +375,7 @@ export function MediaPartnerApplicationForm() {
                             <FormLabel className="text-slate-700">Volume indicatif (leads qualifiés / mois)</FormLabel>
                             <FormControl>
                               <Input
+                                name={field.name}
                                 type="number"
                                 inputMode="numeric"
                                 min={1}
@@ -310,6 +393,87 @@ export function MediaPartnerApplicationForm() {
                           </FormItem>
                         )}
                       />
+
+                      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700">
+                        <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                          <ShieldCheck className="h-4 w-4 text-accent" />
+                          <span>Engagements contractuels obligatoires</span>
+                        </div>
+
+                        <FormField
+                          control={form.control}
+                          name="b2bStatusCertified"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-row items-start gap-2.5 space-y-0">
+                              <FormControl>
+                                <Checkbox
+                                  checked={field.value}
+                                  onCheckedChange={(v) => field.onChange(v === true)}
+                                  className="mt-0.5"
+                                />
+                              </FormControl>
+                              <div className="flex flex-col gap-1 leading-snug">
+                                <FormLabel className="font-normal text-slate-700 cursor-pointer">
+                                  Je certifie agir exclusivement en B2B avec une entreprise enregistrée et m&apos;engage à émettre des factures conformes (TVA BE ou TVA intracommunautaire VIES active) pour tout règlement.
+                                </FormLabel>
+                                <FormMessage />
+                              </div>
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="rgpdOptinCertified"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-row items-start gap-2.5 space-y-0">
+                              <FormControl>
+                                <Checkbox
+                                  checked={field.value}
+                                  onCheckedChange={(v) => field.onChange(v === true)}
+                                  className="mt-0.5"
+                                />
+                              </FormControl>
+                              <div className="flex flex-col gap-1 leading-snug">
+                                <FormLabel className="font-normal text-slate-700 cursor-pointer">
+                                  Je garantis que 100 % des prospects orientés disposent d&apos;un consentement RGPD préalable et traçable (preuve horodatée fournie sous <span className="font-mono tabular-nums">48h</span> sur demande) et j&apos;interdis tout démarchage froid non consenti ou usurpation de marque.
+                                </FormLabel>
+                                <FormMessage />
+                              </div>
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="termsAccepted"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-row items-start gap-2.5 space-y-0">
+                              <FormControl>
+                                <Checkbox
+                                  checked={field.value}
+                                  onCheckedChange={(v) => field.onChange(v === true)}
+                                  className="mt-0.5"
+                                />
+                              </FormControl>
+                              <div className="flex flex-col gap-1 leading-snug">
+                                <FormLabel className="font-normal text-slate-700 cursor-pointer">
+                                  J&apos;accepte sans réserve les{" "}
+                                  <Link
+                                    href="/cgv#media-partners-terms"
+                                    target="_blank"
+                                    className="font-semibold text-primary underline underline-offset-2"
+                                  >
+                                    Conditions Particulières Media Partners (Art. 7 CGV)
+                                  </Link>
+                                  {" "} : condition suspensive de Validation Qualité Aegis avant exigibilité, exclusion des doublons (<span className="font-mono tabular-nums">90j</span>), rejets et litiges installateurs, clause de rétention anti-fraude et compétence exclusive des tribunaux de Liège (droit belge).
+                                </FormLabel>
+                                <FormMessage />
+                              </div>
+                            </FormItem>
+                          )}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>

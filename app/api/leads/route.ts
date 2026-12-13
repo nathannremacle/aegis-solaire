@@ -10,6 +10,7 @@ import {
 } from "@/lib/marketplace-pricing"
 import { canonicalizeProjectDetailsText } from "@/lib/lead-display-helpers"
 import { checkRateLimit } from "@/lib/rate-limit"
+import { resolveActiveMediaPartnerCode } from "@/lib/media-partner-attribution"
 import { sendProspectConfirmationEmail } from "@/lib/prospect-confirmation-email"
 import { sendAdminNewLeadAlertEmail } from "@/lib/notify-admin-lead"
 import { sendMetaConversionApiLead } from "@/lib/meta-capi"
@@ -188,9 +189,11 @@ export async function POST(request: NextRequest) {
     const dataRetentionUntil = new Date()
     dataRetentionUntil.setFullYear(dataRetentionUntil.getFullYear() + 3)
 
-    const mediaPartnerCode = data.mediaPartnerCode
-      ? data.mediaPartnerCode.trim().slice(0, 50)
-      : null
+    const mediaPartnerCode = await resolveActiveMediaPartnerCode({
+      supabase,
+      request,
+      bodyCode: data.mediaPartnerCode,
+    })
 
     const validRoofMaterials = ["tuiles", "ardoises", "plat_epdm", "bac_acier", "zinc_autre", "fibrociment_amiante"]
     const safeRoofMaterial = data.roofMaterial && validRoofMaterials.includes(data.roofMaterial) ? data.roofMaterial : null
@@ -281,7 +284,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: geoContradiction }, { status: 400 })
     }
 
-    const duplicateSinceIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+    const duplicateWindowDays = mediaPartnerCode ? 90 : 30
+    const duplicateSinceIso = new Date(
+      Date.now() - duplicateWindowDays * 24 * 60 * 60 * 1000
+    ).toISOString()
 
     // Enrichissement & Contrôles automatiques en parallèle (DNS MX, SPW ICAR, BCE, Lookup opérateur, Doublons 30j)
     const [verifications, dupByEmailRes, dupByPhoneRes, lookupFallback] = await Promise.all([
@@ -445,10 +451,10 @@ export async function POST(request: NextRequest) {
       verifications.globalTrustScoreDelta -= 20
       verifications.warningFlags.push(
         duplicateCheck.hasDuplicatePhone && duplicateCheck.hasDuplicateEmail
-          ? "Doublon exact détecté (< 30 jours : même e-mail et téléphone)"
+          ? `Doublon exact détecté (< ${duplicateWindowDays} jours : même e-mail et téléphone)`
           : duplicateCheck.hasDuplicatePhone
-            ? "Doublon téléphone détecté (< 30 jours)"
-            : "Doublon e-mail détecté (< 30 jours)"
+            ? `Doublon téléphone détecté (< ${duplicateWindowDays} jours)`
+            : `Doublon e-mail détecté (< ${duplicateWindowDays} jours)`
       )
     }
 
@@ -523,16 +529,19 @@ export async function POST(request: NextRequest) {
       id: string
       status: string | null
       email: string | null
+      media_partner_code?: string | null
       qualification_metadata?: Record<string, unknown> | null
     } | null = null
     if (data.sessionId) {
       const { data: ex } = await supabase
         .from("leads")
-        .select("id, status, email, qualification_metadata")
+        .select("id, status, email, media_partner_code, qualification_metadata")
         .eq("session_id", data.sessionId)
         .maybeSingle()
       existingSessionLead = ex ?? null
     }
+    const effectiveMediaPartnerCode =
+      mediaPartnerCode ?? existingSessionLead?.media_partner_code ?? null
     const isResubmitSameFinalizedSession = Boolean(
       existingSessionLead && existingSessionLead.status !== "draft_email_only"
     )
@@ -586,7 +595,7 @@ export async function POST(request: NextRequest) {
       credit_cost,
       max_slots: resolvedMaxSlots,
       allocation_mode: resolvedAllocationMode,
-      media_partner_code: mediaPartnerCode,
+      media_partner_code: effectiveMediaPartnerCode,
       first_name,
       last_name,
       email,
@@ -830,7 +839,7 @@ export async function POST(request: NextRequest) {
           scoreFactors: factors,
           creditCost: credit_cost,
           sourceForm: safeSourceForm,
-          mediaPartnerCode,
+          mediaPartnerCode: effectiveMediaPartnerCode,
           message: projectDetailsText,
           verifications,
           contactPreference: data.contactPreference || "written_first",

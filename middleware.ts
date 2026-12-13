@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
+import {
+  MEDIA_PARTNER_REF_COOKIE,
+  MEDIA_PARTNER_REF_MAX_AGE_SECONDS,
+  sanitizeMediaPartnerCode,
+} from "@/lib/media-partner-commission"
 
 const EXPRESS_PARTNER_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EXPRESS_TOKEN_HEX_REGEX = /^[0-9a-f]{32}$/i
@@ -9,6 +14,7 @@ const EXPRESS_TOKEN_HEX_REGEX = /^[0-9a-f]{32}$/i
  * - Injection des headers de sécurité (HSTS, CSP, Frame Options, etc.)
  * - Protection CSRF pour les API d'administration et partenaires
  * - Propagation transparente du jeton d'accès express partenaire depuis les e-mails
+ * - Capture First-Party 30 jours du code affilié ?ref=CODE
  */
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -28,11 +34,26 @@ export function middleware(request: NextRequest) {
     }
   }
 
+  const mpRefFromUrl =
+    request.method === "GET"
+      ? sanitizeMediaPartnerCode(request.nextUrl.searchParams.get("ref"))
+      : null
+
   const response = NextResponse.next({
     request: {
       headers: requestHeaders,
     },
   })
+
+  if (mpRefFromUrl) {
+    response.cookies.set(MEDIA_PARTNER_REF_COOKIE, mpRefFromUrl, {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: MEDIA_PARTNER_REF_MAX_AGE_SECONDS,
+    })
+  }
 
   if (expressCookieValue) {
     response.cookies.set("aegis_partner_express", expressCookieValue, {
@@ -78,12 +99,14 @@ export function middleware(request: NextRequest) {
   response.headers.set("Content-Security-Policy", cspHeader)
 
   // 3. Protection CSRF pour le panel ADMIN et API partenaires mutantes
-  const isPublicMediaPartnerRegister = pathname === "/api/media-partners/register"
+  const isPublicMediaPartnerRoute =
+    pathname === "/api/media-partners/register" ||
+    pathname === "/api/media-partners/auth/request-access"
   const isPublicPartnerCreditsOrder = pathname === "/api/partners/credits/order"
 
   const isProtectedApi =
     pathname.startsWith("/api/admin") ||
-    (pathname.startsWith("/api/media-partners") && !isPublicMediaPartnerRegister)
+    (pathname.startsWith("/api/media-partners") && !isPublicMediaPartnerRoute)
 
   if (isProtectedApi) {
     const method = request.method

@@ -10,6 +10,10 @@ import {
   type AdminPartnerPurchaseCrmItem,
   type AdminPartnerPurchaseSummary,
 } from "@/lib/admin/partner-purchases"
+import {
+  evaluateMediaPartnerLeadState,
+  getLeadCommissionAmount,
+} from "@/lib/media-partner-commission"
 
 export type AdminDashboardData = {
   generated_at: string
@@ -186,6 +190,8 @@ async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
     partnersRes,
     purchasesRes,
     mediaPartnersRes,
+    attributedMpLeadsRes,
+    approvedMpDisputesRes,
     creditOrdersRes,
     disputesRes,
     auditLogsRes,
@@ -198,7 +204,9 @@ async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
     supabase.from("media_partner_applications").select("*", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("partners").select("id, company_name, email, phone, credits, segment, target_provinces, created_at, is_test"),
     supabase.from("lead_purchases").select("id, lead_id, partner_id, credits_spent, purchased_at"),
-    supabase.from("media_partners").select("id, name, tracking_code, commission_b2b, commission_b2c, status"),
+    supabase.from("media_partners").select("id, name, company_name, tracking_code, commission_b2b, commission_b2c, status").eq("status", "active"),
+    supabase.from("leads").select("id, media_partner_code, segment, status, marketplace_status, media_payout_id, qualification_metadata").not("media_partner_code", "is", null),
+    supabase.from("lead_disputes").select("lead_id").eq("status", "approved"),
     supabase.from("credit_orders").select("id, partner_id, pack_name, credits, price_htva, price_ttc, transfer_reference, status, created_at, validated_at, partners(company_name)").order("created_at", { ascending: false }).limit(100),
     supabase.from("lead_disputes").select("id, purchase_id, lead_id, partner_id, reason, details, created_at, status, partners(company_name), leads!inner(first_name, last_name, company, segment)").eq("status", "pending").order("created_at", { ascending: true }).limit(10),
     supabase.from("audit_log").select("id, admin_email, action, entity_type, entity_id, details, created_at").order("created_at", { ascending: false }).limit(10),
@@ -242,6 +250,36 @@ async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
   const pendingOrders = orders.filter((o) => o.status === "pending")
   const paidOrders = orders.filter((o) => o.status === "paid")
 
+  const approvedMpDisputeIds = new Set(
+    (approvedMpDisputesRes.data ?? []).map((d: any) => d.lead_id).filter(Boolean)
+  )
+  const attributedMpLeads = attributedMpLeadsRes.data ?? []
+  const mediaPartnersBreakdown = (mediaPartnersRes.data ?? []).map((mp: any) => {
+    const code = String(mp.tracking_code || "").toLowerCase()
+    const myLeads = attributedMpLeads.filter(
+      (l: any) =>
+        String(l.media_partner_code || "").toLowerCase() === code &&
+        l.status !== "draft_email_only"
+    )
+    let validatedCount = 0
+    let commissionDue = 0
+    for (const lead of myLeads) {
+      const state = evaluateMediaPartnerLeadState(lead, approvedMpDisputeIds)
+      if (state === "qualified" || state === "paid") validatedCount += 1
+      if (state === "qualified") {
+        commissionDue += getLeadCommissionAmount(lead.segment, mp)
+      }
+    }
+    return {
+      id: mp.id,
+      company_name: mp.company_name || mp.name || "Partenaire Média",
+      tracking_code: mp.tracking_code,
+      attributed_leads_count: myLeads.length,
+      validated_leads_count: validatedCount,
+      total_commission_due: commissionDue,
+    }
+  })
+
   return {
     generated_at: now.toISOString(),
     leads: {
@@ -279,15 +317,11 @@ async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
       paid_htva_month: paidOrders.filter((o) => o.validated_at && o.validated_at >= startOfMonth).reduce((acc, o) => acc + (Number(o.price_htva) || 0), 0),
     },
     media_partners: {
-      total_commissions_due: 0,
-      breakdown: (mediaPartnersRes.data ?? []).map((mp: any) => ({
-        id: mp.id,
-        company_name: mp.company_name || mp.name || "Partenaire Média",
-        tracking_code: mp.tracking_code,
-        attributed_leads_count: 0,
-        validated_leads_count: 0,
-        total_commission_due: 0,
-      })),
+      total_commissions_due: mediaPartnersBreakdown.reduce(
+        (sum, mp) => sum + mp.total_commission_due,
+        0
+      ),
+      breakdown: mediaPartnersBreakdown,
     },
     badges: {
       pending_review_leads: leadsNeedsReviewRes.data?.length ?? 0,

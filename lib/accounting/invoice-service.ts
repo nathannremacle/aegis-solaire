@@ -19,6 +19,10 @@ import {
   computeLeadPurchaseFinancials,
   isTestPartnerAccount,
 } from "@/lib/admin/partner-purchases"
+import {
+  evaluateMediaPartnerLeadState,
+  getLeadCommissionAmount,
+} from "@/lib/media-partner-commission"
 
 export function formatBelgianVat(raw?: string | null): {
   bceDigits: string | null
@@ -590,6 +594,7 @@ export async function getUnifiedAccountingData(params?: {
     auditChecklistRes,
     mediaPartnersRes,
     attributedLeadsRes,
+    approvedDisputesRes,
   ] = await Promise.all([
     supabase.from("invoices").select("*").order("issued_at", { ascending: true }).limit(1000),
     supabase.from("accounting_expenses").select("*").order("expense_date", { ascending: false }).limit(500),
@@ -636,7 +641,8 @@ export async function getUnifiedAccountingData(params?: {
       .order("created_at", { ascending: true })
       .limit(1000),
     supabase.from("media_partners").select("id, tracking_code, commission_b2b, commission_b2c, status").eq("status", "active"),
-    supabase.from("leads").select("media_partner_code, segment, marketplace_status").not("media_partner_code", "is", null),
+    supabase.from("leads").select("id, media_partner_code, segment, status, marketplace_status, media_payout_id, qualification_metadata").not("media_partner_code", "is", null),
+    supabase.from("lead_disputes").select("lead_id").eq("status", "approved"),
   ])
 
   const hasDedicatedTables = !invoicesRes.error && !expensesRes.error && !checklistRes.error
@@ -1005,22 +1011,25 @@ export async function getUnifiedAccountingData(params?: {
     (a, b) => b.totalHtva - a.totalHtva
   )
 
-  // 8. Commissions Media Partners dues
-  const mpByCode = new Map<string, { b2b: number; b2c: number }>()
+  // 8. Commissions Media Partners dues (uniquement validés, non retirés, sans litige approuvé et non payés)
+  const approvedDisputeLeadIds = new Set(
+    (approvedDisputesRes.data ?? []).map((d: any) => d.lead_id).filter(Boolean)
+  )
+  const mpByCode = new Map<string, { commission_b2b: number; commission_b2c: number }>()
   for (const mp of mediaPartnersRes.data ?? []) {
     if (mp.tracking_code) {
-      mpByCode.set(mp.tracking_code, {
-        b2b: Number(mp.commission_b2b || 0),
-        b2c: Number(mp.commission_b2c || 0),
+      mpByCode.set(String(mp.tracking_code).toLowerCase(), {
+        commission_b2b: Number(mp.commission_b2b ?? 30),
+        commission_b2c: Number(mp.commission_b2c ?? 10),
       })
     }
   }
   let mediaCommissionsDueEur = 0
   for (const l of attributedLeadsRes.data ?? []) {
-    if (l.marketplace_status !== "available" && l.marketplace_status !== "sold_out") continue
-    const mp = mpByCode.get(l.media_partner_code)
+    if (evaluateMediaPartnerLeadState(l, approvedDisputeLeadIds) !== "qualified") continue
+    const mp = mpByCode.get(String(l.media_partner_code || "").toLowerCase())
     if (!mp) continue
-    mediaCommissionsDueEur += l.segment === "B2B" ? mp.b2b : mp.b2c
+    mediaCommissionsDueEur += getLeadCommissionAmount(l.segment, mp)
   }
 
   const missingVatPartnersCount = Array.from(partnerById.values()).filter(

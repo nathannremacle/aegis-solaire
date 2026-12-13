@@ -1,14 +1,14 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { Suspense, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { ArrowLeft, Eye, EyeOff, Loader2, Megaphone } from "lucide-react"
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Megaphone } from "lucide-react"
 import { motion } from "framer-motion"
 
 const containerVariants = {
@@ -29,12 +29,56 @@ const itemVariants = {
 }
 
 export default function MediaPartnerLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-background">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      }
+    >
+      <MediaPartnerLoginForm />
+    </Suspense>
+  )
+}
+
+function MediaPartnerLoginForm() {
   const router = useRouter()
-  const [email, setEmail] = useState("")
+  const searchParams = useSearchParams()
+  const [email, setEmail] = useState(() => searchParams.get("email") || "")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+  const [resetMode, setResetMode] = useState(() => searchParams.get("mode") === "reset")
+  const [resetSuccess, setResetSuccess] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  async function handleResetRequest(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setResetSuccess(null)
+    setLoading(true)
+    try {
+      const res = await fetch("/api/media-partners/auth/request-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      })
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setError(payload.error || "Impossible d'envoyer le lien pour le moment.")
+      } else {
+        setResetSuccess(
+          payload.message ||
+            "Si un compte actif correspond à cet e-mail, un lien sécurisé vient d'être envoyé."
+        )
+      }
+    } catch {
+      setError("Une erreur réseau est survenue.")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -43,7 +87,7 @@ export default function MediaPartnerLoginPage() {
     try {
       const supabase = createClient()
       const { error: authError } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim().toLowerCase(),
         password,
       })
       if (authError) {
@@ -83,18 +127,22 @@ export default function MediaPartnerLoginPage() {
               Partenaires média
             </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Espace affilié</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Suivi des leads et commissions · Aegis Solaire</p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            {resetMode ? "Accès & mot de passe" : "Espace affilié"}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Suivi des leads et commissions · Aegis Solaire
+          </p>
         </motion.div>
 
         <motion.form
           variants={itemVariants}
-          onSubmit={handleSubmit}
+          onSubmit={resetMode ? handleResetRequest : handleSubmit}
           className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-xs"
         >
           <div className="flex flex-col gap-2">
             <Label htmlFor="email" className="text-sm font-medium text-foreground">
-              E-mail
+              E-mail professionnel
             </Label>
             <Input
               id="email"
@@ -107,35 +155,59 @@ export default function MediaPartnerLoginPage() {
               className="h-11 rounded-xl"
             />
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="password" className="text-sm font-medium text-foreground">
-              Mot de passe
-            </Label>
-            <div className="relative">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="h-11 pr-11 rounded-xl"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-r-xl cursor-pointer"
-                aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-                title={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
+
+          {!resetMode && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="password" className="text-sm font-medium text-foreground">
+                  Mot de passe
+                </Label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null)
+                    setResetSuccess(null)
+                    setResetMode(true)
+                  }}
+                  className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                >
+                  Mot de passe oublié / 1er accès ?
+                </button>
+              </div>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  className="h-11 pr-11 rounded-xl"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded-r-xl cursor-pointer"
+                  aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                  title={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
+
+          {resetSuccess && (
+            <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-900">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              <span>{resetSuccess}</span>
+            </div>
+          )}
+
           {error && (
             <motion.p
               initial={{ opacity: 0, y: -4 }}
@@ -146,6 +218,7 @@ export default function MediaPartnerLoginPage() {
               {error}
             </motion.p>
           )}
+
           <Button
             type="submit"
             className="h-12 w-full bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-bold shadow-xs transition-colors cursor-pointer justify-center"
@@ -154,12 +227,28 @@ export default function MediaPartnerLoginPage() {
             {loading ? (
               <span className="flex items-center justify-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin text-accent" />
-                Connexion…
+                {resetMode ? "Envoi…" : "Connexion…"}
               </span>
+            ) : resetMode ? (
+              "Recevoir mon lien d'accès"
             ) : (
               "Se connecter"
             )}
           </Button>
+
+          {resetMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null)
+                setResetSuccess(null)
+                setResetMode(false)
+              }}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              Retour à la connexion par mot de passe
+            </button>
+          )}
         </motion.form>
 
         <motion.p variants={itemVariants} className="text-center">

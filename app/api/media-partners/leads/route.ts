@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getMediaPartner } from "@/lib/media-partner-auth"
 import { createServiceRoleClient } from "@/lib/supabase/admin"
+import {
+  evaluateMediaPartnerLeadState,
+  getLeadCommissionAmount,
+} from "@/lib/media-partner-commission"
 
 export async function GET(request: NextRequest) {
   const partner = await getMediaPartner()
@@ -18,8 +22,12 @@ export async function GET(request: NextRequest) {
 
   let query = supabase
     .from("leads")
-    .select("id, segment, province, status, created_at", { count: "exact" })
-    .eq("media_partner_code", partner.tracking_code)
+    .select(
+      "id, segment, province, surface_area, status, marketplace_status, media_payout_id, qualification_metadata, created_at",
+      { count: "exact" }
+    )
+    .ilike("media_partner_code", partner.tracking_code)
+    .neq("status", "draft_email_only")
     .order("created_at", { ascending: false })
     .range(from, from + limit - 1)
 
@@ -40,21 +48,48 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Erreur lors de la récupération" }, { status: 500 })
   }
 
-  const QUALIFIED_STATUSES = ["qualified", "converted", "HOT_LEAD"]
+  const rows = data ?? []
+  const leadIds = rows.map((l) => l.id)
+  let approvedDisputeLeadIds = new Set<string>()
+  if (leadIds.length > 0) {
+    const { data: disputes } = await supabase
+      .from("lead_disputes")
+      .select("lead_id")
+      .in("lead_id", leadIds)
+      .eq("status", "approved")
+    approvedDisputeLeadIds = new Set((disputes ?? []).map((d) => d.lead_id))
+  }
 
-  const leads = (data ?? []).map((lead) => {
-    const isQualified = QUALIFIED_STATUSES.includes(lead.status)
-    const commission = isQualified
-      ? lead.segment === "B2C"
-        ? partner.commission_b2c
-        : partner.commission_b2b
-      : 0
+  const payoutIds = Array.from(
+    new Set(rows.map((l) => l.media_payout_id).filter((x): x is string => Boolean(x)))
+  )
+  const payoutStatusMap = new Map<string, { status: string; period_label: string }>()
+  if (payoutIds.length > 0) {
+    const { data: payouts } = await supabase
+      .from("media_partner_payouts")
+      .select("id, status, period_label")
+      .in("id", payoutIds)
+    for (const p of payouts ?? []) {
+      payoutStatusMap.set(p.id, { status: p.status, period_label: p.period_label })
+    }
+  }
+
+  const leads = rows.map((lead) => {
+    const decisionState = evaluateMediaPartnerLeadState(lead, approvedDisputeLeadIds)
+    const commission =
+      decisionState === "qualified" || decisionState === "paid"
+        ? getLeadCommissionAmount(lead.segment, partner)
+        : 0
+    const payoutInfo = lead.media_payout_id ? payoutStatusMap.get(lead.media_payout_id) : null
 
     return {
       id: lead.id,
       segment: lead.segment,
       province: lead.province,
-      status: lead.status,
+      surface_area: lead.surface_area,
+      status: decisionState,
+      payout_status: payoutInfo?.status ?? null,
+      payout_period: payoutInfo?.period_label ?? null,
       commission,
       created_at: lead.created_at,
     }
