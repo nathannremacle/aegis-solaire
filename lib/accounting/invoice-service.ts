@@ -20,9 +20,9 @@ import {
   isTestPartnerAccount,
 } from "@/lib/admin/partner-purchases"
 import {
-  evaluateMediaPartnerLeadState,
-  getLeadCommissionAmount,
+  evaluatePartnerAttributedLeads,
 } from "@/lib/media-partner-commission"
+import { fetchLeadQualificationSets } from "@/lib/media-partner-server-eval"
 
 export function formatBelgianVat(raw?: string | null): {
   bceDigits: string | null
@@ -594,7 +594,6 @@ export async function getUnifiedAccountingData(params?: {
     auditChecklistRes,
     mediaPartnersRes,
     attributedLeadsRes,
-    approvedDisputesRes,
   ] = await Promise.all([
     supabase.from("invoices").select("*").order("issued_at", { ascending: true }).limit(1000),
     supabase.from("accounting_expenses").select("*").order("expense_date", { ascending: false }).limit(500),
@@ -640,9 +639,8 @@ export async function getUnifiedAccountingData(params?: {
       .eq("action", "accounting_checklist_toggled")
       .order("created_at", { ascending: true })
       .limit(1000),
-    supabase.from("media_partners").select("id, tracking_code, commission_b2b, commission_b2c, status").eq("status", "active"),
-    supabase.from("leads").select("id, media_partner_code, segment, status, marketplace_status, media_payout_id, qualification_metadata").not("media_partner_code", "is", null),
-    supabase.from("lead_disputes").select("lead_id").eq("status", "approved"),
+    supabase.from("media_partners").select("*").eq("status", "active"),
+    supabase.from("leads").select("id, media_partner_code, segment, status, marketplace_status, media_payout_id, qualification_metadata, created_at").not("media_partner_code", "is", null).neq("status", "draft_email_only"),
   ])
 
   const hasDedicatedTables = !invoicesRes.error && !expensesRes.error && !checklistRes.error
@@ -1011,25 +1009,28 @@ export async function getUnifiedAccountingData(params?: {
     (a, b) => b.totalHtva - a.totalHtva
   )
 
-  // 8. Commissions Media Partners dues (uniquement validés, non retirés, sans litige approuvé et non payés)
-  const approvedDisputeLeadIds = new Set(
-    (approvedDisputesRes.data ?? []).map((d: any) => d.lead_id).filter(Boolean)
+  // 8. Commissions Media Partners dues (respecte payout_trigger on_sale/on_validation, cap mensuel & litiges)
+  const allMpLeads = attributedLeadsRes.data ?? []
+  const { approvedDisputeLeadIds, purchasedLeadIds } = await fetchLeadQualificationSets(
+    supabase,
+    allMpLeads.map((l: any) => l.id)
   )
-  const mpByCode = new Map<string, { commission_b2b: number; commission_b2c: number }>()
-  for (const mp of mediaPartnersRes.data ?? []) {
-    if (mp.tracking_code) {
-      mpByCode.set(String(mp.tracking_code).toLowerCase(), {
-        commission_b2b: Number(mp.commission_b2b ?? 30),
-        commission_b2c: Number(mp.commission_b2c ?? 10),
-      })
-    }
-  }
   let mediaCommissionsDueEur = 0
-  for (const l of attributedLeadsRes.data ?? []) {
-    if (evaluateMediaPartnerLeadState(l, approvedDisputeLeadIds) !== "qualified") continue
-    const mp = mpByCode.get(String(l.media_partner_code || "").toLowerCase())
-    if (!mp) continue
-    mediaCommissionsDueEur += getLeadCommissionAmount(l.segment, mp)
+  for (const mp of mediaPartnersRes.data ?? []) {
+    if (!mp.tracking_code) continue
+    const code = String(mp.tracking_code).toLowerCase()
+    const myLeads = allMpLeads.filter(
+      (l: any) => String(l.media_partner_code || "").toLowerCase() === code
+    )
+    const evaluation = evaluatePartnerAttributedLeads(myLeads, {
+      commission_b2b: mp.commission_b2b,
+      commission_b2c: mp.commission_b2c,
+      payout_trigger: mp.payout_trigger,
+      monthly_qualified_cap: mp.monthly_qualified_cap,
+      approvedDisputedLeadIds: approvedDisputeLeadIds,
+      purchasedLeadIds,
+    })
+    mediaCommissionsDueEur += evaluation.commissionDue
   }
 
   const missingVatPartnersCount = Array.from(partnerById.values()).filter(

@@ -289,6 +289,22 @@ export default function CGV() {
           <p className="mt-3 leading-relaxed">
             Le Partenaire Média agit en totale indépendance. Les présentes stipulations ne créent ni contrat de travail, ni mandat d&apos;agent commercial au sens du Livre X du Code de droit économique (aucune indemnité d&apos;éviction ou de clientèle n&apos;est due en fin de collaboration), ni société de fait. L&apos;Exploitant ne garantit aucun volume minimal ni aucune pérennité du programme, et peut y mettre fin à tout moment moyennant le règlement des seuls Leads déjà définitivement validés, conformes et non litigieux.
           </p>
+
+          <h3 className="mt-5 text-lg font-medium text-foreground">7.8. Plafond mensuel (Cap), Mode de déclenchement &amp; Régulation de capacité</h3>
+          <p className="mt-3 leading-relaxed">
+            Afin d&apos;assurer l&apos;équilibre économique et la capacité d&apos;absorption du réseau d&apos;installateurs, chaque compte Partenaire Média est soumis à deux paramètres contractuels visibles en temps réel dans son espace affilié :
+          </p>
+          <ul className="mt-2 list-disc space-y-1.5 pl-6">
+            <li>
+              <strong className="text-foreground">Plafond mensuel maximal (Cap mensuel) :</strong> Sauf relèvement écrit préalable par l&apos;Exploitant dans l&apos;interface de gestion, le nombre de Leads commissionnables est plafonné par défaut à <strong className="font-mono tabular-nums text-foreground">dix (10) Leads validés par mois calendrier</strong>. Tout Lead généré au-delà du Cap mensuel actif au moment de son traitement n&apos;ouvre droit à aucune rémunération ni report sur les mois suivants.
+            </li>
+            <li>
+              <strong className="text-foreground">Mode de déclenchement (<code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">on_sale</code> / <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">on_validation</code>) :</strong> Par défaut, sauf dérogation expresse activée sur le compte, la rémunération est déclenchée au premier déblocage effectif du dossier par un installateur partenaire (<code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">on_sale</code>). Lorsqu&apos;un partenaire bénéficie du mode <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">on_validation</code>, la rémunération demeure strictement bornée par son Cap mensuel.
+            </li>
+            <li>
+              <strong className="text-foreground">Régulation de saturation locale :</strong> L&apos;Exploitant peut suspendre temporairement la publication de nouveaux dossiers ou mettre en pause un canal dès que la capacité d&apos;absorption du réseau d&apos;installateurs sur une province ou un segment est saturée ; les dossiers non publiés pour régulation de capacité ne sont pas commissionnables (art. 7.3).
+            </li>
+          </ul>
         </section>
 
         {/* 8. Protection des données & RGPD */}

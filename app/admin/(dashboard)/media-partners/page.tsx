@@ -71,6 +71,8 @@ type MediaPartner = {
   tracking_code: string
   commission_b2b: number
   commission_b2c: number
+  monthly_qualified_cap?: number
+  payout_trigger?: "on_sale" | "on_validation"
   status: string
   created_at: string
   tax_regime?: {
@@ -81,13 +83,21 @@ type MediaPartner = {
   stats: {
     totalLeads: number
     pendingLeads: number
+    awaitingSaleLeads?: number
     qualifiedLeads: number
     unpaidQualifiedCount: number
+    capExceededLeads?: number
+    currentMonthQualifiedCount?: number
+    remainingCapThisMonth?: number
+    capReachedThisMonth?: boolean
     rejectedLeads: number
     b2bQualified: number
     b2cQualified: number
     commissionDue: number
     commissionPaid: number
+    soldLeadsCount?: number
+    revenueHtva?: number
+    netMarginHtva?: number
   }
 }
 
@@ -138,6 +148,8 @@ export default function AdminMediaPartnersPage() {
     bic: "",
     commission_b2b: 30,
     commission_b2c: 10,
+    monthly_qualified_cap: 10,
+    payout_trigger: "on_sale" as "on_sale" | "on_validation",
     status: "active",
   })
   const [saving, setSaving] = useState(false)
@@ -152,6 +164,8 @@ export default function AdminMediaPartnersPage() {
     website_url: "",
     commission_b2b: 30,
     commission_b2c: 10,
+    monthly_qualified_cap: 10,
+    payout_trigger: "on_sale" as "on_sale" | "on_validation",
   })
   const [creating, setCreating] = useState(false)
 
@@ -213,6 +227,8 @@ export default function AdminMediaPartnersPage() {
       bic: mp.bic || "",
       commission_b2b: mp.commission_b2b,
       commission_b2c: mp.commission_b2c,
+      monthly_qualified_cap: mp.monthly_qualified_cap ?? 10,
+      payout_trigger: (mp.payout_trigger === "on_validation" ? "on_validation" : "on_sale") as "on_sale" | "on_validation",
       status: mp.status,
     })
   }
@@ -262,6 +278,8 @@ export default function AdminMediaPartnersPage() {
         website_url: "",
         commission_b2b: 30,
         commission_b2c: 10,
+        monthly_qualified_cap: 10,
+        payout_trigger: "on_sale",
       })
       await loadPartners()
     } catch (e: any) {
@@ -577,10 +595,11 @@ export default function AdminMediaPartnersPage() {
               <tr className="border-b border-border bg-muted/50">
                 <th className="px-4 py-3 text-left font-medium">Partenaire</th>
                 <th className="px-4 py-3 text-left font-medium">Code ref</th>
-                <th className="px-4 py-3 text-left font-medium">Statut / SEPA</th>
+                <th className="px-4 py-3 text-left font-medium">Sécurité / Cap</th>
                 <th className="px-4 py-3 text-right font-medium">Leads</th>
                 <th className="px-4 py-3 text-right font-medium">Validés (B2B/B2C)</th>
                 <th className="px-4 py-3 text-right font-medium">Grille</th>
+                <th className="px-4 py-3 text-right font-medium">CA / Marge</th>
                 <th className="px-4 py-3 text-right font-medium text-amber-600">À payer</th>
                 <th className="px-4 py-3 text-right font-medium text-emerald-700">Payé</th>
                 <th className="px-4 py-3 text-right font-medium">Actions</th>
@@ -608,19 +627,38 @@ export default function AdminMediaPartnersPage() {
                     <div className="flex flex-col gap-1 items-start">
                       <StatusBadge status={mp.status} />
                       <span className="text-[11px] font-mono text-muted-foreground">
+                        {mp.payout_trigger === "on_validation" ? "À la validation" : "À la vente (on_sale)"} · Cap{" "}
+                        {mp.stats.currentMonthQualifiedCount ?? 0}/{mp.monthly_qualified_cap ?? 10}
+                      </span>
+                      <span className="text-[11px] font-mono text-muted-foreground">
                         {mp.country || "BE"} · {mp.iban ? "IBAN OK" : "IBAN manquant"}
                       </span>
                     </div>
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums">
                     {mp.stats.totalLeads}
-                    <div className="text-[11px] text-muted-foreground">{mp.stats.pendingLeads} att.</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {mp.stats.pendingLeads} att.{mp.stats.awaitingSaleLeads ? ` · ${mp.stats.awaitingSaleLeads} inv.` : ""}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-xs">
                     {mp.stats.qualifiedLeads} ({mp.stats.b2bQualified} / {mp.stats.b2cQualified})
+                    {mp.stats.capExceededLeads ? (
+                      <div className="text-[11px] text-amber-600">{mp.stats.capExceededLeads} hors cap</div>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-xs">
                     {mp.commission_b2b} € / {mp.commission_b2c} €
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono tabular-nums text-xs">
+                    <div>{(mp.stats.revenueHtva ?? 0).toLocaleString("fr-BE")} €</div>
+                    <div
+                      className={`text-[11px] font-bold ${
+                        (mp.stats.netMarginHtva ?? 0) < 0 ? "text-red-600" : "text-emerald-700"
+                      }`}
+                    >
+                      Marge {(mp.stats.netMarginHtva ?? 0).toLocaleString("fr-BE")} €
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-amber-600">
                     {mp.stats.commissionDue.toLocaleString("fr-BE")} €
@@ -907,6 +945,38 @@ export default function AdminMediaPartnersPage() {
                   </select>
                 </div>
               </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label>Mode de rémunération (Sécurité)</Label>
+                  <select
+                    className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                    value={form.payout_trigger}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        payout_trigger: e.target.value === "on_validation" ? "on_validation" : "on_sale",
+                      }))
+                    }
+                  >
+                    <option value="on_sale">À la vente installateur (on_sale · risque 0 €)</option>
+                    <option value="on_validation">À la validation (on_validation · plafonné)</option>
+                  </select>
+                </div>
+                <div>
+                  <Label>Plafond mensuel (Cap leads / mois)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={form.monthly_qualified_cap}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        monthly_qualified_cap: Math.max(0, parseInt(e.target.value, 10) || 0),
+                      }))
+                    }
+                  />
+                </div>
+              </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditing(null)}>Annuler</Button>
@@ -997,6 +1067,38 @@ export default function AdminMediaPartnersPage() {
                   value={createForm.commission_b2c}
                   onChange={(e) =>
                     setCreateForm((f) => ({ ...f, commission_b2c: parseInt(e.target.value, 10) || 0 }))
+                  }
+                />
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label>Mode de rémunération</Label>
+                <select
+                  className="h-10 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                  value={createForm.payout_trigger}
+                  onChange={(e) =>
+                    setCreateForm((f) => ({
+                      ...f,
+                      payout_trigger: e.target.value === "on_validation" ? "on_validation" : "on_sale",
+                    }))
+                  }
+                >
+                  <option value="on_sale">À la vente (on_sale · recommandé)</option>
+                  <option value="on_validation">À la validation (on_validation)</option>
+                </select>
+              </div>
+              <div>
+                <Label>Cap mensuel (leads / mois)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={createForm.monthly_qualified_cap}
+                  onChange={(e) =>
+                    setCreateForm((f) => ({
+                      ...f,
+                      monthly_qualified_cap: Math.max(0, parseInt(e.target.value, 10) || 0),
+                    }))
                   }
                 />
               </div>

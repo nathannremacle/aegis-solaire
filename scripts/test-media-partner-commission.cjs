@@ -51,28 +51,41 @@ test("Qualification commission : HOT_LEAD non publié ne déclenche PAS de commi
   )
 })
 
-test("Qualification commission : publié available/sold_out ouvre droit à commission", () => {
+test("Qualification commission : on_sale exige achat installateur, on_validation publie directement", () => {
+  const leadAvailable = {
+    id: "lead-2",
+    segment: "B2B",
+    status: "qualified",
+    marketplace_status: "available",
+    media_payout_id: null,
+    qualification_metadata: { withdrawn_from_marketplace: false },
+  }
+
+  // Défaut on_sale sans achat -> awaiting_sale
+  assert.equal(mp.evaluateMediaPartnerLeadState(leadAvailable), "awaiting_sale")
+
+  // Défaut on_sale avec achat -> qualified
   assert.equal(
-    mp.evaluateMediaPartnerLeadState({
-      id: "lead-2",
-      segment: "B2B",
-      status: "qualified",
-      marketplace_status: "available",
-      media_payout_id: null,
-      qualification_metadata: { withdrawn_from_marketplace: false },
+    mp.evaluateMediaPartnerLeadState(leadAvailable, undefined, {
+      purchasedLeadIds: new Set(["lead-2"]),
     }),
     "qualified"
   )
 
+  // Mode on_validation sans achat -> qualified
   assert.equal(
-    mp.evaluateMediaPartnerLeadState({
-      id: "lead-3",
-      segment: "B2C",
-      status: "qualified",
-      marketplace_status: "sold_out",
-      media_payout_id: null,
-      qualification_metadata: null,
-    }),
+    mp.evaluateMediaPartnerLeadState(
+      {
+        id: "lead-3",
+        segment: "B2C",
+        status: "qualified",
+        marketplace_status: "sold_out",
+        media_payout_id: null,
+        qualification_metadata: null,
+      },
+      undefined,
+      { payoutTrigger: "on_validation" }
+    ),
     "qualified"
   )
 })
@@ -188,4 +201,98 @@ test("Schéma candidature Media Partner : bloque si TVA manquante ou cases CGV/R
     vatNumber: "",
   })
   assert.equal(missingVat.success, false)
+})
+
+test("Sécurité anti-faillite : 200 leads en mode on_sale sans achat = 0 € dû", () => {
+  const leads200 = Array.from({ length: 200 }, (_, i) => ({
+    id: `lead-onsale-${String(i).padStart(3, "0")}`,
+    segment: "B2B",
+    status: "qualified",
+    marketplace_status: "available",
+    created_at: `2026-12-01T10:${String(i % 60).padStart(2, "0")}:00.000Z`,
+  }))
+
+  const evalZeroSales = mp.evaluatePartnerAttributedLeads(leads200, {
+    commission_b2b: 30,
+    commission_b2c: 10,
+    payout_trigger: "on_sale",
+    monthly_qualified_cap: 10,
+    purchasedLeadIds: new Set(),
+    now: new Date("2026-12-13T12:00:00Z"),
+  })
+
+  assert.equal(evalZeroSales.commissionDue, 0)
+  assert.equal(evalZeroSales.awaitingSaleLeads, 200)
+  assert.equal(evalZeroSales.totalQualified, 0)
+
+  const purchased3 = new Set(["lead-onsale-005", "lead-onsale-020", "lead-onsale-099"])
+  const eval3Sales = mp.evaluatePartnerAttributedLeads(leads200, {
+    commission_b2b: 30,
+    commission_b2c: 10,
+    payout_trigger: "on_sale",
+    monthly_qualified_cap: 10,
+    purchasedLeadIds: purchased3,
+    now: new Date("2026-12-13T12:00:00Z"),
+  })
+
+  assert.equal(eval3Sales.commissionDue, 90)
+  assert.equal(eval3Sales.totalQualified, 3)
+  assert.equal(eval3Sales.awaitingSaleLeads, 197)
+})
+
+test("Sécurité anti-faillite : 200 leads en mode on_validation plafonnés à monthly_qualified_cap (300 € max)", () => {
+  const leads200 = Array.from({ length: 200 }, (_, i) => ({
+    id: `lead-cap-${String(i).padStart(3, "0")}`,
+    segment: "B2B",
+    status: "qualified",
+    marketplace_status: "available",
+    created_at: `2026-12-${String((i % 20) + 1).padStart(2, "0")}T10:00:00.000Z`,
+  }))
+
+  const evalCapped = mp.evaluatePartnerAttributedLeads(leads200, {
+    commission_b2b: 30,
+    commission_b2c: 10,
+    payout_trigger: "on_validation",
+    monthly_qualified_cap: 10,
+    now: new Date("2026-12-13T12:00:00Z"),
+  })
+
+  assert.equal(evalCapped.totalQualified, 10)
+  assert.equal(evalCapped.capExceededLeads, 190)
+  assert.equal(evalCapped.commissionDue, 300)
+  assert.equal(evalCapped.capReachedThisMonth, true)
+  assert.equal(evalCapped.remainingCapThisMonth, 0)
+})
+
+test("Cap mensuel indépendant par mois calendrier (novembre vs décembre)", () => {
+  const leadsCrossMonth = [
+    ...Array.from({ length: 12 }, (_, i) => ({
+      id: `nov-${i}`,
+      segment: "B2C",
+      status: "qualified",
+      marketplace_status: "sold_out",
+      created_at: `2026-11-${String(i + 1).padStart(2, "0")}T10:00:00.000Z`,
+    })),
+    ...Array.from({ length: 4 }, (_, i) => ({
+      id: `dec-${i}`,
+      segment: "B2C",
+      status: "qualified",
+      marketplace_status: "sold_out",
+      created_at: `2026-12-${String(i + 1).padStart(2, "0")}T10:00:00.000Z`,
+    })),
+  ]
+
+  const ev = mp.evaluatePartnerAttributedLeads(leadsCrossMonth, {
+    commission_b2b: 30,
+    commission_b2c: 10,
+    payout_trigger: "on_validation",
+    monthly_qualified_cap: 10,
+    now: new Date("2026-12-13T12:00:00Z"),
+  })
+
+  assert.equal(ev.totalQualified, 14) // 10 en nov + 4 en déc
+  assert.equal(ev.capExceededLeads, 2) // 2 en excès en nov
+  assert.equal(ev.currentMonthQualifiedCount, 4)
+  assert.equal(ev.remainingCapThisMonth, 6)
+  assert.equal(ev.commissionDue, 140)
 })

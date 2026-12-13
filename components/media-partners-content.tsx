@@ -379,8 +379,7 @@ export function MediaPartnersContent() {
             <LightCard className="flex items-center gap-3 px-6 py-4">
               <Euro className="h-5 w-5 shrink-0 text-accent" />
               <p className="text-sm text-slate-600">
-                <strong className="text-foreground">Paiement mensuel à terme échu</strong> — virement SEPA (<span className="font-mono tabular-nums">30 €</span> / lead B2B qualifié, <span className="font-mono tabular-nums">10 €</span> / lead B2C qualifié). Modalités
-                précisées au contrat partenaire.
+                <strong className="text-foreground">Paiement mensuel à terme échu</strong> — virement SEPA (<span className="font-mono tabular-nums">30 €</span> / lead B2B qualifié, <span className="font-mono tabular-nums">10 €</span> / lead B2C qualifié), dans la limite du plafond mensuel actif sur votre espace affilié et des conditions de l&apos;article 7 des CGV.
               </p>
             </LightCard>
           </motion.div>

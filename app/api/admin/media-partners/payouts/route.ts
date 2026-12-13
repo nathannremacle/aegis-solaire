@@ -5,10 +5,10 @@ import { getAdminUser } from "@/lib/admin-auth"
 import { createServiceRoleClient } from "@/lib/supabase/admin"
 import { logAudit } from "@/lib/audit-log"
 import {
-  evaluateMediaPartnerLeadState,
-  getLeadCommissionAmount,
+  evaluatePartnerAttributedLeads,
   resolveMediaPartnerTaxRegime,
 } from "@/lib/media-partner-commission"
+import { fetchLeadQualificationSets } from "@/lib/media-partner-server-eval"
 
 export const dynamic = "force-dynamic"
 
@@ -78,43 +78,55 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  let leadsQuery = supabase
+  // On lit tous les leads attribués pour respecter strictement le Cap mensuel chronologique
+  const { data: allPartnerLeads, error: leadsErr } = await supabase
     .from("leads")
     .select("id, segment, status, marketplace_status, media_payout_id, qualification_metadata, created_at")
     .ilike("media_partner_code", mp.tracking_code)
-    .is("media_payout_id", null)
     .neq("status", "draft_email_only")
 
-  if (cutoff_iso) {
-    leadsQuery = leadsQuery.lte("created_at", cutoff_iso)
-  }
-
-  const { data: candidateLeads, error: leadsErr } = await leadsQuery
   if (leadsErr) {
     return NextResponse.json({ error: leadsErr.message }, { status: 500 })
   }
 
-  const candidates = candidateLeads ?? []
-  const candidateIds = candidates.map((l) => l.id)
+  const allRows = allPartnerLeads ?? []
+  const allIds = allRows.map((l) => l.id)
 
-  let blockedLeadIds = new Set<string>()
-  if (candidateIds.length > 0) {
-    const { data: disputes } = await supabase
-      .from("lead_disputes")
-      .select("lead_id, status")
-      .in("lead_id", candidateIds)
-      .in("status", ["approved", "pending"])
-    blockedLeadIds = new Set((disputes ?? []).map((d) => d.lead_id))
-  }
+  const [{ approvedDisputeLeadIds, purchasedLeadIds }, pendingDisputesRes] = await Promise.all([
+    fetchLeadQualificationSets(supabase, allIds),
+    allIds.length > 0
+      ? supabase
+          .from("lead_disputes")
+          .select("lead_id")
+          .in("lead_id", allIds)
+          .eq("status", "pending")
+      : Promise.resolve({ data: [] as any[] }),
+  ])
 
-  const eligibleLeads = candidates.filter((lead) => {
-    if (blockedLeadIds.has(lead.id)) return false
-    return evaluateMediaPartnerLeadState(lead) === "qualified"
+  const pendingDisputeLeadIds = new Set(
+    (pendingDisputesRes.data ?? []).map((d: any) => d.lead_id).filter(Boolean)
+  )
+
+  const evaluation = evaluatePartnerAttributedLeads(allRows, {
+    commission_b2b: mp.commission_b2b,
+    commission_b2c: mp.commission_b2c,
+    payout_trigger: mp.payout_trigger,
+    monthly_qualified_cap: mp.monthly_qualified_cap,
+    approvedDisputedLeadIds: approvedDisputeLeadIds,
+    purchasedLeadIds,
   })
 
-  if (eligibleLeads.length === 0) {
+  const eligibleItems = evaluation.items.filter((item) => {
+    if (item.state !== "qualified") return false
+    if (item.lead.media_payout_id) return false
+    if (pendingDisputeLeadIds.has(item.lead.id)) return false
+    if (cutoff_iso && (item.lead.created_at || "") > cutoff_iso) return false
+    return true
+  })
+
+  if (eligibleItems.length === 0) {
     return NextResponse.json(
-      { error: "Aucun lead qualifié non payé (et sans litige en cours) pour ce lot." },
+      { error: "Aucun lead éligible (dans le plafond mensuel et sans litige en cours) pour ce lot." },
       { status: 400 }
     )
   }
@@ -123,10 +135,9 @@ export async function POST(request: NextRequest) {
   let b2cCount = 0
   let amountHtva = 0
 
-  for (const lead of eligibleLeads) {
-    const amount = getLeadCommissionAmount(lead.segment, mp)
-    amountHtva += amount
-    if (lead.segment === "B2C") b2cCount += 1
+  for (const item of eligibleItems) {
+    amountHtva += item.commission
+    if (item.lead.segment === "B2C") b2cCount += 1
     else b2bCount += 1
   }
 
@@ -141,7 +152,7 @@ export async function POST(request: NextRequest) {
     .insert({
       media_partner_id: mp.id,
       period_label,
-      leads_count: eligibleLeads.length,
+      leads_count: eligibleItems.length,
       b2b_count: b2bCount,
       b2c_count: b2cCount,
       amount_htva: amountHtva,
@@ -161,7 +172,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: insertErr?.message ?? "Erreur création lot" }, { status: 500 })
   }
 
-  const eligibleIds = eligibleLeads.map((l) => l.id)
+  const eligibleIds = eligibleItems.map((i) => i.lead.id)
   const { error: linkErr } = await supabase
     .from("leads")
     .update({ media_payout_id: payout.id })
@@ -182,7 +193,7 @@ export async function POST(request: NextRequest) {
       media_partner_id: mp.id,
       tracking_code: mp.tracking_code,
       period_label,
-      leads_count: eligibleLeads.length,
+      leads_count: eligibleItems.length,
       amount_htva: amountHtva,
       amount_ttc: amountTtc,
       tax_regime: tax.taxRegime,

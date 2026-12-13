@@ -61,6 +61,8 @@ type ProfileData = {
 type Stats = {
   totalLeads: number
   pendingLeads: number
+  awaitingSaleLeads: number
+  capExceededLeads: number
   qualifiedB2B: number
   qualifiedB2C: number
   totalQualified: number
@@ -74,6 +76,11 @@ type Stats = {
   trackingCode: string
   commissionRateB2B: number
   commissionRateB2C: number
+  payoutTrigger: "on_sale" | "on_validation"
+  monthlyCap: number
+  currentMonthQualifiedCount: number
+  remainingCapThisMonth: number
+  capReachedThisMonth: boolean
   profile?: ProfileData
   payouts?: PayoutRow[]
 }
@@ -83,7 +90,7 @@ type LeadRow = {
   segment: string
   province: string | null
   surface_area: number | null
-  status: "pending" | "qualified" | "paid" | "rejected"
+  status: "pending" | "awaiting_sale" | "qualified" | "paid" | "cap_exceeded" | "rejected"
   payout_status: string | null
   payout_period: string | null
   commission: number
@@ -107,8 +114,10 @@ const PERIOD_LABELS: Record<Period, string> = {
 
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending: { label: "En validation", color: "bg-secondary text-muted-foreground" },
+  awaiting_sale: { label: "Validé · Attente achat", color: "bg-sky-50 text-sky-700" },
   qualified: { label: "Validé · À payer", color: "bg-emerald-50 text-emerald-700" },
   paid: { label: "Payé", color: "bg-blue-50 text-blue-700" },
+  cap_exceeded: { label: "Hors plafond mensuel", color: "bg-amber-50 text-amber-800" },
   rejected: { label: "Rejeté / Non conforme", color: "bg-red-50 text-red-700" },
 }
 
@@ -453,9 +462,14 @@ export default function MediaPartnerDashboardPage() {
               </Card>
 
               <Card className="flex flex-col justify-between gap-3 p-5">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-accent" />
-                  <h2 className="text-base font-bold text-foreground">Votre barème contractuel</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-accent" />
+                    <h2 className="text-base font-bold text-foreground">Barème &amp; Plafond mensuel</h2>
+                  </div>
+                  <span className="rounded-md bg-secondary px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground">
+                    {stats.payoutTrigger === "on_validation" ? "À la validation" : "À l'achat installateur"}
+                  </span>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-xl border border-border bg-secondary/40 p-3">
@@ -472,6 +486,33 @@ export default function MediaPartnerDashboardPage() {
                     </p>
                     <p className="text-[11px] text-muted-foreground">HT / lead</p>
                   </div>
+                </div>
+                <div className="flex flex-col gap-1.5 rounded-xl border border-border bg-secondary/30 p-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Plafond mensuel (Cap)</span>
+                    <span className="font-mono font-bold tabular-nums text-foreground">
+                      {stats.currentMonthQualifiedCount} / {stats.monthlyCap} leads
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        stats.capReachedThisMonth ? "bg-amber-600" : "bg-accent"
+                      }`}
+                      style={{
+                        width: `${
+                          stats.monthlyCap > 0
+                            ? Math.min(100, Math.round((stats.currentMonthQualifiedCount / stats.monthlyCap) * 100))
+                            : 100
+                        }%`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {stats.capReachedThisMonth
+                      ? "Plafond mensuel atteint : les leads supplémentaires de ce mois ne sont pas commissionnés (Art. 7.8 CGV)."
+                      : `Reste ${stats.remainingCapThisMonth} place(s) commissionnable(s) ce mois-ci.`}
+                  </p>
                 </div>
               </Card>
             </div>

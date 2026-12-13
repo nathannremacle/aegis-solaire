@@ -8,12 +8,17 @@ import { ensureUniqueTrackingCode } from "@/lib/media-partner-tracking-code"
 import {
   DEFAULT_MP_COMMISSION_B2B,
   DEFAULT_MP_COMMISSION_B2C,
-  evaluateMediaPartnerLeadState,
-  getLeadCommissionAmount,
+  DEFAULT_MP_MONTHLY_CAP,
+  DEFAULT_MP_PAYOUT_TRIGGER,
+  evaluatePartnerAttributedLeads,
   resolveMediaPartnerTaxRegime,
 } from "@/lib/media-partner-commission"
 import { provisionAndNotifyMediaPartner } from "@/lib/media-partner-auth-onboarding"
 import { getSiteBaseUrl } from "@/lib/installer-welcome-emails"
+import {
+  computeLeadPurchaseFinancials,
+  isTestPartnerAccount,
+} from "@/lib/admin/partner-purchases"
 
 export const dynamic = "force-dynamic"
 
@@ -26,6 +31,8 @@ const createMediaPartnerSchema = z.object({
   website_url: z.string().trim().max(500).optional().nullable(),
   commission_b2b: z.coerce.number().int().min(0).default(DEFAULT_MP_COMMISSION_B2B),
   commission_b2c: z.coerce.number().int().min(0).default(DEFAULT_MP_COMMISSION_B2C),
+  monthly_qualified_cap: z.coerce.number().int().min(0).default(DEFAULT_MP_MONTHLY_CAP),
+  payout_trigger: z.enum(["on_sale", "on_validation"]).default(DEFAULT_MP_PAYOUT_TRIGGER),
   send_welcome_email: z.boolean().default(true),
 })
 
@@ -40,7 +47,7 @@ export async function GET() {
     supabase
       .from("leads")
       .select(
-        "id, media_partner_code, segment, status, marketplace_status, media_payout_id, qualification_metadata, created_at"
+        "id, media_partner_code, segment, status, marketplace_status, media_payout_id, pricing_version, qualification_metadata, created_at"
       )
       .not("media_partner_code", "is", null)
       .neq("status", "draft_email_only"),
@@ -54,9 +61,42 @@ export async function GET() {
 
   const partners = mpRes.data ?? []
   const attributedLeads = leadsRes.data ?? []
+  const attributedLeadIds = attributedLeads.map((l) => l.id)
   const approvedDisputeLeadIds = new Set(
     (disputesRes.data ?? []).map((d) => d.lead_id).filter(Boolean)
   )
+
+  const purchasedLeadIds = new Set<string>()
+  const revenueByLeadId = new Map<string, number>()
+
+  if (attributedLeadIds.length > 0) {
+    const { data: purchases } = await supabase
+      .from("lead_purchases")
+      .select("lead_id, credits_spent, notes, purchased_at, partners(id, company_name, email, is_test)")
+      .in("lead_id", attributedLeadIds)
+
+    const pricingVersionByLead = new Map(
+      attributedLeads.map((l) => [l.id, l.pricing_version as string | null])
+    )
+
+    for (const p of purchases ?? []) {
+      const partner = (p as any).partners
+      if (partner && isTestPartnerAccount(partner)) continue
+      if (!p.lead_id) continue
+      purchasedLeadIds.add(p.lead_id)
+      const fin = computeLeadPurchaseFinancials({
+        creditsSpent: p.credits_spent,
+        notes: p.notes,
+        purchasedAt: p.purchased_at,
+        leadPricingVersion: pricingVersionByLead.get(p.lead_id) ?? "v4",
+      })
+      revenueByLeadId.set(
+        p.lead_id,
+        (revenueByLeadId.get(p.lead_id) ?? 0) + fin.amountHtva
+      )
+    }
+  }
+
   const payouts = payoutsRes.data ?? []
   const payoutById = new Map<string, { status: string }>()
   for (const p of payouts) {
@@ -69,41 +109,26 @@ export async function GET() {
       (l) => String(l.media_partner_code || "").toLowerCase() === code
     )
 
-    let pendingLeads = 0
-    let qualifiedLeads = 0
-    let b2bQualified = 0
-    let b2cQualified = 0
-    let rejectedLeads = 0
-    let commissionDue = 0
-    let commissionPaid = 0
-    let unpaidQualifiedCount = 0
+    const evaluation = evaluatePartnerAttributedLeads(myLeads, {
+      commission_b2b: mp.commission_b2b,
+      commission_b2c: mp.commission_b2c,
+      payout_trigger: mp.payout_trigger,
+      monthly_qualified_cap: mp.monthly_qualified_cap,
+      approvedDisputedLeadIds: approvedDisputeLeadIds,
+      purchasedLeadIds,
+      payoutStatusById: payoutById,
+    })
 
+    let soldLeadsCount = 0
+    let revenueHtva = 0
     for (const lead of myLeads) {
-      const state = evaluateMediaPartnerLeadState(lead, approvedDisputeLeadIds)
-      const amount = getLeadCommissionAmount(lead.segment, mp)
-
-      if (state === "qualified") {
-        qualifiedLeads += 1
-        unpaidQualifiedCount += 1
-        if (lead.segment === "B2C") b2cQualified += 1
-        else b2bQualified += 1
-        commissionDue += amount
-      } else if (state === "paid") {
-        qualifiedLeads += 1
-        if (lead.segment === "B2C") b2cQualified += 1
-        else b2bQualified += 1
-        const payout = lead.media_payout_id ? payoutById.get(lead.media_payout_id) : null
-        if (payout?.status === "paid") {
-          commissionPaid += amount
-        } else {
-          commissionDue += amount
-        }
-      } else if (state === "rejected") {
-        rejectedLeads += 1
-      } else {
-        pendingLeads += 1
+      if (purchasedLeadIds.has(lead.id)) {
+        soldLeadsCount += 1
+        revenueHtva += revenueByLeadId.get(lead.id) ?? 0
       }
     }
+    const roundedRevenue = Math.round(revenueHtva * 100) / 100
+    const netMarginHtva = Math.round((roundedRevenue - evaluation.totalCommission) * 100) / 100
 
     const taxInfo = resolveMediaPartnerTaxRegime({
       country: mp.country,
@@ -112,18 +137,28 @@ export async function GET() {
 
     return {
       ...mp,
+      payout_trigger: evaluation.payoutTrigger,
+      monthly_qualified_cap: evaluation.monthlyCap,
       tax_regime: taxInfo,
       payouts: payouts.filter((p) => p.media_partner_id === mp.id),
       stats: {
-        totalLeads: myLeads.length,
-        pendingLeads,
-        qualifiedLeads,
-        unpaidQualifiedCount,
-        rejectedLeads,
-        b2bQualified,
-        b2cQualified,
-        commissionDue,
-        commissionPaid,
+        totalLeads: evaluation.totalLeads,
+        pendingLeads: evaluation.pendingLeads,
+        awaitingSaleLeads: evaluation.awaitingSaleLeads,
+        qualifiedLeads: evaluation.totalQualified,
+        unpaidQualifiedCount: evaluation.unpaidQualifiedCount,
+        capExceededLeads: evaluation.capExceededLeads,
+        currentMonthQualifiedCount: evaluation.currentMonthQualifiedCount,
+        remainingCapThisMonth: evaluation.remainingCapThisMonth,
+        capReachedThisMonth: evaluation.capReachedThisMonth,
+        rejectedLeads: evaluation.rejectedLeads,
+        b2bQualified: evaluation.qualifiedB2B,
+        b2cQualified: evaluation.qualifiedB2C,
+        commissionDue: evaluation.commissionDue,
+        commissionPaid: evaluation.commissionPaid,
+        soldLeadsCount,
+        revenueHtva: roundedRevenue,
+        netMarginHtva,
       },
     }
   })
@@ -179,6 +214,8 @@ export async function POST(request: NextRequest) {
       tracking_code,
       commission_b2b: data.commission_b2b,
       commission_b2c: data.commission_b2c,
+      monthly_qualified_cap: data.monthly_qualified_cap,
+      payout_trigger: data.payout_trigger,
       status: "active",
     })
     .select("*")
@@ -217,6 +254,8 @@ export async function POST(request: NextRequest) {
       tracking_code,
       commission_b2b: data.commission_b2b,
       commission_b2c: data.commission_b2c,
+      monthly_qualified_cap: data.monthly_qualified_cap,
+      payout_trigger: data.payout_trigger,
       welcome_email_sent: onboarding.emailSent,
     },
   })

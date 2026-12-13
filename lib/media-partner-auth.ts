@@ -8,6 +8,8 @@ export type MediaPartnerRow = {
   tracking_code: string
   commission_b2b: number
   commission_b2c: number
+  monthly_qualified_cap?: number | null
+  payout_trigger?: string | null
   status: string
   auth_user_id: string | null
   company_name?: string | null

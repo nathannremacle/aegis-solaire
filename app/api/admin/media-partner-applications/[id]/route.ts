@@ -6,6 +6,8 @@ import { ensureUniqueTrackingCode } from "@/lib/media-partner-tracking-code"
 import {
   DEFAULT_MP_COMMISSION_B2B,
   DEFAULT_MP_COMMISSION_B2C,
+  DEFAULT_MP_MONTHLY_CAP,
+  DEFAULT_MP_PAYOUT_TRIGGER,
 } from "@/lib/media-partner-commission"
 import { provisionAndNotifyMediaPartner } from "@/lib/media-partner-auth-onboarding"
 import { getSiteBaseUrl } from "@/lib/installer-welcome-emails"
@@ -116,6 +118,8 @@ export async function PATCH(
       tracking_code,
       commission_b2b: DEFAULT_MP_COMMISSION_B2B,
       commission_b2c: DEFAULT_MP_COMMISSION_B2C,
+      monthly_qualified_cap: DEFAULT_MP_MONTHLY_CAP,
+      payout_trigger: DEFAULT_MP_PAYOUT_TRIGGER,
       status: "active",
     })
     .select("id")

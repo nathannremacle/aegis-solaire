@@ -1,41 +1,53 @@
 /**
- * Source unique de vérité pour la rémunération, la qualification et la fiscalité
+ * Source unique de vérité pour la rémunération, la qualification, les plafonds mensuels (Cap),
+ * le déclencheur anti-invendus (on_sale vs on_validation) et la fiscalité
  * des Partenaires Média (Media Buyers / Apporteurs d'affaires) Aegis Solaire.
  */
 
 export const DEFAULT_MP_COMMISSION_B2B = 30
 export const DEFAULT_MP_COMMISSION_B2C = 10
+export const DEFAULT_MP_MONTHLY_CAP = 10
+export const DEFAULT_MP_PAYOUT_TRIGGER: MediaPartnerPayoutTrigger = "on_sale"
 
 export const MEDIA_PARTNER_REF_COOKIE = "aegis_mp_ref"
 export const MEDIA_PARTNER_REF_MAX_AGE_SECONDS = 30 * 24 * 60 * 60 // 30 jours
 
+export type MediaPartnerPayoutTrigger = "on_sale" | "on_validation"
+
 export type MediaPartnerLeadDecisionState =
   | "pending"
+  | "awaiting_sale"
   | "qualified"
   | "paid"
+  | "cap_exceeded"
   | "rejected"
 
 export interface CommissionLeadCandidate {
-  id?: string
+  id: string
   segment?: string | null
   status?: string | null
   marketplace_status?: string | null
   media_payout_id?: string | null
+  created_at?: string | null
   qualification_metadata?: Record<string, unknown> | null
 }
 
 /**
- * Un lead n'ouvre droit à commission que s'il a été formellement validé et publié
- * sur la marketplace (`available` ou `sold_out`), qu'il n'est pas retiré (`withdrawn_from_marketplace`),
- * qu'il n'est pas marqué `lost`/`rejected`, et qu'il n'a pas de litige approuvé.
+ * Évalue un lead isolé (hors contrainte de plafond mensuel) pour savoir
+ * s'il est rejeté, en attente de validation, en attente d'achat (mode on_sale),
+ * déjà payé, ou éligible à commission.
  *
  * IMPORTANT : Le statut interne `HOT_LEAD` (attribué automatiquement par le scoring
  * à la soumission) ne déclenche JAMAIS une commission tant que l'admin n'a pas publié le dossier.
  */
 export function evaluateMediaPartnerLeadState(
-  lead: CommissionLeadCandidate,
-  approvedDisputedLeadIds?: ReadonlySet<string>
-): MediaPartnerLeadDecisionState {
+  lead: Omit<CommissionLeadCandidate, "id"> & { id?: string },
+  approvedDisputedLeadIds?: ReadonlySet<string>,
+  options?: {
+    payoutTrigger?: MediaPartnerPayoutTrigger | string | null
+    purchasedLeadIds?: ReadonlySet<string>
+  }
+): Exclude<MediaPartnerLeadDecisionState, "cap_exceeded"> {
   const meta =
     lead.qualification_metadata && typeof lead.qualification_metadata === "object"
       ? lead.qualification_metadata
@@ -63,7 +75,223 @@ export function evaluateMediaPartnerLeadState(
     return "paid"
   }
 
+  const trigger: MediaPartnerPayoutTrigger =
+    options?.payoutTrigger === "on_validation" ? "on_validation" : "on_sale"
+
+  if (trigger === "on_sale") {
+    const isPurchased = Boolean(lead.id && options?.purchasedLeadIds?.has(lead.id))
+    if (!isPurchased) {
+      return "awaiting_sale"
+    }
+  }
+
   return "qualified"
+}
+
+export function getBrusselsMonthKey(isoOrDate?: string | Date | null): string {
+  const d = isoOrDate ? new Date(isoOrDate) : new Date()
+  if (Number.isNaN(d.getTime())) {
+    const now = new Date()
+    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`
+  }
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Brussels",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(d)
+  const year = parts.find((p) => p.type === "year")?.value ?? String(d.getUTCFullYear())
+  const month = parts.find((p) => p.type === "month")?.value ?? String(d.getUTCMonth() + 1).padStart(2, "0")
+  return `${year}-${month}`
+}
+
+export function resolveMonthlyCap(rawCap?: number | null): number {
+  if (typeof rawCap === "number" && Number.isFinite(rawCap) && rawCap >= 0) {
+    return Math.floor(rawCap)
+  }
+  return DEFAULT_MP_MONTHLY_CAP
+}
+
+export function resolvePayoutTrigger(raw?: string | null): MediaPartnerPayoutTrigger {
+  return raw === "on_validation" ? "on_validation" : "on_sale"
+}
+
+export interface EvaluatedLeadItem<T extends CommissionLeadCandidate = CommissionLeadCandidate> {
+  lead: T
+  state: MediaPartnerLeadDecisionState
+  commission: number
+  monthKey: string
+}
+
+export interface PartnerPortfolioEvaluation<T extends CommissionLeadCandidate = CommissionLeadCandidate> {
+  items: Array<EvaluatedLeadItem<T>>
+  byLeadId: Map<string, EvaluatedLeadItem<T>>
+  payoutTrigger: MediaPartnerPayoutTrigger
+  monthlyCap: number
+  currentMonthKey: string
+  currentMonthQualifiedCount: number
+  remainingCapThisMonth: number
+  capReachedThisMonth: boolean
+  totalLeads: number
+  pendingLeads: number
+  awaitingSaleLeads: number
+  qualifiedB2B: number
+  qualifiedB2C: number
+  totalQualified: number
+  unpaidQualifiedCount: number
+  capExceededLeads: number
+  rejectedLeads: number
+  commissionDue: number
+  commissionDueB2B: number
+  commissionDueB2C: number
+  commissionPaid: number
+  commissionPaidB2B: number
+  commissionPaidB2C: number
+  totalCommission: number
+}
+
+/**
+ * Évalue de façon déterministe et chronologique l'ensemble des leads d'un Media Partner
+ * en appliquant :
+ * 1. Le filtre qualité strict (publication marketplace, non retiré, sans litige approuvé)
+ * 2. Le déclencheur `payout_trigger` (`on_sale` = achat installateur réel requis, ou `on_validation`)
+ * 3. Le plafond mensuel `monthly_qualified_cap` par mois calendrier (Europe/Brussels).
+ */
+export function evaluatePartnerAttributedLeads<T extends CommissionLeadCandidate>(
+  leads: T[],
+  options: {
+    commission_b2b?: number | null
+    commission_b2c?: number | null
+    payout_trigger?: string | null
+    monthly_qualified_cap?: number | null
+    approvedDisputedLeadIds?: ReadonlySet<string>
+    purchasedLeadIds?: ReadonlySet<string>
+    payoutStatusById?: ReadonlyMap<string, { status: string }>
+    now?: Date
+  }
+): PartnerPortfolioEvaluation<T> {
+  const payoutTrigger = resolvePayoutTrigger(options.payout_trigger)
+  const monthlyCap = resolveMonthlyCap(options.monthly_qualified_cap)
+  const currentMonthKey = getBrusselsMonthKey(options.now ?? new Date())
+
+  const sorted = [...leads].sort((a, b) => {
+    const ta = a.created_at ? new Date(a.created_at).getTime() : 0
+    const tb = b.created_at ? new Date(b.created_at).getTime() : 0
+    if (ta !== tb) return ta - tb
+    return a.id.localeCompare(b.id)
+  })
+
+  const monthAcceptedCount = new Map<string, number>()
+  const byLeadId = new Map<string, EvaluatedLeadItem<T>>()
+  const items: Array<EvaluatedLeadItem<T>> = []
+
+  let pendingLeads = 0
+  let awaitingSaleLeads = 0
+  let qualifiedB2B = 0
+  let qualifiedB2C = 0
+  let unpaidQualifiedCount = 0
+  let capExceededLeads = 0
+  let rejectedLeads = 0
+  let commissionDueB2B = 0
+  let commissionDueB2C = 0
+  let commissionPaidB2B = 0
+  let commissionPaidB2C = 0
+
+  for (const lead of sorted) {
+    const monthKey = getBrusselsMonthKey(lead.created_at)
+    const baseState = evaluateMediaPartnerLeadState(lead, options.approvedDisputedLeadIds, {
+      payoutTrigger,
+      purchasedLeadIds: options.purchasedLeadIds,
+    })
+
+    let finalState: MediaPartnerLeadDecisionState = baseState
+    let commission = 0
+
+    if (baseState === "qualified" || baseState === "paid") {
+      const usedInMonth = monthAcceptedCount.get(monthKey) ?? 0
+      // Un lead déjà rattaché à un payout existant reste compté dans le quota du mois,
+      // tout dépassement sur des leads non payés passe en `cap_exceeded`.
+      if (baseState === "paid" || usedInMonth < monthlyCap) {
+        monthAcceptedCount.set(monthKey, usedInMonth + 1)
+        const amount = getLeadCommissionAmount(lead.segment, options)
+        commission = amount
+
+        if (baseState === "paid") {
+          const payout = lead.media_payout_id ? options.payoutStatusById?.get(lead.media_payout_id) : null
+          const isActuallyPaid = payout ? payout.status === "paid" : true
+          if (lead.segment === "B2C") {
+            qualifiedB2C += 1
+            if (isActuallyPaid) commissionPaidB2C += amount
+            else commissionDueB2C += amount
+          } else {
+            qualifiedB2B += 1
+            if (isActuallyPaid) commissionPaidB2B += amount
+            else commissionDueB2B += amount
+          }
+        } else {
+          unpaidQualifiedCount += 1
+          if (lead.segment === "B2C") {
+            qualifiedB2C += 1
+            commissionDueB2C += amount
+          } else {
+            qualifiedB2B += 1
+            commissionDueB2B += amount
+          }
+        }
+      } else {
+        finalState = "cap_exceeded"
+        capExceededLeads += 1
+      }
+    } else if (baseState === "awaiting_sale") {
+      awaitingSaleLeads += 1
+    } else if (baseState === "rejected") {
+      rejectedLeads += 1
+    } else {
+      pendingLeads += 1
+    }
+
+    const evaluated: EvaluatedLeadItem<T> = {
+      lead,
+      state: finalState,
+      commission,
+      monthKey,
+    }
+    items.push(evaluated)
+    byLeadId.set(lead.id, evaluated)
+  }
+
+  const currentMonthQualifiedCount = monthAcceptedCount.get(currentMonthKey) ?? 0
+  const remainingCapThisMonth = Math.max(0, monthlyCap - currentMonthQualifiedCount)
+  const capReachedThisMonth = remainingCapThisMonth === 0
+
+  const commissionDue = commissionDueB2B + commissionDueB2C
+  const commissionPaid = commissionPaidB2B + commissionPaidB2C
+
+  return {
+    items,
+    byLeadId,
+    payoutTrigger,
+    monthlyCap,
+    currentMonthKey,
+    currentMonthQualifiedCount,
+    remainingCapThisMonth,
+    capReachedThisMonth,
+    totalLeads: leads.length,
+    pendingLeads,
+    awaitingSaleLeads,
+    qualifiedB2B,
+    qualifiedB2C,
+    totalQualified: qualifiedB2B + qualifiedB2C,
+    unpaidQualifiedCount,
+    capExceededLeads,
+    rejectedLeads,
+    commissionDue,
+    commissionDueB2B,
+    commissionDueB2C,
+    commissionPaid,
+    commissionPaidB2B,
+    commissionPaidB2C,
+    totalCommission: commissionDue + commissionPaid,
+  }
 }
 
 export function getLeadCommissionAmount(

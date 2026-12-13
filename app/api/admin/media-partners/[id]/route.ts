@@ -58,6 +58,8 @@ export async function PATCH(
     "tracking_code",
     "commission_b2b",
     "commission_b2c",
+    "monthly_qualified_cap",
+    "payout_trigger",
     "status",
   ]
   const updates: Record<string, unknown> = {}
@@ -88,6 +90,18 @@ export async function PATCH(
   }
   if (typeof updates.bic === "string") {
     updates.bic = updates.bic.replace(/\s+/g, "").toUpperCase() || null
+  }
+  if (updates.monthly_qualified_cap !== undefined) {
+    const parsedCap = Math.floor(Number(updates.monthly_qualified_cap))
+    if (!Number.isFinite(parsedCap) || parsedCap < 0) {
+      return NextResponse.json({ error: "Plafond mensuel invalide (>= 0)." }, { status: 400 })
+    }
+    updates.monthly_qualified_cap = parsedCap
+  }
+  if (updates.payout_trigger !== undefined) {
+    if (updates.payout_trigger !== "on_sale" && updates.payout_trigger !== "on_validation") {
+      return NextResponse.json({ error: "Mode de déclenchement invalide." }, { status: 400 })
+    }
   }
 
   if (Object.keys(updates).length === 0) {
