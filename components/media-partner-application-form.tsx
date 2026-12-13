@@ -43,7 +43,7 @@ const MP_STEP_META = [
 ] as const
 
 const btnSolar =
-  "h-12 w-full rounded-xl bg-accent text-base font-bold text-accent-foreground shadow-xs transition-all hover:bg-accent/90 disabled:opacity-60 disabled:pointer-events-none sm:h-14 sm:text-lg"
+  "h-12 w-full rounded-xl bg-accent px-5 text-base font-bold text-accent-foreground shadow-xs transition-all hover:bg-accent/90 disabled:opacity-60 disabled:pointer-events-none sm:h-14 sm:w-auto sm:flex-1 sm:shrink sm:min-w-0"
 
 const fieldClass =
   "h-12 rounded-xl border-input bg-card shadow-xs transition-colors focus-visible:border-ring focus-visible:ring-ring"
@@ -404,16 +404,16 @@ export function MediaPartnerApplicationForm() {
                           control={form.control}
                           name="b2bStatusCertified"
                           render={({ field }) => (
-                            <FormItem className="flex flex-row items-start gap-2.5 space-y-0">
+                            <FormItem className="flex flex-row items-start gap-3 space-y-0">
                               <FormControl>
                                 <Checkbox
                                   checked={field.value}
                                   onCheckedChange={(v) => field.onChange(v === true)}
-                                  className="mt-0.5"
+                                  className="mt-0.5 shrink-0"
                                 />
                               </FormControl>
-                              <div className="flex flex-col gap-1 leading-snug">
-                                <FormLabel className="font-normal text-slate-700 cursor-pointer">
+                              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <FormLabel className="block cursor-pointer select-text text-xs font-normal leading-relaxed text-slate-700">
                                   Je certifie agir exclusivement en B2B avec une entreprise enregistrée et m&apos;engage à émettre des factures conformes (TVA BE ou TVA intracommunautaire VIES active) pour tout règlement.
                                 </FormLabel>
                                 <FormMessage />
@@ -426,16 +426,16 @@ export function MediaPartnerApplicationForm() {
                           control={form.control}
                           name="rgpdOptinCertified"
                           render={({ field }) => (
-                            <FormItem className="flex flex-row items-start gap-2.5 space-y-0">
+                            <FormItem className="flex flex-row items-start gap-3 space-y-0">
                               <FormControl>
                                 <Checkbox
                                   checked={field.value}
                                   onCheckedChange={(v) => field.onChange(v === true)}
-                                  className="mt-0.5"
+                                  className="mt-0.5 shrink-0"
                                 />
                               </FormControl>
-                              <div className="flex flex-col gap-1 leading-snug">
-                                <FormLabel className="font-normal text-slate-700 cursor-pointer">
+                              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <FormLabel className="block cursor-pointer select-text text-xs font-normal leading-relaxed text-slate-700">
                                   Je garantis que 100 % des prospects orientés disposent d&apos;un consentement RGPD préalable et traçable (preuve horodatée fournie sous <span className="font-mono tabular-nums">48h</span> sur demande) et j&apos;interdis tout démarchage froid non consenti ou usurpation de marque.
                                 </FormLabel>
                                 <FormMessage />
@@ -448,16 +448,16 @@ export function MediaPartnerApplicationForm() {
                           control={form.control}
                           name="termsAccepted"
                           render={({ field }) => (
-                            <FormItem className="flex flex-row items-start gap-2.5 space-y-0">
+                            <FormItem className="flex flex-row items-start gap-3 space-y-0">
                               <FormControl>
                                 <Checkbox
                                   checked={field.value}
                                   onCheckedChange={(v) => field.onChange(v === true)}
-                                  className="mt-0.5"
+                                  className="mt-0.5 shrink-0"
                                 />
                               </FormControl>
-                              <div className="flex flex-col gap-1 leading-snug">
-                                <FormLabel className="font-normal text-slate-700 cursor-pointer">
+                              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <FormLabel className="block cursor-pointer select-text text-xs font-normal leading-relaxed text-slate-700">
                                   J&apos;accepte sans réserve les{" "}
                                   <Link
                                     href="/cgv#media-partners-terms"
@@ -478,29 +478,27 @@ export function MediaPartnerApplicationForm() {
                   )}
                 </div>
 
-                <div className="flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                  {step > 0 ? (
+                <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center">
+                  {step > 0 && (
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-12 w-full rounded-xl border-slate-300 sm:h-14 sm:w-auto sm:min-w-[120px]"
+                      className="h-12 w-full rounded-xl border-slate-300 sm:h-14 sm:w-auto sm:min-w-[112px] sm:shrink-0"
                       onClick={mpGoPrev}
                     >
                       Retour
                     </Button>
-                  ) : (
-                    <span className="hidden sm:block sm:w-[120px]" aria-hidden />
                   )}
                   {!mpLastStep ? (
                     <Button
                       type="button"
-                      className={`${btnSolar} sm:ml-auto`}
+                      className={btnSolar}
                       onClick={mpGoNext}
                     >
                       Continuer
                     </Button>
                   ) : (
-                    <Button type="submit" disabled={loading} className={`${btnSolar} sm:ml-auto`}>
+                    <Button type="submit" disabled={loading} className={btnSolar}>
                       {loading ? (
                         <span className="inline-flex items-center gap-2">
                           <Loader2 className="h-5 w-5 animate-spin" />

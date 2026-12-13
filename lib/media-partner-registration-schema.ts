@@ -74,7 +74,10 @@ export const mediaPartnerRegistrationSchema = z.object({
       return val
     },
     z
-      .number({ invalid_type_error: "Indiquez un nombre de leads indicatif" })
+      .number({
+        required_error: "Indiquez un nombre de leads indicatif",
+        invalid_type_error: "Indiquez un nombre de leads indicatif",
+      })
       .int("Nombre entier requis")
       .min(1, "Minimum 1 lead / mois")
       .max(100_000, "Valeur trop élevée")
