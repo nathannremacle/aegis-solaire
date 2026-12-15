@@ -32,6 +32,17 @@ function isWalloonCp(cp) {
   return (n >= 1300 && n <= 1499) || (n >= 4000 && n <= 7999)
 }
 
+function isBrusselsCp(cp) {
+  const s = String(cp || "").trim()
+  if (!/^[0-9]{4}$/.test(s)) return false
+  const n = Number(s)
+  return n >= 1000 && n <= 1299
+}
+
+function isTargetZoneCp(cp) {
+  return isWalloonCp(cp) || isBrusselsCp(cp)
+}
+
 function getActionValue(actions, actionType) {
   if (!Array.isArray(actions)) return 0
   const found = actions.find((a) => a.action_type === actionType)
@@ -172,8 +183,10 @@ async function runMetaAudit() {
     console.log(
       `   - AdSet    : ${adset?.name} (${adset?.id}) [${adset?.status}/${adset?.effective_status}] (Goal: ${adset?.optimization_goal}${minCapParts.length ? ` | ${minCapParts.join(", ")}` : ""})`
     )
+    const regionNames = (t.geo_locations?.regions || []).map((r) => r.name).join(",") || "aucune"
+    const zipCount = t.geo_locations?.zips?.length || 0
     console.log(
-      `     Geo      : Inclus=${(t.geo_locations?.regions || []).map((r) => r.name).join(",")} (${(t.geo_locations?.location_types || []).join(",")}) | Exclu Regions=${(t.excluded_geo_locations?.regions || []).map((r) => r.name).join(",")} | Exclu Pays=${(t.excluded_geo_locations?.countries || []).join(",")} | Exclu Zips=${t.excluded_geo_locations?.zips?.length || 0}`
+      `     Geo      : Inclus Regions=${regionNames}, Zips=${zipCount} (${(t.geo_locations?.location_types || []).join(",")}) | Exclu Regions=${(t.excluded_geo_locations?.regions || []).map((r) => r.name).join(",")} | Exclu Pays=${(t.excluded_geo_locations?.countries || []).join(",")} | Exclu Zips=${t.excluded_geo_locations?.zips?.length || 0}`
     )
     console.log(
       `     Placements : Platforms=${(t.publisher_platforms || []).join(",")} | FB=${(t.facebook_positions || ["ALL"]).join(",")} | IG=${(t.instagram_positions || ["ALL"]).join(",")} | AdvantageAudience=${t.targeting_automation?.advantage_audience ?? "unset"}`
@@ -465,7 +478,7 @@ async function runSupabaseAudit(metaSummary = null) {
   console.log(`\n7. LEADS B2C LANDING & REVENUS MARKETPLACE`)
   const drafts = allLandingLeads.filter((l) => l.status === "draft_email_only")
   const submitted = allLandingLeads.filter((l) => l.status !== "draft_email_only")
-  const nonWalloon = submitted.filter((l) => !isWalloonCp(l.postal_code))
+  const nonWalloon = submitted.filter((l) => !isTargetZoneCp(l.postal_code))
   const landingLeadIds = new Set(submitted.map((l) => l.id))
   const landingPurchases = purchases.filter((p) => landingLeadIds.has(p.lead_id))
   const totalCreditsSpentLanding = landingPurchases.reduce((acc, p) => acc + Number(p.credits_spent || 0), 0)
@@ -473,7 +486,7 @@ async function runSupabaseAudit(metaSummary = null) {
 
   const isInternalLead = (l) => /test|example|demo|aegissolaire|mrnathanrem|init42/i.test(`${l.email} ${l.first_name} ${l.last_name}`)
   const v2RealWalloonLeads = submitted.filter(
-    (l) => !isInternalLead(l) && isWalloonCp(l.postal_code) && String(l.created_at || "") >= "2026-11-13T00:00:00"
+    (l) => !isInternalLead(l) && isTargetZoneCp(l.postal_code) && String(l.created_at || "") >= "2026-11-13T00:00:00"
   )
   const v2MetaAttributedLeads = v2RealWalloonLeads.filter((l) =>
     ["meta", "facebook", "fb", "ig"].includes(String(l.qualification_metadata?.utm_source || "").toLowerCase()) ||
@@ -491,7 +504,7 @@ async function runSupabaseAudit(metaSummary = null) {
   const v2RoasHt = v2Spend > 0 ? totalPaidHt / v2Spend : 0
 
   console.log(`   - Leads finaux (b2c_devis_landing) : ${submitted.length} (Brouillons email-only : ${drafts.length})`)
-  console.log(`   - Leads hors-Wallonie detectes : ${nonWalloon.length}${nonWalloon.length > 0 ? ` [${nonWalloon.map((l) => `${l.postal_code} (${l.email})`).join(", ")}]` : ""}`)
+  console.log(`   - Leads hors-cible (hors Wallonie+Bruxelles) : ${nonWalloon.length}${nonWalloon.length > 0 ? ` [${nonWalloon.map((l) => `${l.postal_code}`).join(", ")}]` : ""}`)
   for (const l of submitted) {
     const isTest = isInternalLead(l)
     const leadPurchaseCount = landingPurchases.filter((p) => p.lead_id === l.id).length
@@ -501,7 +514,7 @@ async function runSupabaseAudit(metaSummary = null) {
   }
 
   console.log(
-    `   - RECAP PACK V2+/V3/V4 (depuis 13/11) : Depense V2+ = ${fmtEur(v2Spend)} | Leads reels wallons = ${v2RealWalloonLeads.length} (dont ${v2MetaAttributedLeads.length} attribues Meta/fbclid) | CPL reel = ${v2RealWalloonLeads.length > 0 ? fmtEur(v2CplAllReal) : "N/A"}${v2MetaAttributedLeads.length > 0 && v2MetaAttributedLeads.length !== v2RealWalloonLeads.length ? ` (CPL UTM/fbclid = ${fmtEur(v2CplMeta)})` : ""}`
+    `   - RECAP PACK V2+/V3/V4/V8 (depuis 13/11, Wallonie+BXL) : Depense V2+ = ${fmtEur(v2Spend)} | Leads reels (Wallonie+BXL) = ${v2RealWalloonLeads.length} (dont ${v2MetaAttributedLeads.length} attribues Meta/fbclid) | CPL reel = ${v2RealWalloonLeads.length > 0 ? fmtEur(v2CplAllReal) : "N/A"}${v2MetaAttributedLeads.length > 0 && v2MetaAttributedLeads.length !== v2RealWalloonLeads.length ? ` (CPL UTM/fbclid = ${fmtEur(v2CplMeta)})` : ""}`
   )
   console.log(
     `   - CASH & ROAS REEL (Mollie) : ${paidOrders.length} commandes payees | ${fmtEur(totalPaidHt)} HT (${fmtEur(totalPaidTtc)} TTC) | ${totalCreditsSold} credits vendus | ROAS Cash HT global = ${totalMetaSpend > 0 ? globalRoasHt.toFixed(2) + "x" : "N/A"} | ROAS Cash HT V2+/V3/V4 = ${v2Spend > 0 ? v2RoasHt.toFixed(2) + "x" : "N/A"}`
