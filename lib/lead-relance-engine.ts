@@ -2926,8 +2926,7 @@ async function sendOptionalSmsUrgencyAlert(params: {
 
   const kwcLabel = params.powerKwc > 0 ? `${params.powerKwc} kWc` : "PV"
   const actionPart = params.expressUrl ? ` Voir: ${params.expressUrl}` : " Consultez votre espace partenaire."
-  const stopPart = params.muteSmsUrl ? ` | Stop SMS: ${params.muteSmsUrl}` : ""
-  const body = `Aegis Solaire: Nouveau chantier ${params.segment} ${kwcLabel} a ${params.city} (${params.creditCost} cr.).${actionPart}${stopPart}`
+  const body = `Aegis Solaire: Nouveau chantier ${params.segment} ${kwcLabel} a ${params.city} (${params.creditCost} cr.).${actionPart}`
 
   await safeSendTransactionalSms({
     toPhone: params.toPhone,
@@ -2937,7 +2936,7 @@ async function sendOptionalSmsUrgencyAlert(params: {
     leadId: params.leadId,
     partnerId: params.partnerId,
     context: "wave1_urgency_alert",
-    includeStopLink: !params.muteSmsUrl,
+    includeStopLink: true,
     supabase: params.supabase,
   })
 }

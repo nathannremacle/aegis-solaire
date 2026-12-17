@@ -1,9 +1,6 @@
 import Link from "next/link"
 import type { Metadata } from "next"
-import {
-  recordCommunicationOptout,
-  verifyCommunicationOptoutToken,
-} from "@/lib/communication-optout"
+import { verifyCommunicationOptoutToken } from "@/lib/communication-optout"
 import { CommunicationOptoutClient } from "@/components/optout/communication-optout-client"
 
 export const dynamic = "force-dynamic"
@@ -67,18 +64,8 @@ export default async function StopCommunicationPage({
     )
   }
 
-  // Application immédiate en 1 clic dès le chargement de l'URL signée
-  await recordCommunicationOptout({
-    audience: decoded.audience,
-    channel: decoded.channel,
-    email: decoded.email,
-    phone: decoded.phoneE164,
-    leadId: decoded.leadId,
-    partnerId: decoded.partnerId,
-    source: "one_click_link",
-    reason: `1_click_${decoded.channel}`,
-  })
-
+  // Ne jamais muter l'état lors d'un GET (protège contre le pré-chargement des liens SMS/e-mail).
+  // La confirmation explicite s'effectue par requête POST via CommunicationOptoutClient.
   return (
     <CommunicationOptoutClient
       token={token}

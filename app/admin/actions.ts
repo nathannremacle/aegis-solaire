@@ -10,6 +10,7 @@ import { calculateLeadCreditCost } from "@/lib/marketplace-pricing"
 import { sendLeadAssignedEmail } from "@/lib/notify-installateur"
 import { evaluateLeadPublishability } from "@/lib/lead-quality"
 import { getPrimaryLeadImageItem } from "@/lib/lead-images"
+import { normalizeOptoutEmail, normalizeOptoutPhone } from "@/lib/communication-optout"
 
 export async function validateCreditOrderAction(orderId: string, adminEmail?: string) {
   const adminUser = await getAdminUser()
@@ -222,6 +223,87 @@ export async function unpublishLeadAction(leadId: string) {
   revalidatePath("/admin/dashboard")
   revalidatePath("/admin/leads")
   revalidatePath("/partenaires/dashboard")
+
+  return { success: true }
+}
+
+export async function clearProspectOptoutAction(leadId: string) {
+  const adminUser = await getAdminUser()
+  if (!adminUser) {
+    throw new Error("Accès administrateur requis.")
+  }
+
+  const supabase = createServiceRoleClient()
+  const { data: lead, error: leadErr } = await supabase
+    .from("leads")
+    .select("id, email, phone")
+    .eq("id", leadId)
+    .single()
+
+  if (leadErr || !lead) {
+    throw new Error("Dossier introuvable.")
+  }
+
+  const cleanEmail = normalizeOptoutEmail(lead.email)
+  const cleanPhone = normalizeOptoutPhone(lead.phone)
+  const orParts = [`lead_id.eq.${leadId}`]
+  if (cleanEmail) {
+    orParts.push(`email_normalized.eq.${cleanEmail}`)
+  }
+  if (cleanPhone) {
+    orParts.push(`phone_e164.eq.${cleanPhone}`)
+  }
+
+  await Promise.allSettled([
+    supabase
+      .from("communication_optouts")
+      .delete()
+      .eq("audience", "prospect")
+      .or(orParts.join(",")),
+    supabase
+      .from("audit_log")
+      .delete()
+      .eq("action", "SMS_OPTOUT")
+      .contains("details", { lead_id: leadId }),
+    ...(cleanPhone
+      ? [
+          supabase
+            .from("audit_log")
+            .delete()
+            .eq("action", "SMS_OPTOUT")
+            .contains("details", { phone_e164: cleanPhone }),
+        ]
+      : []),
+    ...(cleanEmail
+      ? [
+          supabase
+            .from("audit_log")
+            .delete()
+            .eq("action", "EMAIL_BLACKLISTED")
+            .eq("entity_type", "prospect")
+            .eq("entity_id", cleanEmail),
+        ]
+      : []),
+  ])
+
+  try {
+    await supabase.from("audit_log").insert({
+      admin_email: adminUser.email || "admin@aegissolaire.com",
+      action: "PROSPECT_OPTOUT_CLEARED",
+      entity_type: "leads",
+      entity_id: leadId,
+      details: { cleared_at: new Date().toISOString() },
+      created_at: new Date().toISOString(),
+    })
+  } catch {
+    // Non-blocking
+  }
+
+  revalidateTag("admin-kpis", "max")
+  revalidateTag("admin-badges", "max")
+  revalidatePath("/admin", "layout")
+  revalidatePath("/admin/dashboard")
+  revalidatePath("/admin/leads")
 
   return { success: true }
 }

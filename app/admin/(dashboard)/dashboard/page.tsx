@@ -29,8 +29,10 @@ import { AdminPartnersPurchasesWidget } from "@/components/admin/admin-partners-
 import { AdminRecentActivity } from "@/components/admin/admin-recent-activity"
 import { AdminRelancesCockpitWidget } from "@/components/admin/admin-relances-cockpit-widget"
 import { AdminPartnerTelemetryWidget } from "@/components/admin/admin-partner-telemetry-widget"
+import { AdminProspectFollowupsWidget } from "@/components/admin/admin-prospect-followups-widget"
 import { DashboardSkeleton } from "@/components/admin/dashboard-skeleton"
 import { getPartnerTelemetryAnalyticsCached } from "@/lib/partner-telemetry"
+import { getAdminProspectFollowupsSummary } from "@/lib/admin/prospect-followups"
 import { getUpcomingRelancesSchedule } from "@/lib/lead-relance-engine"
 
 export const dynamic = "force-dynamic"
@@ -132,10 +134,11 @@ async function AdminDashboardContent() {
   // sans bloquer le streaming des KPIs prioritaires ni créer de waterfall RSC.
   void getUpcomingRelancesSchedule().catch(() => [])
 
-  const [data, telemetry, partnerSummaries] = await Promise.all([
+  const [data, telemetry, partnerSummaries, prospectFollowups] = await Promise.all([
     getAdminDashboardData(),
     getPartnerTelemetryAnalyticsCached({ days: 30, includeTest: false }).catch(() => null),
     getAdminPartnersPurchaseSummaries().catch(() => []),
+    getAdminProspectFollowupsSummary().catch(() => null),
   ])
 
   return (
@@ -169,6 +172,11 @@ async function AdminDashboardContent() {
       <Suspense fallback={null}>
         <AdminRelancesCockpitWidget />
       </Suspense>
+
+      {/* Suivis Prospects, SMS Twilio & Leads Qualifiés Récupérables */}
+      {prospectFollowups && (
+        <AdminProspectFollowupsWidget summary={prospectFollowups} />
+      )}
 
       {/* Flux récents de leads & Journal d'Audit */}
       <AdminRecentActivity

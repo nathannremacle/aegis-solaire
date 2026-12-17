@@ -1,6 +1,5 @@
 import { createServiceRoleClient } from "@/lib/supabase/admin"
 import {
-  buildShortOptoutUrl,
   isSmsOptedOut,
   normalizeOptoutPhone,
   type OptoutAudience,
@@ -29,7 +28,7 @@ export interface SendTransactionalSmsResult {
 /**
  * Wrapper transactionnel SMS Twilio fail-closed :
  * - Vérifie systématiquement communication_optouts + partners.sms_alerts_opt_in avant tout envoi
- * - Ajoute un lien court de désengagement 1-clic (/stop/<token>)
+ * - Ajoute l'instruction claire « Repondez STOP pour arreter les SMS. » (sans lien cliquable piégeux)
  * - Journalise l'envoi ou le blocage dans audit_log
  */
 export async function safeSendTransactionalSms(
@@ -58,20 +57,9 @@ export async function safeSendTransactionalSms(
   const authToken = (process.env.TWILIO_AUTH_TOKEN ?? "").trim()
   const fromNumber = (process.env.TWILIO_FROM_NUMBER ?? "").trim()
 
-  const includeStopLink = params.includeStopLink !== false
-  const stopUrl = includeStopLink
-    ? buildShortOptoutUrl({
-        audience: params.audience,
-        channel: "sms",
-        email: params.email,
-        phone: toE164,
-        leadId: params.leadId,
-        partnerId: params.partnerId,
-      })
-    : null
-
-  const fullBody = stopUrl
-    ? `${params.body.trim()}\nStop SMS : ${stopUrl}`
+  const includeStopHint = params.includeStopLink !== false
+  const fullBody = includeStopHint
+    ? `${params.body.trim()}\nRepondez STOP pour arreter les SMS.`
     : params.body.trim()
 
   if (!accountSid || !authToken || !fromNumber) {

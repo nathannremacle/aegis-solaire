@@ -119,6 +119,19 @@ export function isEmailBlacklisted(
 
 type ResendSendPayload = Parameters<Resend["emails"]["send"]>[0]
 
+function resolveRfc8058UnsubscribeUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    const match = parsed.pathname.match(/^\/stop\/([^/]+)$/)
+    if (match?.[1]) {
+      return `${parsed.origin}/api/communications/optout?token=${encodeURIComponent(decodeURIComponent(match[1]))}`
+    }
+  } catch {
+    // Fallback sur l'URL brute si non parsable
+  }
+  return rawUrl
+}
+
 export async function safeSendResendEmail(
   resend: Resend,
   payload: ResendSendPayload,
@@ -155,7 +168,7 @@ export async function safeSendResendEmail(
     opts?.unsubscribeUrl
       ? {
           ...(payload.headers || {}),
-          "List-Unsubscribe": `<${opts.unsubscribeUrl}>`,
+          "List-Unsubscribe": `<${resolveRfc8058UnsubscribeUrl(opts.unsubscribeUrl)}>`,
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         }
       : payload.headers

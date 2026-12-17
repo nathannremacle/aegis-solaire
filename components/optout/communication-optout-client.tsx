@@ -20,15 +20,18 @@ export function CommunicationOptoutClient({
   maskedTarget,
   hasLeadId,
 }: CommunicationOptoutClientProps) {
-  const [appliedAction, setAppliedAction] = useState<"sms" | "close_lead" | "pause_30d" | "all" | "email">(
-    initialChannel === "all" ? "all" : initialChannel === "email" ? "email" : "sms"
-  )
+  const [confirmedAction, setConfirmedAction] = useState<
+    "sms" | "close_lead" | "pause_30d" | "all" | "email" | null
+  >(null)
   const [isSaving, setIsSaving] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
+  const suggestedAction: "sms" | "all" | "email" =
+    initialChannel === "all" ? "all" : initialChannel === "email" ? "email" : "sms"
+
   const handleAction = async (
-    actionKey: "sms" | "close_lead" | "pause_30d" | "all",
+    actionKey: "sms" | "close_lead" | "pause_30d" | "all" | "email",
     payload: { channel: "sms" | "email" | "all"; closeLead?: boolean; pauseDays?: number; reason: string }
   ) => {
     setIsSaving(true)
@@ -46,13 +49,15 @@ export function CommunicationOptoutClient({
       if (!res.ok) {
         throw new Error(data.error || "Impossible de mettre à jour votre préférence.")
       }
-      setAppliedAction(actionKey)
+      setConfirmedAction(actionKey)
       if (actionKey === "close_lead") {
         setFeedback("Votre dossier est désormais clôturé : aucun nouvel installateur ne pourra vous contacter.")
       } else if (actionKey === "pause_30d") {
         setFeedback("Vos alertes chantiers sont mises en pause pour 30 jours.")
       } else if (actionKey === "all") {
         setFeedback("Toutes les communications (SMS et e-mails) ont été désactivées immédiatement.")
+      } else if (actionKey === "email") {
+        setFeedback("Les e-mails de suivi ont bien été désactivés.")
       } else {
         setFeedback("Les notifications par SMS sont bien désactivées.")
       }
@@ -86,25 +91,38 @@ export function CommunicationOptoutClient({
           </div>
 
           <div className="flex flex-col gap-2">
-            <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 w-fit">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>
-                {initialChannel === "all"
-                  ? "Toutes les relances ont été stoppées"
-                  : initialChannel === "email"
-                    ? "E-mails de suivi désactivés"
-                    : "Notifications SMS désactivées"}
-              </span>
-            </div>
+            {confirmedAction ? (
+              <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 w-fit">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>
+                  {confirmedAction === "all"
+                    ? "Toutes les relances ont été stoppées"
+                    : confirmedAction === "close_lead"
+                      ? "Dossier clôturé"
+                      : confirmedAction === "pause_30d"
+                        ? "Pause de 30 jours activée"
+                        : confirmedAction === "email"
+                          ? "E-mails de suivi désactivés"
+                          : "Notifications SMS désactivées"}
+                </span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 rounded-lg bg-secondary border border-border px-3 py-2 text-xs font-semibold text-foreground w-fit">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-accent-solar" />
+                <span>Confirmation requise en 1 clic (aucune modification appliquée avant votre clic)</span>
+              </div>
+            )}
 
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-heading">
-              Vos préférences de contact ont été enregistrées
+              {confirmedAction
+                ? "Vos préférences de contact ont été enregistrées"
+                : "Confirmez votre préférence de communication"}
             </h1>
 
             <p className="text-sm text-muted-foreground leading-relaxed">
               {audience === "prospect"
-                ? "Chez Aegis Solaire, nous agissons de votre côté : vous gardez un contrôle total sur la manière dont vous êtes informé."
-                : "Votre préférence réseau a été appliquée instantanément sans reconnexion requise."}
+                ? "Chez Aegis Solaire, nous agissons de votre côté : cliquez sur l'option souhaitée ci-dessous pour l'appliquer immédiatement."
+                : "Cliquez sur l'option souhaitée ci-dessous pour mettre à jour vos alertes réseau instantanément sans reconnexion."}
               {maskedTarget ? (
                 <>
                   {" "}
@@ -138,7 +156,7 @@ export function CommunicationOptoutClient({
 
           <div className="flex flex-col gap-2.5 pt-2 border-t border-border">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Ajuster votre choix en 1 clic
+              {confirmedAction ? "Modifier votre choix en 1 clic" : "Choisir et confirmer en 1 clic"}
             </span>
 
             {audience === "prospect" ? (
@@ -153,7 +171,7 @@ export function CommunicationOptoutClient({
                     })
                   }
                   className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                    appliedAction === "sms"
+                    confirmedAction === "sms" || (!confirmedAction && suggestedAction === "sms")
                       ? "border-2 border-primary bg-secondary/70"
                       : "border-border bg-card hover:bg-secondary/40"
                   }`}
@@ -181,7 +199,7 @@ export function CommunicationOptoutClient({
                       })
                     }
                     className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                      appliedAction === "close_lead"
+                      confirmedAction === "close_lead"
                         ? "border-2 border-primary bg-secondary/70"
                         : "border-border bg-card hover:bg-secondary/40"
                     }`}
@@ -208,7 +226,7 @@ export function CommunicationOptoutClient({
                     })
                   }
                   className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                    appliedAction === "all"
+                    confirmedAction === "all" || (!confirmedAction && suggestedAction === "all")
                       ? "border-2 border-primary bg-secondary/70"
                       : "border-border bg-card hover:bg-secondary/40"
                   }`}
@@ -236,7 +254,7 @@ export function CommunicationOptoutClient({
                     })
                   }
                   className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                    appliedAction === "sms"
+                    confirmedAction === "sms" || (!confirmedAction && suggestedAction === "sms")
                       ? "border-2 border-primary bg-secondary/70"
                       : "border-border bg-card hover:bg-secondary/40"
                   }`}
@@ -263,7 +281,7 @@ export function CommunicationOptoutClient({
                     })
                   }
                   className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                    appliedAction === "pause_30d"
+                    confirmedAction === "pause_30d"
                       ? "border-2 border-primary bg-secondary/70"
                       : "border-border bg-card hover:bg-secondary/40"
                   }`}
@@ -289,7 +307,7 @@ export function CommunicationOptoutClient({
                     })
                   }
                   className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                    appliedAction === "all"
+                    confirmedAction === "all" || (!confirmedAction && suggestedAction === "all")
                       ? "border-2 border-primary bg-secondary/70"
                       : "border-border bg-card hover:bg-secondary/40"
                   }`}
