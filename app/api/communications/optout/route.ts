@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import {
+  getCommunicationPreferencesState,
+  reactivateCommunicationOptout,
   recordCommunicationOptout,
   verifyCommunicationOptoutToken,
   type OptoutChannel,
@@ -14,12 +16,16 @@ export async function POST(request: NextRequest) {
   let closeLead = false
   let pauseDays: number | null = null
   let reason: string | null = null
+  let isEnableAction = false
 
   const contentType = request.headers.get("content-type") || ""
   if (contentType.includes("application/json")) {
     try {
       const body = await request.json()
       if (typeof body.token === "string" && !token) token = body.token.trim()
+      if (body.action === "enable" || body.enable === true) {
+        isEnableAction = true
+      }
       if (body.channel === "sms" || body.channel === "email" || body.channel === "all") {
         channelOverride = body.channel
       }
@@ -46,6 +52,28 @@ export async function POST(request: NextRequest) {
   }
 
   const targetChannel = channelOverride ?? decoded.channel
+
+  if (isEnableAction) {
+    const state = await reactivateCommunicationOptout({
+      audience: decoded.audience,
+      channel: targetChannel,
+      email: decoded.email,
+      phone: decoded.phoneE164,
+      leadId: decoded.leadId,
+      partnerId: decoded.partnerId,
+      source: "stop_page_user_click",
+    })
+
+    return NextResponse.json({
+      ok: true,
+      action: "enable",
+      audience: decoded.audience,
+      channel: targetChannel,
+      smsEnabled: state.smsEnabled,
+      emailEnabled: state.emailEnabled,
+    })
+  }
+
   const result = await recordCommunicationOptout({
     audience: decoded.audience,
     channel: targetChannel,
@@ -59,11 +87,22 @@ export async function POST(request: NextRequest) {
     source: reason === "rfc8058_one_click" ? "rfc8058" : "one_click_link",
   })
 
+  const state = await getCommunicationPreferencesState({
+    audience: decoded.audience,
+    email: decoded.email,
+    phoneE164: decoded.phoneE164,
+    leadId: decoded.leadId,
+    partnerId: decoded.partnerId,
+  })
+
   return NextResponse.json({
     ok: true,
+    action: "disable",
     audience: decoded.audience,
     channel: targetChannel,
     closedLead: result.closedLead,
     pauseDays,
+    smsEnabled: state.smsEnabled,
+    emailEnabled: state.emailEnabled,
   })
 }

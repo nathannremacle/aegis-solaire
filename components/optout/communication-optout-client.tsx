@@ -3,7 +3,16 @@
 import { useState } from "react"
 import Link from "next/link"
 import Image from "next/image"
-import { CheckCircle2, Loader2, ShieldCheck, MessageSquareOff, MailX, PauseCircle, Lock } from "lucide-react"
+import {
+  CheckCircle2,
+  Loader2,
+  ShieldCheck,
+  MessageSquareOff,
+  MailX,
+  PauseCircle,
+  Lock,
+  BellRing,
+} from "lucide-react"
 
 interface CommunicationOptoutClientProps {
   token: string
@@ -11,28 +20,37 @@ interface CommunicationOptoutClientProps {
   initialChannel: "sms" | "email" | "all"
   maskedTarget: string
   hasLeadId: boolean
+  initialStatus: {
+    smsEnabled: boolean
+    emailEnabled: boolean
+  }
 }
+
+type ActionKey = "enable_all" | "enable_sms" | "sms" | "close_lead" | "pause_30d" | "all"
 
 export function CommunicationOptoutClient({
   token,
   audience,
-  initialChannel,
   maskedTarget,
   hasLeadId,
+  initialStatus,
 }: CommunicationOptoutClientProps) {
-  const [confirmedAction, setConfirmedAction] = useState<
-    "sms" | "close_lead" | "pause_30d" | "all" | "email" | null
-  >(null)
+  const [smsEnabled, setSmsEnabled] = useState(initialStatus.smsEnabled)
+  const [emailEnabled, setEmailEnabled] = useState(initialStatus.emailEnabled)
+  const [confirmedAction, setConfirmedAction] = useState<ActionKey | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const suggestedAction: "sms" | "all" | "email" =
-    initialChannel === "all" ? "all" : initialChannel === "email" ? "email" : "sms"
-
   const handleAction = async (
-    actionKey: "sms" | "close_lead" | "pause_30d" | "all" | "email",
-    payload: { channel: "sms" | "email" | "all"; closeLead?: boolean; pauseDays?: number; reason: string }
+    actionKey: ActionKey,
+    payload: {
+      action?: "enable" | "disable"
+      channel: "sms" | "email" | "all"
+      closeLead?: boolean
+      pauseDays?: number
+      reason: string
+    }
   ) => {
     setIsSaving(true)
     setErrorMsg(null)
@@ -49,15 +67,23 @@ export function CommunicationOptoutClient({
       if (!res.ok) {
         throw new Error(data.error || "Impossible de mettre à jour votre préférence.")
       }
+
+      if (typeof data.smsEnabled === "boolean") setSmsEnabled(data.smsEnabled)
+      if (typeof data.emailEnabled === "boolean") setEmailEnabled(data.emailEnabled)
       setConfirmedAction(actionKey)
-      if (actionKey === "close_lead") {
-        setFeedback("Votre dossier est désormais clôturé : aucun nouvel installateur ne pourra vous contacter.")
+
+      if (actionKey === "enable_all") {
+        setFeedback("Vos notifications SMS et e-mails sont désormais actives.")
+      } else if (actionKey === "enable_sms") {
+        setFeedback("Vos notifications par SMS ont été réactivées.")
+      } else if (actionKey === "close_lead") {
+        setFeedback(
+          "Votre dossier est désormais clôturé : aucun nouvel installateur ne pourra vous contacter."
+        )
       } else if (actionKey === "pause_30d") {
         setFeedback("Vos alertes chantiers sont mises en pause pour 30 jours.")
       } else if (actionKey === "all") {
         setFeedback("Toutes les communications (SMS et e-mails) ont été désactivées immédiatement.")
-      } else if (actionKey === "email") {
-        setFeedback("Les e-mails de suivi ont bien été désactivés.")
       } else {
         setFeedback("Les notifications par SMS sont bien désactivées.")
       }
@@ -66,6 +92,13 @@ export function CommunicationOptoutClient({
     } finally {
       setIsSaving(false)
     }
+  }
+
+  const getStatusLabel = () => {
+    if (smsEnabled && emailEnabled) return "SMS et e-mails actuellement actifs"
+    if (!smsEnabled && emailEnabled) return "Notifications SMS actuellement désactivées"
+    if (smsEnabled && !emailEnabled) return "E-mails de suivi actuellement désactivés"
+    return "SMS et e-mails actuellement désactivés"
   }
 
   return (
@@ -86,43 +119,36 @@ export function CommunicationOptoutClient({
             </Link>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary border border-border px-3 py-1 text-xs font-semibold text-foreground">
               <ShieldCheck className="h-3.5 w-3.5 text-accent-solar shrink-0" />
-              <span>Contrôle 1 clic</span>
+              <span>Contrôle volontaire</span>
             </span>
           </div>
 
           <div className="flex flex-col gap-2">
-            {confirmedAction ? (
-              <div className="inline-flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 w-fit">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>
-                  {confirmedAction === "all"
-                    ? "Toutes les relances ont été stoppées"
-                    : confirmedAction === "close_lead"
-                      ? "Dossier clôturé"
-                      : confirmedAction === "pause_30d"
-                        ? "Pause de 30 jours activée"
-                        : confirmedAction === "email"
-                          ? "E-mails de suivi désactivés"
-                          : "Notifications SMS désactivées"}
-                </span>
-              </div>
-            ) : (
-              <div className="inline-flex items-center gap-2 rounded-lg bg-secondary border border-border px-3 py-2 text-xs font-semibold text-foreground w-fit">
+            <div
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold w-fit ${
+                smsEnabled && emailEnabled
+                  ? "bg-secondary border-border text-foreground"
+                  : "bg-muted border-border text-muted-foreground"
+              }`}
+            >
+              {confirmedAction ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" />
+              ) : (
                 <ShieldCheck className="h-4 w-4 shrink-0 text-accent-solar" />
-                <span>Confirmation requise en 1 clic (aucune modification appliquée avant votre clic)</span>
-              </div>
-            )}
+              )}
+              <span>{getStatusLabel()}</span>
+            </div>
 
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-heading">
               {confirmedAction
                 ? "Vos préférences de contact ont été enregistrées"
-                : "Confirmez votre préférence de communication"}
+                : "Gérez vos préférences de communication"}
             </h1>
 
             <p className="text-sm text-muted-foreground leading-relaxed">
-              {audience === "prospect"
-                ? "Chez Aegis Solaire, nous agissons de votre côté : cliquez sur l'option souhaitée ci-dessous pour l'appliquer immédiatement."
-                : "Cliquez sur l'option souhaitée ci-dessous pour mettre à jour vos alertes réseau instantanément sans reconnexion."}
+              {confirmedAction
+                ? "Votre choix a bien été appliqué. Vous pouvez l'ajuster à tout moment ci-dessous."
+                : "Aucune modification n'est effectuée sans votre action. Choisissez l'option souhaitée ci-dessous."}
               {maskedTarget ? (
                 <>
                   {" "}
@@ -156,8 +182,67 @@ export function CommunicationOptoutClient({
 
           <div className="flex flex-col gap-2.5 pt-2 border-t border-border">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {confirmedAction ? "Modifier votre choix en 1 clic" : "Choisir et confirmer en 1 clic"}
+              Choisissez une action
             </span>
+
+            {/* Bouton positif de réactivation / maintien SMS + e-mails */}
+            {!smsEnabled && emailEnabled ? (
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() =>
+                  handleAction("enable_sms", {
+                    action: "enable",
+                    channel: "sms",
+                    reason: "user_reactivate_sms",
+                  })
+                }
+                className="w-full text-left rounded-xl border-2 border-primary bg-secondary/70 hover:bg-secondary p-3.5 transition-colors flex items-start gap-3 cursor-pointer"
+              >
+                <BellRing className="h-4 w-4 mt-0.5 text-primary shrink-0" />
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-sm font-bold text-foreground">
+                    Réactiver les notifications SMS
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {audience === "prospect"
+                      ? "Recevez à nouveau les SMS de suivi (coordonnées de vos installateurs RESCERT et sécurité dossier)."
+                      : "Recevez à nouveau les alertes SMS pour les chantiers prioritaires de votre zone."}
+                  </span>
+                </div>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() =>
+                  handleAction("enable_all", {
+                    action: "enable",
+                    channel: "all",
+                    reason: "user_enable_all",
+                  })
+                }
+                className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
+                  !smsEnabled || !emailEnabled || confirmedAction === "enable_all"
+                    ? "border-2 border-primary bg-secondary/70 hover:bg-secondary"
+                    : "border-border bg-card hover:bg-secondary/40"
+                }`}
+              >
+                <BellRing className="h-4 w-4 mt-0.5 text-foreground shrink-0" />
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-sm font-bold text-foreground">
+                    {!smsEnabled || !emailEnabled
+                      ? "Réactiver toutes les notifications (SMS & e-mails)"
+                      : "Activer / conserver les notifications SMS et e-mails"}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {audience === "prospect"
+                      ? "Vous continuez à recevoir vos alertes SMS et vos récapitulatifs de devis RESCERT par e-mail."
+                      : "Vous recevez les alertes SMS et e-mails selon vos préférences réseau."}
+                  </span>
+                </div>
+              </button>
+            )}
 
             {audience === "prospect" ? (
               <>
@@ -166,12 +251,13 @@ export function CommunicationOptoutClient({
                   disabled={isSaving}
                   onClick={() =>
                     handleAction("sms", {
+                      action: "disable",
                       channel: "sms",
                       reason: "prospect_stop_sms_only",
                     })
                   }
                   className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                    confirmedAction === "sms" || (!confirmedAction && suggestedAction === "sms")
+                    confirmedAction === "sms"
                       ? "border-2 border-primary bg-secondary/70"
                       : "border-border bg-card hover:bg-secondary/40"
                   }`}
@@ -193,6 +279,7 @@ export function CommunicationOptoutClient({
                     disabled={isSaving}
                     onClick={() =>
                       handleAction("close_lead", {
+                        action: "disable",
                         channel: "all",
                         closeLead: true,
                         reason: "prospect_close_project",
@@ -221,12 +308,13 @@ export function CommunicationOptoutClient({
                   disabled={isSaving}
                   onClick={() =>
                     handleAction("all", {
+                      action: "disable",
                       channel: "all",
                       reason: "prospect_stop_all",
                     })
                   }
                   className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                    confirmedAction === "all" || (!confirmedAction && suggestedAction === "all")
+                    confirmedAction === "all"
                       ? "border-2 border-primary bg-secondary/70"
                       : "border-border bg-card hover:bg-secondary/40"
                   }`}
@@ -249,12 +337,13 @@ export function CommunicationOptoutClient({
                   disabled={isSaving}
                   onClick={() =>
                     handleAction("sms", {
+                      action: "disable",
                       channel: "sms",
                       reason: "installer_stop_sms",
                     })
                   }
                   className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                    confirmedAction === "sms" || (!confirmedAction && suggestedAction === "sms")
+                    confirmedAction === "sms"
                       ? "border-2 border-primary bg-secondary/70"
                       : "border-border bg-card hover:bg-secondary/40"
                   }`}
@@ -275,6 +364,7 @@ export function CommunicationOptoutClient({
                   disabled={isSaving}
                   onClick={() =>
                     handleAction("pause_30d", {
+                      action: "disable",
                       channel: "all",
                       pauseDays: 30,
                       reason: "installer_pause_30d",
@@ -302,12 +392,13 @@ export function CommunicationOptoutClient({
                   disabled={isSaving}
                   onClick={() =>
                     handleAction("all", {
+                      action: "disable",
                       channel: "all",
                       reason: "installer_stop_all",
                     })
                   }
                   className={`w-full text-left rounded-xl border p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
-                    confirmedAction === "all" || (!confirmedAction && suggestedAction === "all")
+                    confirmedAction === "all"
                       ? "border-2 border-primary bg-secondary/70"
                       : "border-border bg-card hover:bg-secondary/40"
                   }`}

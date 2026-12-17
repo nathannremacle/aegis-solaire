@@ -55,29 +55,33 @@ async function resolvePhoneEntities(
   matchingLeads: Array<{ id: string; email: string | null }>
   matchingPartners: Array<{ id: string; email: string | null }>
 }> {
-  const [leadsRes, partnersRes] = await Promise.all([
-    supabase
-      .from("leads")
-      .select("id, email, phone")
-      .not("phone", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(500),
-    supabase
-      .from("partners")
-      .select("id, email, phone")
-      .not("phone", "is", null)
-      .limit(500),
-  ])
+  try {
+    const [leadsRes, partnersRes] = await Promise.all([
+      supabase
+        .from("leads")
+        .select("id, email, phone")
+        .not("phone", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(500),
+      supabase
+        .from("partners")
+        .select("id, email, phone")
+        .not("phone", "is", null)
+        .limit(500),
+    ])
 
-  const matchingLeads = (leadsRes.data || [])
-    .filter((l) => normalizeOptoutPhone(l.phone) === phoneE164)
-    .map((l) => ({ id: String(l.id), email: l.email ?? null }))
+    const matchingLeads = (leadsRes?.data || [])
+      .filter((l) => normalizeOptoutPhone(l.phone) === phoneE164)
+      .map((l) => ({ id: String(l.id), email: l.email ?? null }))
 
-  const matchingPartners = (partnersRes.data || [])
-    .filter((p) => normalizeOptoutPhone(p.phone) === phoneE164)
-    .map((p) => ({ id: String(p.id), email: p.email ?? null }))
+    const matchingPartners = (partnersRes?.data || [])
+      .filter((p) => normalizeOptoutPhone(p.phone) === phoneE164)
+      .map((p) => ({ id: String(p.id), email: p.email ?? null }))
 
-  return { matchingLeads, matchingPartners }
+    return { matchingLeads, matchingPartners }
+  } catch {
+    return { matchingLeads: [], matchingPartners: [] }
+  }
 }
 
 function twimlResponse(message?: string): Response {

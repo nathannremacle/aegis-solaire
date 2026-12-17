@@ -1,6 +1,9 @@
 import Link from "next/link"
 import type { Metadata } from "next"
-import { verifyCommunicationOptoutToken } from "@/lib/communication-optout"
+import {
+  getCommunicationPreferencesState,
+  verifyCommunicationOptoutToken,
+} from "@/lib/communication-optout"
 import { CommunicationOptoutClient } from "@/components/optout/communication-optout-client"
 
 export const dynamic = "force-dynamic"
@@ -64,8 +67,16 @@ export default async function StopCommunicationPage({
     )
   }
 
-  // Ne jamais muter l'état lors d'un GET (protège contre le pré-chargement des liens SMS/e-mail).
-  // La confirmation explicite s'effectue par requête POST via CommunicationOptoutClient.
+  // Ne jamais muter l'état lors d'un GET (protège contre le pré-chargement et les clics accidentels).
+  // Lecture seule de l'état actuel + confirmation explicite par clic utilisateur (POST).
+  const initialStatus = await getCommunicationPreferencesState({
+    audience: decoded.audience,
+    email: decoded.email,
+    phoneE164: decoded.phoneE164,
+    leadId: decoded.leadId,
+    partnerId: decoded.partnerId,
+  })
+
   return (
     <CommunicationOptoutClient
       token={token}
@@ -73,6 +84,7 @@ export default async function StopCommunicationPage({
       initialChannel={decoded.channel}
       maskedTarget={maskTargetForDisplay(decoded.email, decoded.phoneE164)}
       hasLeadId={Boolean(decoded.leadId)}
+      initialStatus={initialStatus}
     />
   )
 }

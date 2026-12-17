@@ -84,7 +84,7 @@ function makeMockRequest(url, params, sig) {
   }
 }
 
-test("safeSendTransactionalSms envoie via +32460238109, ajoute /stop/ et bloque les opt-outs", async () => {
+test("safeSendTransactionalSms envoie via +32460238109, ajoute l'instruction STOP et bloque les opt-outs", async () => {
   const sentCalls = []
   const auditInserts = []
   let optoutRows = []
@@ -169,7 +169,8 @@ test("safeSendTransactionalSms envoie via +32460238109, ajoute /stop/ et bloque 
   assert.equal(sentCalls.length, 1)
   assert.equal(sentCalls[0].body.get("From"), "+32460238109")
   assert.equal(sentCalls[0].body.get("To"), "+32475112233")
-  assert.match(sentCalls[0].body.get("Body"), /Stop SMS : https:\/\/www\.aegissolaire\.com\/stop\//)
+  assert.match(sentCalls[0].body.get("Body"), /Repondez STOP pour arreter les SMS\./)
+  assert.doesNotMatch(sentCalls[0].body.get("Body"), /\/stop\//)
   assert.equal(auditInserts.length, 1)
   assert.equal(auditInserts[0].action, "TRANSACTIONAL_SMS_SENT")
 

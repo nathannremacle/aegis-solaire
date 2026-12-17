@@ -284,6 +284,228 @@ export async function recordCommunicationOptout(params: {
   return { ok: true, closedLead }
 }
 
+export interface CommunicationPreferencesState {
+  smsEnabled: boolean
+  emailEnabled: boolean
+}
+
+/**
+ * Lecture seule (sans aucune mutation) de l'état actuel SMS / e-mail pour un jeton /stop/[token].
+ */
+export async function getCommunicationPreferencesState(params: {
+  audience: OptoutAudience
+  email?: string | null
+  phoneE164?: string | null
+  leadId?: string | null
+  partnerId?: string | null
+  supabase?: ReturnType<typeof createServiceRoleClient>
+}): Promise<CommunicationPreferencesState> {
+  const supabase = params.supabase ?? createServiceRoleClient()
+  const cleanEmail = normalizeOptoutEmail(params.email)
+  const cleanPhone = normalizeOptoutPhone(params.phoneE164)
+
+  let smsOptedOut = false
+  let emailOptedOut = false
+
+  try {
+    if (params.audience === "installer" && (params.partnerId || cleanEmail)) {
+      const partnerQuery = params.partnerId
+        ? supabase
+            .from("partners")
+            .select("sms_alerts_opt_in, email_notifications_enabled")
+            .eq("id", params.partnerId)
+            .maybeSingle()
+        : supabase
+            .from("partners")
+            .select("sms_alerts_opt_in, email_notifications_enabled")
+            .ilike("email", cleanEmail!)
+            .maybeSingle()
+
+      const { data: partnerRow } = await partnerQuery
+      if (partnerRow) {
+        if (partnerRow.sms_alerts_opt_in === false) smsOptedOut = true
+        if (partnerRow.email_notifications_enabled === false) emailOptedOut = true
+      }
+    }
+
+    const orClauses: string[] = []
+    if (cleanPhone) orClauses.push(`phone_e164.eq.${cleanPhone}`)
+    if (cleanEmail) orClauses.push(`email_normalized.eq.${cleanEmail}`)
+    if (params.leadId) orClauses.push(`lead_id.eq.${params.leadId}`)
+    if (params.partnerId) orClauses.push(`partner_id.eq.${params.partnerId}`)
+
+    if (orClauses.length > 0) {
+      const { data: optRows, error: optErr } = await supabase
+        .from("communication_optouts")
+        .select("channel, pause_until")
+        .eq("audience", params.audience)
+        .or(orClauses.join(","))
+        .limit(20)
+
+      if (!optErr && optRows) {
+        const now = Date.now()
+        for (const row of optRows) {
+          const isActive = !row.pause_until || new Date(row.pause_until).getTime() > now
+          if (!isActive) continue
+          if (row.channel === "sms" || row.channel === "all") smsOptedOut = true
+          if (row.channel === "email" || row.channel === "all") emailOptedOut = true
+        }
+      }
+    }
+
+    if (!smsOptedOut && cleanPhone) {
+      const { data: smsAudit } = await supabase
+        .from("audit_log")
+        .select("id")
+        .eq("action", "SMS_OPTOUT")
+        .contains("details", { phone_e164: cleanPhone })
+        .limit(1)
+      if (smsAudit && smsAudit.length > 0) smsOptedOut = true
+    }
+
+    if (!emailOptedOut && cleanEmail) {
+      const { data: emailAudit } = await supabase
+        .from("audit_log")
+        .select("id")
+        .in("action", ["EMAIL_BLACKLISTED", "RESCERT_OUTREACH_OPTOUT", "PARTNER_OPTOUT_ALL"])
+        .eq("entity_id", cleanEmail)
+        .limit(1)
+      if (emailAudit && emailAudit.length > 0) emailOptedOut = true
+    }
+  } catch {
+    // Tolérant en lecture : ne bloque pas l'affichage de la page
+  }
+
+  return {
+    smsEnabled: !smsOptedOut,
+    emailEnabled: !emailOptedOut,
+  }
+}
+
+/**
+ * Réactive explicitement les communications (SMS uniquement, e-mails uniquement, ou tout)
+ * suite à un clic volontaire de l'utilisateur (POST).
+ */
+export async function reactivateCommunicationOptout(params: {
+  audience: OptoutAudience
+  channel: OptoutChannel
+  email?: string | null
+  phone?: string | null
+  leadId?: string | null
+  partnerId?: string | null
+  source?: string
+  supabase?: ReturnType<typeof createServiceRoleClient>
+}): Promise<CommunicationPreferencesState> {
+  const supabase = params.supabase ?? createServiceRoleClient()
+  const cleanEmail = normalizeOptoutEmail(params.email)
+  const cleanPhone = normalizeOptoutPhone(params.phone)
+
+  const channelsToClear: string[] =
+    params.channel === "all"
+      ? ["sms", "email", "all"]
+      : [params.channel, "all"]
+
+  const orClauses: string[] = []
+  if (cleanPhone) orClauses.push(`phone_e164.eq.${cleanPhone}`)
+  if (cleanEmail) orClauses.push(`email_normalized.eq.${cleanEmail}`)
+  if (params.leadId) orClauses.push(`lead_id.eq.${params.leadId}`)
+  if (params.partnerId) orClauses.push(`partner_id.eq.${params.partnerId}`)
+
+  const tasks: PromiseLike<unknown>[] = []
+
+  if (orClauses.length > 0) {
+    tasks.push(
+      supabase
+        .from("communication_optouts")
+        .delete()
+        .eq("audience", params.audience)
+        .in("channel", channelsToClear)
+        .or(orClauses.join(","))
+    )
+  }
+
+  if (params.channel === "sms" || params.channel === "all") {
+    if (cleanPhone) {
+      tasks.push(
+        supabase
+          .from("audit_log")
+          .delete()
+          .eq("action", "SMS_OPTOUT")
+          .contains("details", { phone_e164: cleanPhone })
+      )
+    }
+    if (params.leadId) {
+      tasks.push(
+        supabase
+          .from("audit_log")
+          .delete()
+          .eq("action", "SMS_OPTOUT")
+          .contains("details", { lead_id: params.leadId })
+      )
+    }
+  }
+
+  if ((params.channel === "email" || params.channel === "all") && cleanEmail) {
+    tasks.push(
+      supabase
+        .from("audit_log")
+        .delete()
+        .in("action", ["EMAIL_BLACKLISTED", "RESCERT_OUTREACH_OPTOUT", "PARTNER_OPTOUT_ALL"])
+        .eq("entity_id", cleanEmail)
+    )
+  }
+
+  if (params.audience === "installer" && (params.partnerId || cleanEmail || cleanPhone)) {
+    const partnerUpdate: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    }
+    if (params.channel === "sms" || params.channel === "all") {
+      partnerUpdate.sms_alerts_opt_in = true
+    }
+    if (params.channel === "email" || params.channel === "all") {
+      partnerUpdate.email_notifications_enabled = true
+      partnerUpdate.email_relances_enabled = true
+    }
+
+    if (params.partnerId) {
+      tasks.push(supabase.from("partners").update(partnerUpdate).eq("id", params.partnerId))
+    } else if (cleanEmail) {
+      tasks.push(supabase.from("partners").update(partnerUpdate).ilike("email", cleanEmail))
+    }
+  }
+
+  await Promise.allSettled(tasks)
+
+  try {
+    await supabase.from("audit_log").insert({
+      admin_email: "system@aegissolaire.com",
+      action: "COMMUNICATION_REACTIVATED",
+      entity_type: params.audience,
+      entity_id: cleanEmail || cleanPhone || params.leadId || params.partnerId || "unknown",
+      details: {
+        audience: params.audience,
+        channel: params.channel,
+        email: cleanEmail,
+        phone_e164: cleanPhone,
+        lead_id: params.leadId ?? null,
+        partner_id: params.partnerId ?? null,
+        source: params.source || "stop_page_user_click",
+      },
+    })
+  } catch {
+    // Non bloquant
+  }
+
+  return getCommunicationPreferencesState({
+    audience: params.audience,
+    email: cleanEmail,
+    phoneE164: cleanPhone,
+    leadId: params.leadId,
+    partnerId: params.partnerId,
+    supabase,
+  })
+}
+
 /**
  * Vérification FAIL-CLOSED avant tout envoi SMS non-OTP.
  * Bloque si le numéro, l'e-mail, le lead ou le partenaire est désinscrit SMS ou ALL.
