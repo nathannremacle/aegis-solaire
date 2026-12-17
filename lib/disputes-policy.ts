@@ -33,7 +33,29 @@ export const WRONG_NUMBER_PROOF_OPTIONS: Array<{
 export const DEFAULT_DISPUTE_SUSPENSION_REASON =
   "Suspension de la garantie Lead (Art. 5.6 CGV) suite au dépassement du seuil contractuel de 8 % de litiges sur 30 jours glissants ou soumission de réclamations non conformes."
 
-export type DisputeStatus = "pending" | "approved" | "rejected"
+export type DisputeStatus = "pending" | "info_requested" | "approved" | "rejected"
+
+export type DisputeAttemptChannel = "phone" | "sms" | "whatsapp" | "email"
+
+export const DISPUTE_ATTEMPT_CHANNELS: Array<{
+  id: DisputeAttemptChannel
+  label: string
+  shortLabel: string
+  isWritten: boolean
+}> = [
+  { id: "phone", label: "Appel téléphonique", shortLabel: "Appel", isWritten: false },
+  { id: "sms", label: "SMS", shortLabel: "SMS", isWritten: true },
+  { id: "whatsapp", label: "WhatsApp", shortLabel: "WhatsApp", isWritten: true },
+  { id: "email", label: "E-mail", shortLabel: "E-mail", isWritten: true },
+]
+
+export interface DisputeAttemptEntry {
+  at: string
+  channel: DisputeAttemptChannel
+}
+
+export const UNREACHABLE_MIN_ATTEMPTS = 3
+export const UNREACHABLE_MIN_SPACING_HOURS = 4
 
 export const DISPUTE_MAX_WINDOW_DAYS = 10 // Équivalent contractuel de 7 jours ouvrés
 export const DISPUTE_MAX_WINDOW_MS = DISPUTE_MAX_WINDOW_DAYS * 24 * 60 * 60 * 1000
@@ -150,12 +172,173 @@ export interface DisputeEligibilityResult {
     | "TOO_EARLY_FOR_UNREACHABLE"
     | "DETAILS_TOO_SHORT"
     | "DILIGENCE_NOT_CONFIRMED"
+    | "ATTEMPTS_REQUIRED"
+    | "ATTEMPTS_INVALID_DATE"
+    | "ATTEMPTS_SPACING_TOO_SHORT"
+    | "ATTEMPTS_WRITTEN_REQUIRED"
     | "MISCLASSIFIED_UNREACHABLE"
     | "WRONG_NUMBER_PROOF_REQUIRED"
     | "WRONG_NUMBER_VERIFIED_ACK_REQUIRED"
     | "EXCLUDED_BY_ART_5_4"
   error?: string
   remainingHoursForUnreachable?: number
+  normalizedAttempts?: DisputeAttemptEntry[]
+}
+
+export interface UnreachableAttemptsValidationResult {
+  valid: boolean
+  code?:
+    | "ATTEMPTS_REQUIRED"
+    | "ATTEMPTS_INVALID_DATE"
+    | "ATTEMPTS_SPACING_TOO_SHORT"
+    | "ATTEMPTS_WRITTEN_REQUIRED"
+  error?: string
+  normalized?: DisputeAttemptEntry[]
+}
+
+const VALID_ATTEMPT_CHANNEL_SET = new Set<DisputeAttemptChannel>(
+  DISPUTE_ATTEMPT_CHANNELS.map((c) => c.id)
+)
+const WRITTEN_ATTEMPT_CHANNEL_SET = new Set<DisputeAttemptChannel>(
+  DISPUTE_ATTEMPT_CHANNELS.filter((c) => c.isWritten).map((c) => c.id)
+)
+
+/**
+ * Valide le journal structuré des 3 tentatives exigé pour le motif `unreachable` (Art. 5.2 CGV) :
+ * - au moins 3 tentatives avec canal valide et horodatage parsable
+ * - comprises entre (date d'achat - 5 min) et (maintenant + 15 min)
+ * - espacées chronologiquement d'au moins 4 heures chacune
+ * - incluant au moins 1 canal écrit (SMS, WhatsApp ou E-mail) si `contactPreference === "written_first"`
+ */
+export function validateUnreachableAttempts(params: {
+  attempts?: Array<{ at?: string | null; channel?: string | null }> | null
+  purchasedAt?: string | Date | null
+  nowMs?: number
+  contactPreference?: string | null
+}): UnreachableAttemptsValidationResult {
+  const nowMs = params.nowMs ?? Date.now()
+  const rawList = Array.isArray(params.attempts) ? params.attempts : []
+
+  if (rawList.length < UNREACHABLE_MIN_ATTEMPTS) {
+    return {
+      valid: false,
+      code: "ATTEMPTS_REQUIRED",
+      error: `Veuillez renseigner au moins ${UNREACHABLE_MIN_ATTEMPTS} tentatives horodatées (date, heure et canal) conformément à l'article 5.2 des CGV.`,
+    }
+  }
+
+  let purchasedMs: number | null = null
+  if (params.purchasedAt) {
+    const parsedPurchase =
+      params.purchasedAt instanceof Date
+        ? params.purchasedAt.getTime()
+        : new Date(params.purchasedAt).getTime()
+    if (!Number.isNaN(parsedPurchase)) {
+      purchasedMs = parsedPurchase
+    }
+  }
+
+  const parsedEntries: Array<{ ms: number; entry: DisputeAttemptEntry }> = []
+  for (let i = 0; i < rawList.length; i++) {
+    const item = rawList[i]
+    const channel = String(item?.channel ?? "").trim() as DisputeAttemptChannel
+    const rawAt = String(item?.at ?? "").trim()
+    if (!VALID_ATTEMPT_CHANNEL_SET.has(channel) || !rawAt) {
+      return {
+        valid: false,
+        code: "ATTEMPTS_INVALID_DATE",
+        error: `Tentative #${i + 1} incomplète : précisez le canal et la date/heure exacte.`,
+      }
+    }
+
+    const ms = new Date(rawAt).getTime()
+    if (Number.isNaN(ms)) {
+      return {
+        valid: false,
+        code: "ATTEMPTS_INVALID_DATE",
+        error: `La date/heure de la tentative #${i + 1} est invalide.`,
+      }
+    }
+
+    if (ms > nowMs + 15 * 60 * 1000) {
+      return {
+        valid: false,
+        code: "ATTEMPTS_INVALID_DATE",
+        error: `La tentative #${i + 1} ne peut pas être datée dans le futur.`,
+      }
+    }
+
+    if (purchasedMs !== null && ms < purchasedMs - 5 * 60 * 1000) {
+      return {
+        valid: false,
+        code: "ATTEMPTS_INVALID_DATE",
+        error: `La tentative #${i + 1} est antérieure à l'acquisition du dossier.`,
+      }
+    }
+
+    parsedEntries.push({
+      ms,
+      entry: {
+        at: new Date(ms).toISOString(),
+        channel,
+      },
+    })
+  }
+
+  parsedEntries.sort((a, b) => a.ms - b.ms)
+
+  const minSpacingMs = UNREACHABLE_MIN_SPACING_HOURS * 60 * 60 * 1000
+  for (let i = 1; i < parsedEntries.length; i++) {
+    const diffMs = parsedEntries[i].ms - parsedEntries[i - 1].ms
+    if (diffMs < minSpacingMs) {
+      return {
+        valid: false,
+        code: "ATTEMPTS_SPACING_TOO_SHORT",
+        error: `Chaque tentative doit être espacée d'au moins ${UNREACHABLE_MIN_SPACING_HOURS} h (Art. 5.2 CGV).`,
+      }
+    }
+  }
+
+  if (
+    params.contactPreference === "written_first" &&
+    !parsedEntries.some((p) => WRITTEN_ATTEMPT_CHANNEL_SET.has(p.entry.channel))
+  ) {
+    return {
+      valid: false,
+      code: "ATTEMPTS_WRITTEN_REQUIRED",
+      error:
+        "Ce prospect a demandé « Écrit d'abord » : au moins 1 tentative doit être effectuée par SMS, WhatsApp ou E-mail.",
+    }
+  }
+
+  return {
+    valid: true,
+    normalized: parsedEntries.map((p) => p.entry),
+  }
+}
+
+export function formatUnreachableAttemptsSummary(
+  attempts: Array<{ at?: string | null; channel?: string | null }> | null | undefined
+): string {
+  if (!Array.isArray(attempts) || attempts.length === 0) return ""
+  const formatter = new Intl.DateTimeFormat("fr-BE", {
+    timeZone: "Europe/Brussels",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
+
+  return attempts
+    .map((a) => {
+      const ch = DISPUTE_ATTEMPT_CHANNELS.find((c) => c.id === a.channel)
+      const label = ch?.shortLabel ?? String(a.channel || "Contact")
+      const ms = a.at ? new Date(a.at).getTime() : NaN
+      const dateStr = Number.isNaN(ms) ? String(a.at || "") : formatter.format(new Date(ms)).replace(",", "")
+      return `${dateStr} (${label})`
+    })
+    .join(" · ")
 }
 
 function normalizeDisputeText(value: string): string {
@@ -300,6 +483,8 @@ export function checkDisputeEligibility(params: {
   details?: string | null
   contactPreference?: string | null
   diligenceConfirmed?: boolean
+  attempts?: Array<{ at?: string | null; channel?: string | null }> | null
+  requireStructuredAttempts?: boolean
   skipDetailsCheck?: boolean
   wrongNumberProof?: WrongNumberProofId | null
   requireWrongNumberProof?: boolean
@@ -355,6 +540,24 @@ export function checkDisputeEligibility(params: {
           ? "Veuillez confirmer avoir effectué au moins 3 tentatives espacées de 4 h dont au moins 1 message écrit (SMS/WhatsApp/e-mail)."
           : "Veuillez confirmer avoir effectué au moins 3 tentatives espacées d'au moins 4 h.",
     }
+  }
+
+  let normalizedAttempts: DisputeAttemptEntry[] | undefined
+  if (params.reason === "unreachable" && params.requireStructuredAttempts) {
+    const attemptsCheck = validateUnreachableAttempts({
+      attempts: params.attempts,
+      purchasedAt: params.purchasedAt,
+      nowMs,
+      contactPreference: params.contactPreference,
+    })
+    if (!attemptsCheck.valid) {
+      return {
+        eligible: false,
+        code: attemptsCheck.code,
+        error: attemptsCheck.error,
+      }
+    }
+    normalizedAttempts = attemptsCheck.normalized
   }
 
   if (params.reason === "wrong_number") {
@@ -421,7 +624,10 @@ export function checkDisputeEligibility(params: {
     }
   }
 
-  return { eligible: true }
+  return {
+    eligible: true,
+    ...(normalizedAttempts ? { normalizedAttempts } : {}),
+  }
 }
 
 export interface PartnerDisputeStats30d {

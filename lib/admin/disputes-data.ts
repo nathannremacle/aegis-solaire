@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import {
   DISPUTE_ABUSE_ROLLING_DAYS,
   computePartnerDisputeStats30d,
+  type DisputeAttemptEntry,
+  type DisputeStatus,
   type PartnerDisputeStats30d,
 } from "@/lib/disputes-policy"
 import { fetchPartnersDisputePrivilegeMap } from "@/lib/partner-dispute-privilege"
@@ -13,8 +15,19 @@ export type AdminDisputeRecord = {
   partner_id: string
   reason: "unreachable" | "wrong_number" | "out_of_scope" | "already_equipped" | "duplicate" | "other"
   details: string
-  status: "pending" | "approved" | "rejected"
+  attempts_log?: DisputeAttemptEntry[] | null
+  status: DisputeStatus
   admin_notes?: string | null
+  info_requested_at?: string | null
+  info_request_deadline_at?: string | null
+  prospect_check_status?: string | null
+  prospect_check_sent_at?: string | null
+  prospect_check_channels?: string[] | null
+  prospect_check_responded_at?: string | null
+  prospect_check_response_channel?: string | null
+  prospect_check_response_raw?: string | null
+  prospect_check_verdict?: string | null
+  prospect_check_auto_resolved?: boolean
   credits_refunded: number
   created_at: string
   resolved_at?: string | null
@@ -66,8 +79,19 @@ export async function fetchAdminDisputesWithStats(
           partner_id,
           reason,
           details,
+          attempts_log,
           status,
           admin_notes,
+          info_requested_at,
+          info_request_deadline_at,
+          prospect_check_status,
+          prospect_check_sent_at,
+          prospect_check_channels,
+          prospect_check_responded_at,
+          prospect_check_response_channel,
+          prospect_check_response_raw,
+          prospect_check_verdict,
+          prospect_check_auto_resolved,
           credits_refunded,
           created_at,
           resolved_at,
@@ -128,8 +152,19 @@ export async function fetchAdminDisputesWithStats(
       partner_id: d.partner_id,
       reason: d.reason,
       details: d.details || "",
+      attempts_log: Array.isArray(d.attempts_log) ? d.attempts_log : null,
       status: d.status,
       admin_notes: d.admin_notes,
+      info_requested_at: d.info_requested_at ?? null,
+      info_request_deadline_at: d.info_request_deadline_at ?? null,
+      prospect_check_status: d.prospect_check_status ?? null,
+      prospect_check_sent_at: d.prospect_check_sent_at ?? null,
+      prospect_check_channels: Array.isArray(d.prospect_check_channels) ? d.prospect_check_channels : null,
+      prospect_check_responded_at: d.prospect_check_responded_at ?? null,
+      prospect_check_response_channel: d.prospect_check_response_channel ?? null,
+      prospect_check_response_raw: d.prospect_check_response_raw ?? null,
+      prospect_check_verdict: d.prospect_check_verdict ?? null,
+      prospect_check_auto_resolved: Boolean(d.prospect_check_auto_resolved),
       credits_refunded: d.credits_refunded || 0,
       created_at: d.created_at,
       resolved_at: d.resolved_at,

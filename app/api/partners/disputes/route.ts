@@ -8,8 +8,10 @@ import {
   VALID_DISPUTE_REASON_IDS,
   checkDisputeEligibility,
   computePartnerDisputeStats30d,
+  formatUnreachableAttemptsSummary,
   getDisputeReasonConfig,
   getWrongNumberProofLabel,
+  type DisputeAttemptEntry,
   type DisputeReasonId,
   type WrongNumberProofId,
 } from "@/lib/disputes-policy"
@@ -36,7 +38,7 @@ export async function GET() {
     const [{ data: disputes, error }, privilege] = await Promise.all([
       admin
         .from("lead_disputes")
-        .select("id, lead_id, purchase_id, reason, details, status, admin_notes, credits_refunded, created_at, resolved_at")
+        .select("id, lead_id, purchase_id, reason, details, attempts_log, status, admin_notes, info_requested_at, info_request_deadline_at, credits_refunded, created_at, resolved_at")
         .eq("partner_id", partner.id)
         .order("created_at", { ascending: false }),
       fetchPartnerDisputePrivilege(admin, partner.id),
@@ -86,6 +88,7 @@ export async function POST(request: Request) {
     reason?: DisputeReasonId
     details?: string
     diligenceConfirmed?: boolean
+    attempts?: DisputeAttemptEntry[]
     wrongNumberProof?: WrongNumberProofId
     wrongNumberVerifiedAck?: boolean
   }
@@ -102,6 +105,7 @@ export async function POST(request: Request) {
     reason,
     details,
     diligenceConfirmed,
+    attempts,
     wrongNumberProof,
     wrongNumberVerifiedAck,
   } = body
@@ -136,7 +140,7 @@ export async function POST(request: Request) {
     leadRel?.qualification_metadata?.contactPreference ||
     null
 
-  // Vérifier les règles contractuelles (Article 5 des CGV : fenêtre 7j ouvrés, délai min 24h si injoignable, diligence, 20 car. min, garde-fou wrong_number)
+  // Vérifier les règles contractuelles (Article 5 des CGV : fenêtre 7j ouvrés, délai min 24h si injoignable, diligence structurée 3x4h, 20 car. min, garde-fou wrong_number)
   const eligibility = checkDisputeEligibility({
     reason,
     purchasedAt: purchase.purchased_at,
@@ -144,6 +148,8 @@ export async function POST(request: Request) {
     contactPreference,
     diligenceConfirmed:
       typeof diligenceConfirmed === "boolean" ? diligenceConfirmed : undefined,
+    attempts: Array.isArray(attempts) ? attempts : undefined,
+    requireStructuredAttempts: reason === "unreachable",
     wrongNumberProof: wrongNumberProof ?? null,
     requireWrongNumberProof: reason === "wrong_number",
     phoneVerified: Boolean(leadRel?.phone_verified),
@@ -177,6 +183,11 @@ export async function POST(request: Request) {
       ? `[${getWrongNumberProofLabel(wrongNumberProof)}] ${trimmedDetails}`
       : trimmedDetails
 
+  const normalizedAttempts =
+    reason === "unreachable" && eligibility.normalizedAttempts?.length
+      ? eligibility.normalizedAttempts
+      : null
+
   const { data: dispute, error: insertErr } = await admin
     .from("lead_disputes")
     .insert({
@@ -185,6 +196,7 @@ export async function POST(request: Request) {
       lead_id: leadId,
       reason,
       details: storedDetails,
+      attempts_log: normalizedAttempts,
       status: "pending",
       credits_refunded: 0,
     })
@@ -245,11 +257,14 @@ export async function POST(request: Request) {
       const adminDisputesUrl = `${baseUrl}/admin/disputes`
       const leadRef = leadId.slice(0, 8).toUpperCase()
       const reasonMeta = getDisputeReasonConfig(reason)
+      const attemptsSummary = normalizedAttempts
+        ? formatUnreachableAttemptsSummary(normalizedAttempts)
+        : ""
       const abuseWarning = partnerStats30d?.exceedsAbuseThreshold
         ? `⚠️ ALERTE ANTI-ABUS (Art. 5.6 CGV) : ${partnerStats30d.disputes30d}/${partnerStats30d.purchases30d} (${partnerStats30d.disputeRatePct} % > ${DISPUTE_ABUSE_THRESHOLD_PERCENT} % sur 30j)`
         : null
       const subject = `[Aegis Solaire - Litige${partnerStats30d?.exceedsAbuseThreshold ? " · ALERTE >8%" : ""}] Nouvelle réclamation de ${partner.company_name} (Lead #${leadRef})`
-      const text = `Une nouvelle demande de Garantie Lead Conforme a été ouverte :\n\n- Installateur : ${partner.company_name} (${partner.email})\n- Ratio 30j : ${partnerStats30d ? `${partnerStats30d.disputes30d}/${partnerStats30d.purchases30d} (${partnerStats30d.disputeRatePct} %)` : "N/A"}\n- Lead ID : ${leadId}\n- Motif : ${reasonMeta.label}\n- Préférence contact prospect : ${contactPreference === "direct_call" ? "Appel direct" : "Approche écrite d'abord"}\n- Vérifications : Tél ${leadRel?.phone_verified ? "OTP vérifié" : "Non OTP"} · E-mail ${leadRel?.email_verified ? "Confirmé" : "Non confirmé"}\n- Crédits engagés : ${purchase.credits_spent ?? 0}\n- Détails : ${trimmedDetails}\n\nTraiter sous 24h ouvrées dans l'interface d'administration :\n${adminDisputesUrl}`
+      const text = `Une nouvelle demande de Garantie Lead Conforme a été ouverte :\n\n- Installateur : ${partner.company_name} (${partner.email})\n- Ratio 30j : ${partnerStats30d ? `${partnerStats30d.disputes30d}/${partnerStats30d.purchases30d} (${partnerStats30d.disputeRatePct} %)` : "N/A"}\n- Lead ID : ${leadId}\n- Motif : ${reasonMeta.label}\n- Préférence contact prospect : ${contactPreference === "direct_call" ? "Appel direct" : "Approche écrite d'abord"}\n- Vérifications : Tél ${leadRel?.phone_verified ? "OTP vérifié" : "Non OTP"} · E-mail ${leadRel?.email_verified ? "Confirmé" : "Non confirmé"}\n- Crédits engagés : ${purchase.credits_spent ?? 0}${attemptsSummary ? `\n- Tentatives horodatées : ${attemptsSummary}` : ""}\n- Détails : ${trimmedDetails}\n\nTraiter sous 24h ouvrées dans l'interface d'administration :\n${adminDisputesUrl}`
 
       const bodyHtml = `
         ${
@@ -287,6 +302,9 @@ export async function POST(request: Request) {
                   label: "Certifications lead",
                   value: `Tél ${leadRel?.phone_verified ? "OTP vérifié" : "Non OTP"} · E-mail ${leadRel?.email_verified ? "Confirmé" : "Non confirmé"}`,
                 },
+                ...(attemptsSummary
+                  ? [{ label: "Tentatives horodatées", value: attemptsSummary }]
+                  : []),
                 { label: "Crédits engagés", value: `${purchase.credits_spent ?? 0} crédits` },
               ])}
             </td>

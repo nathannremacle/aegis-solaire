@@ -503,6 +503,136 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
 }
 
 /* ==========================================================================
+   3b. GARANTIE LEAD CONFORME — DEMANDE DE PIÈCES JUSTIFICATIVES (ART. 5.2)
+   ========================================================================== */
+
+export interface LeadDisputeInfoRequestEmailData {
+  leadId: string
+  companyName: string
+  prospectName?: string | null
+  prospectLocation?: string | null
+  creditsStaked?: number | null
+  adminMessage: string
+  deadlineHours?: number
+  resolvedOtherLeadNote?: string | null
+}
+
+export function buildLeadDisputeInfoRequestEmail(
+  data: LeadDisputeInfoRequestEmailData
+): {
+  subject: string
+  text: string
+  html: string
+} {
+  const baseUrl = getEmailSiteBaseUrl()
+  const dashboardUrl = `${baseUrl}/partenaires/dashboard`
+  const leadRefCode = String(data.leadId).slice(0, 8).toUpperCase()
+  const company = data.companyName?.trim() || "Partenaire Installateur"
+  const prospectName = data.prospectName?.trim() || null
+  const prospectLocation = data.prospectLocation?.trim() || null
+  const prospectLabel = [prospectName, prospectLocation].filter(Boolean).join(" · ") || null
+  const dossierShortLabel = prospectName
+    ? prospectLocation
+      ? `${prospectName} (${prospectLocation})`
+      : prospectName
+    : `Dossier #${leadRefCode}`
+  const deadlineHours = data.deadlineHours ?? 48
+  const creditsLabel =
+    typeof data.creditsStaked === "number" && data.creditsStaked > 0
+      ? `${data.creditsStaked} crédit${data.creditsStaked > 1 ? "s" : ""}`
+      : null
+
+  const subject = prospectName
+    ? `Pièces justificatives requises (${deadlineHours} h) — ${dossierShortLabel}`
+    : `Pièces justificatives requises (${deadlineHours} h) — Dossier #${leadRefCode}`
+
+  const specsRows: EmailSpecRow[] = [
+    {
+      label: "Dossier concerné",
+      value: prospectLabel ? `${prospectLabel} (#${leadRefCode})` : `#${leadRefCode}`,
+    },
+    ...(creditsLabel ? [{ label: "Crédits engagés", value: creditsLabel }] : []),
+    { label: "Délai de réponse", value: `Sous ${deadlineHours} heures (Art. 5.2 CGV)` },
+    { label: "Où répondre ?", value: "En réponse directe à cet e-mail (contact@aegissolaire.com)" },
+  ]
+
+  const bodyHtml = `
+    ${
+      data.resolvedOtherLeadNote?.trim()
+        ? renderCalloutBox({
+            label: "Point de situation sur votre compte",
+            value: data.resolvedOtherLeadNote.trim(),
+            tone: "success",
+          })
+        : ""
+    }
+
+    ${renderCalloutBox({
+      label: "Éléments requis avant arbitrage · Article 5.2 des CGV",
+      value: data.adminMessage.trim(),
+      tone: "warning",
+    })}
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 16px; width: 100%; border-collapse: collapse;">
+      <tr>
+        <td style="padding-top: 14px; border-top: 1px solid #e4edf1;">
+          <h2 style="margin: 0 0 10px 0; font-size: 18px; line-height: 1.25; font-weight: bold; color: #142d42;">
+            Récapitulatif de l&apos;instruction
+          </h2>
+          ${renderSpecsTable(specsRows)}
+        </td>
+      </tr>
+    </table>
+
+    ${renderActionBox({
+      kicker: "Réponse rapide par retour d'e-mail",
+      title: `Transmettre vos justificatifs sous ${deadlineHours} h`,
+      subtext: "Journal d'appels horodaté (3 tentatives espacées de 4 h min.) et preuve d'envoi écrit (SMS / WhatsApp / e-mail).",
+      ctaLabel: "Répondre au Support Aegis →",
+      ctaUrl: `mailto:contact@aegissolaire.com?subject=${encodeURIComponent(`Re: Justificatifs litige #${leadRefCode} (${company})`)}`,
+      secondaryLabel: "Espace partenaire",
+      secondaryUrl: dashboardUrl,
+    })}
+  `
+
+  const html = renderInstallerEmailShell({
+    subject,
+    preheader: `Justificatifs horodatés demandés sous ${deadlineHours} h pour votre réclamation concernant ${dossierShortLabel}.`,
+    reference: `Dossier #${leadRefCode}`,
+    context: "Garantie Lead Conforme · Instruction",
+    contextColor: "#89610e",
+    headline: "Pièces justificatives requises",
+    subtitle: prospectLabel ? `${company} · ${prospectLabel}` : `${company} · Dossier #${leadRefCode}`,
+    statusPill: { text: `En attente de justificatifs (${deadlineHours} h)`, tone: "warning" },
+    bodyHtml,
+    footerLinks: [
+      { label: "Envoyer les pièces", href: "mailto:contact@aegissolaire.com" },
+      { label: "Espace partenaire", href: dashboardUrl },
+    ],
+  })
+
+  const text = `AEGIS SOLAIRE — GARANTIE LEAD CONFORME (INSTRUCTION)
+Dossier #${leadRefCode}
+
+Bonjour ${company},
+${data.resolvedOtherLeadNote?.trim() ? `\n${data.resolvedOtherLeadNote.trim()}\n` : ""}
+Votre réclamation concernant ${dossierShortLabel} est en cours d'instruction par notre équipe conformité.
+
+ÉLÉMENTS REQUIS (sous ${deadlineHours} h · Art. 5.2 CGV) :
+${data.adminMessage.trim()}
+
+${specsRows.map((r) => `• ${r.label} : ${r.value}`).join("\n")}
+
+Merci de répondre directement à cet e-mail (contact@aegissolaire.com) avec vos captures / horodatages.
+
+L'équipe Support Aegis Solaire · contact@aegissolaire.com
+Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège, Belgique
+`.trim()
+
+  return { subject, text, html }
+}
+
+/* ==========================================================================
    4. CELLULE TECHNIQUE — ACCUSÉ DE RÉCEPTION D'UNE DEMANDE D'ÉTUDE EXPERT
    ========================================================================== */
 

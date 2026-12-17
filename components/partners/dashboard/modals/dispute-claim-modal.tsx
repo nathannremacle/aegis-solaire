@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { toast } from "sonner"
 import {
+  DISPUTE_ATTEMPT_CHANNELS,
   DISPUTE_REASONS,
   DISPUTE_SUPPORT_EMAIL,
   MIN_DISPUTE_DETAILS_LENGTH,
@@ -14,6 +15,8 @@ import {
   checkDisputeEligibility,
   detectExcludedReasonArt54,
   detectUnreachableClaimInWrongNumber,
+  validateUnreachableAttempts,
+  type DisputeAttemptChannel,
   type DisputeReasonId,
   type WrongNumberProofId,
 } from "@/lib/disputes-policy"
@@ -54,6 +57,13 @@ export default function DisputeClaimModal({
   const [wrongNumberVerifiedAck, setWrongNumberVerifiedAck] = useState<boolean>(false)
   const [details, setDetails] = useState<string>("")
   const [diligenceConfirmed, setDiligenceConfirmed] = useState<boolean>(false)
+  const contactPreference =
+    purchase.contact_preference || purchase.qualification_metadata?.contactPreference || null
+  const [attempts, setAttempts] = useState<Array<{ at: string; channel: DisputeAttemptChannel }>>(() => [
+    { at: "", channel: contactPreference === "written_first" ? "sms" : "phone" },
+    { at: "", channel: "phone" },
+    { at: "", channel: "email" },
+  ])
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -74,8 +84,6 @@ export default function DisputeClaimModal({
   const activeReasonMeta =
     DISPUTE_REASONS.find((r) => r.id === reason) ?? DISPUTE_REASONS[0]
 
-  const contactPreference =
-    purchase.contact_preference || purchase.qualification_metadata?.contactPreference || null
   const phoneVerified = Boolean(purchase.phone_verified)
   const emailVerified = Boolean(purchase.email_verified)
 
@@ -92,6 +100,28 @@ export default function DisputeClaimModal({
     [reason, details]
   )
 
+  const attemptsForValidation = useMemo(
+    () =>
+      attempts.map((a) => {
+        if (!a.at) return { at: "", channel: a.channel }
+        const parsed = new Date(a.at)
+        return {
+          at: Number.isNaN(parsed.getTime()) ? a.at : parsed.toISOString(),
+          channel: a.channel,
+        }
+      }),
+    [attempts]
+  )
+
+  const attemptsValidation = useMemo(() => {
+    if (reason !== "unreachable") return { valid: true }
+    return validateUnreachableAttempts({
+      attempts: attemptsForValidation,
+      purchasedAt: purchase.purchased_at,
+      contactPreference,
+    })
+  }, [reason, attemptsForValidation, purchase.purchased_at, contactPreference])
+
   const eligibility = useMemo(
     () =>
       checkDisputeEligibility({
@@ -100,6 +130,8 @@ export default function DisputeClaimModal({
         details,
         contactPreference,
         diligenceConfirmed: reason === "unreachable" ? diligenceConfirmed : true,
+        attempts: reason === "unreachable" ? attemptsForValidation : undefined,
+        requireStructuredAttempts: false,
         skipDetailsCheck: true,
         wrongNumberProof,
         requireWrongNumberProof: reason === "wrong_number",
@@ -113,6 +145,7 @@ export default function DisputeClaimModal({
       details,
       contactPreference,
       diligenceConfirmed,
+      attemptsForValidation,
       wrongNumberProof,
       phoneVerified,
       emailVerified,
@@ -131,6 +164,8 @@ export default function DisputeClaimModal({
       details,
       contactPreference,
       diligenceConfirmed: reason === "unreachable" ? diligenceConfirmed : true,
+      attempts: reason === "unreachable" ? attemptsForValidation : undefined,
+      requireStructuredAttempts: reason === "unreachable",
       wrongNumberProof,
       requireWrongNumberProof: reason === "wrong_number",
       phoneVerified,
@@ -160,6 +195,7 @@ export default function DisputeClaimModal({
           reason,
           details: details.trim(),
           diligenceConfirmed: reason === "unreachable" ? diligenceConfirmed : true,
+          attempts: reason === "unreachable" ? fullCheck.normalizedAttempts : undefined,
           wrongNumberProof: reason === "wrong_number" ? wrongNumberProof : undefined,
           wrongNumberVerifiedAck:
             reason === "wrong_number" && selectedChannelVerified
@@ -379,26 +415,93 @@ export default function DisputeClaimModal({
             )}
 
             {reason === "unreachable" && eligibility.code !== "TOO_EARLY_FOR_UNREACHABLE" && eligibility.code !== "WINDOW_EXPIRED" && (
-              <div className="rounded-xl border border-border bg-secondary/40 p-3 flex flex-col gap-2.5 text-xs">
+              <div className="rounded-xl border border-border bg-secondary/40 p-3 flex flex-col gap-3 text-xs">
                 {contactPreference === "written_first" && (
                   <p className="text-foreground font-medium">
-                    Ce prospect a demandé une <strong className="text-foreground">approche écrite (SMS / e-mail) d&apos;abord</strong> : un message écrit avant ou après les appels est requis.
+                    Ce prospect a demandé une <strong className="text-foreground">approche écrite (SMS / e-mail) d&apos;abord</strong> : au moins <strong className="font-mono tabular-nums">1</strong> tentative écrite (SMS, WhatsApp ou E-mail) est requise.
                   </p>
                 )}
-                <label className="flex items-start gap-2.5 cursor-pointer text-foreground">
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-foreground">
+                      Journal horodaté des <span className="font-mono tabular-nums">3</span> tentatives (Art. 5.2 CGV) <span className="text-destructive">*</span>
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                      Écart ≥ 4 h
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    {attempts.map((attempt, idx) => (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-1 sm:grid-cols-[90px_1fr_1.2fr] items-center gap-2 rounded-lg border border-border bg-card p-2"
+                      >
+                        <span className="font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
+                          Tentative 0{idx + 1}
+                        </span>
+                        <select
+                          value={attempt.channel}
+                          onChange={(e) => {
+                            const nextChannel = e.target.value as DisputeAttemptChannel
+                            setAttempts((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, channel: nextChannel } : row))
+                            )
+                          }}
+                          aria-label={`Canal tentative ${idx + 1}`}
+                          className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground outline-hidden focus:border-primary"
+                        >
+                          {DISPUTE_ATTEMPT_CHANNELS.map((ch) => (
+                            <option key={ch.id} value={ch.id}>
+                              {ch.label}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="datetime-local"
+                          required
+                          value={attempt.at}
+                          onChange={(e) => {
+                            const nextAt = e.target.value
+                            setAttempts((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, at: nextAt } : row))
+                            )
+                          }}
+                          aria-label={`Date et heure tentative ${idx + 1}`}
+                          className="h-8 rounded-md border border-input bg-background px-2 font-mono text-xs tabular-nums text-foreground outline-hidden focus:border-primary"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  {!attemptsValidation.valid && attempts.some((a) => Boolean(a.at)) && (
+                    <p className="text-[11px] font-medium text-destructive leading-snug">
+                      {attemptsValidation.error}
+                    </p>
+                  )}
+                  {attemptsValidation.valid && (
+                    <p className="text-[11px] font-medium text-primary flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>Horodatage conforme (3 tentatives espacées de ≥ 4 h).</span>
+                    </p>
+                  )}
+                </div>
+
+                <label className="flex items-start gap-2.5 cursor-pointer text-foreground pt-1 border-t border-border/60">
                   <Checkbox
                     checked={diligenceConfirmed}
                     onCheckedChange={(checked) => setDiligenceConfirmed(checked === true)}
                     className="mt-0.5"
                   />
                   <span className="leading-snug">
-                    Je confirme avoir effectué au moins{" "}
+                    Je certifie l&apos;exactitude de ces{" "}
                     <strong className="font-mono tabular-nums">3 tentatives</strong> sur{" "}
                     <strong className="font-mono tabular-nums">≥ 24 h</strong> espacées de{" "}
                     <strong className="font-mono tabular-nums">4 h</strong> min.
                     {contactPreference === "written_first"
-                      ? " (incluant au moins 1 SMS, WhatsApp ou e-mail écrit)."
-                      : " (appels et SMS/e-mail)."}
+                      ? " (dont au moins 1 SMS, WhatsApp ou e-mail)."
+                      : "."}
                   </span>
                 </label>
               </div>
@@ -470,7 +573,7 @@ export default function DisputeClaimModal({
                   hasUnreachablePhrasingUnderWrongNumber ||
                   art54ExclusionUnderOther.excluded ||
                   (reason === "wrong_number" && (!wrongNumberProof || (selectedChannelVerified && !wrongNumberVerifiedAck))) ||
-                  (reason === "unreachable" && !diligenceConfirmed)
+                  (reason === "unreachable" && (!diligenceConfirmed || !attemptsValidation.valid))
                 }
               >
                 {submitting ? (

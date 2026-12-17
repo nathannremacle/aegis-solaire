@@ -39,13 +39,17 @@ import {
   AlertTriangle,
   RotateCcw,
   ExternalLink,
+  MailQuestion,
+  MessageSquare,
 } from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import type { AdminDisputeRecord } from "@/lib/admin/disputes-data"
 import {
   DEFAULT_DISPUTE_SUSPENSION_REASON,
   DISPUTE_ABUSE_THRESHOLD_PERCENT,
+  formatUnreachableAttemptsSummary,
   getDisputeReasonConfig,
 } from "@/lib/disputes-policy"
 
@@ -61,7 +65,7 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
   const [disputes, setDisputes] = useState<DisputeItem[]>(initialDisputes)
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "pending" | "approved" | "rejected">("pending")
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "pending" | "info_requested" | "approved" | "rejected">("pending")
 
   // Synchroniser le badge de la sidebar dès le montage
   useEffect(() => {
@@ -77,6 +81,13 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
   const [selectedDisputeToReject, setSelectedDisputeToReject] = useState<DisputeItem | null>(null)
   const [rejectionNotes, setRejectionNotes] = useState("")
   const [rejecting, setRejecting] = useState(false)
+
+  // Modal de demande de pièces justificatives (info_requested)
+  const [selectedDisputeForInfo, setSelectedDisputeForInfo] = useState<DisputeItem | null>(null)
+  const [infoRequestNotes, setInfoRequestNotes] = useState("")
+  const [triggerProspectCheck, setTriggerProspectCheck] = useState(true)
+  const [requestingInfo, setRequestingInfo] = useState(false)
+  const [verifyingProspectId, setVerifyingProspectId] = useState<string | null>(null)
 
   // Modal de suspension / réactivation des litiges partenaire (Art. 5.6 CGV)
   const [suspensionTargetPartner, setSuspensionTargetPartner] = useState<{
@@ -212,6 +223,103 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
     }
   }
 
+  const handleConfirmRequestInfo = async () => {
+    if (!selectedDisputeForInfo) return
+    if (!infoRequestNotes.trim()) {
+      toast.error("Veuillez préciser les pièces justificatives attendues de l'installateur.")
+      return
+    }
+    setRequestingInfo(true)
+    try {
+      const res = await fetch(`/api/admin/disputes/${selectedDisputeForInfo.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-request": "true",
+        },
+        body: JSON.stringify({
+          action: "request_info",
+          adminNotes: infoRequestNotes.trim(),
+          deadlineHours: 48,
+          triggerProspectCheck,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.error) throw new Error(data.error || "Erreur lors de l'envoi")
+
+      toast.success(
+        triggerProspectCheck && data.prospectCheck?.ok
+          ? `Demande de justificatifs envoyée + contrôle prospect lancé (${data.prospectCheck.sentChannels.join(" + ")}).`
+          : "Demande de justificatifs envoyée à l'installateur."
+      )
+
+      setDisputes((prev) =>
+        prev.map((d) =>
+          d.id === selectedDisputeForInfo.id
+            ? {
+                ...d,
+                status: "info_requested",
+                admin_notes: infoRequestNotes.trim(),
+                info_requested_at: data.info_requested_at ?? new Date().toISOString(),
+                info_request_deadline_at: data.info_request_deadline_at ?? null,
+                ...(data.prospectCheck?.ok
+                  ? {
+                      prospect_check_status: "sent",
+                      prospect_check_sent_at: new Date().toISOString(),
+                      prospect_check_channels: data.prospectCheck.sentChannels,
+                    }
+                  : {}),
+              }
+            : d
+        )
+      )
+
+      setSelectedDisputeForInfo(null)
+      setInfoRequestNotes("")
+      triggerAdminBadgesRefresh()
+      router.refresh()
+    } catch (err: any) {
+      toast.error(err.message || "Erreur lors de la demande de justificatifs")
+    } finally {
+      setRequestingInfo(false)
+    }
+  }
+
+  const handleVerifyProspect = async (dispute: DisputeItem) => {
+    setVerifyingProspectId(dispute.id)
+    try {
+      const res = await fetch(`/api/admin/disputes/${dispute.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-request": "true",
+        },
+        body: JSON.stringify({ action: "verify_prospect" }),
+      })
+      const data = await res.json()
+      if (!res.ok || data.error) throw new Error(data.error || "Impossible d'envoyer le contrôle prospect")
+
+      toast.success(data.message || "Contre-vérification prospect envoyée.")
+      setDisputes((prev) =>
+        prev.map((d) =>
+          d.id === dispute.id
+            ? {
+                ...d,
+                prospect_check_status: "sent",
+                prospect_check_sent_at: new Date().toISOString(),
+                prospect_check_channels: data.sentChannels ?? [],
+              }
+            : d
+        )
+      )
+      router.refresh()
+    } catch (err: any) {
+      toast.error(err.message || "Erreur contrôle prospect")
+    } finally {
+      setVerifyingProspectId(null)
+    }
+  }
+
   // Confirmer la suspension ou réactivation de la faculté de litige (Art. 5.6 CGV)
   const handleConfirmToggleSuspension = async () => {
     if (!suspensionTargetPartner) return
@@ -288,6 +396,10 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
 
   const pendingDisputes = useMemo(
     () => disputes.filter((d) => d.status === "pending"),
+    [disputes]
+  )
+  const infoRequestedDisputes = useMemo(
+    () => disputes.filter((d) => d.status === "info_requested"),
     [disputes]
   )
   const approvedDisputes = useMemo(
@@ -444,6 +556,22 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
 
           <button
             type="button"
+            onClick={() => setStatusFilter("info_requested")}
+            className={cn(
+              "px-3 py-1.5 rounded-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1.5",
+              statusFilter === "info_requested"
+                ? "bg-secondary text-foreground shadow-2xs font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <span>Pièces demandées</span>
+            <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+              ({infoRequestedDisputes.length})
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setStatusFilter("approved")}
             className={cn(
               "px-3 py-1.5 rounded-sm font-medium transition-colors whitespace-nowrap flex items-center gap-1.5",
@@ -526,10 +654,13 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
             ) : (
               filteredDisputes.map((dispute) => {
                 const isPending = dispute.status === "pending"
+                const isInfoRequested = dispute.status === "info_requested"
+                const isActionable = isPending || isInfoRequested
                 const isApproved = dispute.status === "approved"
                 const isRejected = dispute.status === "rejected"
                 const reasonMeta = getDisputeReasonConfig(dispute.reason)
                 const stats30d = dispute.partnerStats30d
+                const attemptsSummary = formatUnreachableAttemptsSummary(dispute.attempts_log)
 
                 return (
                   <TableRow
@@ -675,14 +806,52 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
 
                     {/* Justification de l'installateur */}
                     <TableCell>
-                      <p className="text-xs text-foreground line-clamp-2" title={dispute.details}>
-                        {dispute.details}
-                      </p>
-                      {dispute.admin_notes && (
-                        <p className="text-[11px] text-muted-foreground italic mt-1 border-t border-border/50 pt-0.5">
-                          Note admin : {dispute.admin_notes}
+                      <div className="flex flex-col gap-1.5">
+                        <p className="text-xs text-foreground line-clamp-2" title={dispute.details}>
+                          {dispute.details}
                         </p>
-                      )}
+                        {attemptsSummary && (
+                          <div className="rounded border border-border bg-secondary/50 px-2 py-1 font-mono text-[10px] tabular-nums text-foreground">
+                            Tentatives : {attemptsSummary}
+                          </div>
+                        )}
+                        {dispute.prospect_check_status && (
+                          <div
+                            className={cn(
+                              "inline-flex flex-wrap items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-medium",
+                              dispute.prospect_check_status === "responded_contacted"
+                                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                                : dispute.prospect_check_status === "responded_no_contact"
+                                  ? "border-accent/50 bg-accent/15 text-foreground"
+                                  : "border-primary/30 bg-primary/10 text-primary"
+                            )}
+                            title={dispute.prospect_check_response_raw || undefined}
+                          >
+                            <MessageSquare className="h-3 w-3 shrink-0" />
+                            <span>
+                              {dispute.prospect_check_status === "sent"
+                                ? `Contrôle prospect envoyé (${(dispute.prospect_check_channels || []).join("+") || "SMS/Mail"})`
+                                : dispute.prospect_check_status === "responded_contacted"
+                                  ? `Prospect : Contacté (${dispute.prospect_check_response_channel || "retour"})`
+                                  : dispute.prospect_check_status === "responded_no_contact"
+                                    ? `Prospect : Aucun contact (${dispute.prospect_check_response_channel || "retour"})`
+                                    : dispute.prospect_check_status === "responded_withdrawn"
+                                      ? `Prospect : Abandon (${dispute.prospect_check_response_channel || "retour"})`
+                                      : `Prospect : Réponse reçue (${dispute.prospect_check_response_channel || "retour"})`}
+                            </span>
+                            {dispute.prospect_check_response_raw && (
+                              <span className="italic text-muted-foreground truncate max-w-[200px]">
+                                · « {dispute.prospect_check_response_raw} »
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {dispute.admin_notes && (
+                          <p className="text-[11px] text-muted-foreground italic border-t border-border/50 pt-1">
+                            Note admin : {dispute.admin_notes}
+                          </p>
+                        )}
+                      </div>
                     </TableCell>
 
                     {/* Statut */}
@@ -694,6 +863,15 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
                         >
                           <Clock className="h-3 w-3 mr-1" />
                           À instruire
+                        </Badge>
+                      )}
+                      {isInfoRequested && (
+                        <Badge
+                          variant="outline"
+                          className="bg-accent/20 text-foreground border-accent/40 font-medium text-[11px]"
+                        >
+                          <MailQuestion className="h-3 w-3 mr-1" />
+                          Pièces demandées
                         </Badge>
                       )}
                       {isApproved && (
@@ -718,8 +896,8 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
 
                     {/* Arbitrage */}
                     <TableCell className="text-right">
-                      {isPending && (
-                        <div className="flex items-center justify-end gap-1.5">
+                      {isActionable && (
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <Button
                             size="sm"
                             variant="default"
@@ -732,6 +910,40 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
                             <RotateCcw className="h-3 w-3" />
                             <span>Rembourser</span>
                           </Button>
+                          {!isInfoRequested && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs font-medium gap-1"
+                              onClick={() => {
+                                setSelectedDisputeForInfo(dispute)
+                                setTriggerProspectCheck(
+                                  dispute.reason === "unreachable" || dispute.reason === "wrong_number"
+                                )
+                                setInfoRequestNotes(
+                                  "Conformément à l'article 5.2 de nos CGV, merci de nous transmettre sous 48 h : 1) les dates et heures exactes (ou captures d'écran du journal d'appels) de vos 3 tentatives espacées d'au moins 4 h ; 2) une capture d'écran d'au moins un e-mail ou message WhatsApp/SMS envoyé au prospect."
+                                )
+                              }}
+                            >
+                              <MailQuestion className="h-3 w-3" />
+                              <span>Justificatifs</span>
+                            </Button>
+                          )}
+                          {!dispute.prospect_check_status && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs font-medium gap-1"
+                              disabled={verifyingProspectId === dispute.id}
+                              onClick={() => handleVerifyProspect(dispute)}
+                              title="Envoyer un contrôle automatisé SMS + E-mail au prospect"
+                            >
+                              <MessageSquare className="h-3 w-3" />
+                              <span>
+                                {verifyingProspectId === dispute.id ? "Envoi…" : "Vérifier prospect"}
+                              </span>
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="ghost"
@@ -904,6 +1116,84 @@ export function DisputesClient({ initialDisputes }: DisputesClientProps) {
               disabled={rejecting}
             >
               {rejecting ? "Enregistrement…" : "Rejeter le litige"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialogue de Demande de Pièces Justificatives (info_requested) */}
+      <Dialog
+        open={Boolean(selectedDisputeForInfo)}
+        onOpenChange={(open) => !open && setSelectedDisputeForInfo(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-foreground">
+              <MailQuestion className="h-5 w-5 text-primary" />
+              <span>Demander des justificatifs sous <span className="font-mono tabular-nums">48 h</span></span>
+            </DialogTitle>
+            <DialogDescription>
+              Passe le dossier en statut « Pièces demandées » et notifie l&apos;installateur par e-mail (Art. 5.2 CGV).
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedDisputeForInfo && (
+            <div className="flex flex-col gap-4 py-2">
+              <div className="rounded-md border border-border bg-secondary/30 p-3 flex flex-col gap-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Installateur :</span>
+                  <span className="font-semibold text-foreground">
+                    {selectedDisputeForInfo.partners?.company_name}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Crédits engagés :</span>
+                  <span className="font-mono font-semibold tabular-nums text-foreground">
+                    {selectedDisputeForInfo.lead_purchases?.credits_spent ?? "—"} crédits
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="infoRequestNotes" className="text-xs">
+                  Message envoyé à l&apos;installateur <span className="text-destructive">*</span>
+                </Label>
+                <Textarea
+                  id="infoRequestNotes"
+                  value={infoRequestNotes}
+                  onChange={(e) => setInfoRequestNotes(e.target.value)}
+                  className="text-xs resize-none h-28"
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-foreground rounded-md border border-border bg-secondary/20 p-2.5">
+                <Checkbox
+                  checked={triggerProspectCheck}
+                  onCheckedChange={(checked) => setTriggerProspectCheck(checked === true)}
+                  className="mt-0.5"
+                />
+                <span className="leading-snug">
+                  Lancer en parallèle la contre-vérification prospect automatisée (SMS + E-mail 1-clic &amp; réponse directe).
+                </span>
+              </label>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedDisputeForInfo(null)}
+              disabled={requestingInfo}
+            >
+              Annuler
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleConfirmRequestInfo}
+              disabled={requestingInfo}
+            >
+              {requestingInfo ? "Envoi en cours…" : "Envoyer la demande"}
             </Button>
           </DialogFooter>
         </DialogContent>

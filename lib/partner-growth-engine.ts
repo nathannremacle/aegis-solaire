@@ -1001,7 +1001,7 @@ export async function runProspectWatchdogCheckins(options?: {
     .select(
       "id, first_name, email, phone, province, city, segment, status, created_at, watchdog_j5_sent_at, watchdog_j21_sent_at"
     )
-    .in("marketplace_status", ["sold", "available"])
+    .in("marketplace_status", ["sold", "sold_out", "available"])
     .gte("created_at", minWindowIso)
     .lte("created_at", j5MaxIso)
     .order("created_at", { ascending: false })
@@ -1013,7 +1013,7 @@ export async function runProspectWatchdogCheckins(options?: {
     leadsRes = (await supabase
       .from("leads")
       .select("id, first_name, email, phone, province, city, segment, status, created_at")
-      .in("marketplace_status", ["sold", "available"])
+      .in("marketplace_status", ["sold", "sold_out", "available"])
       .gte("created_at", minWindowIso)
       .lte("created_at", j5MaxIso)
       .order("created_at", { ascending: false })

@@ -2255,9 +2255,11 @@ function CrmPortfolioCard({
                   ? "Remb."
                   : item.dispute_status === "rejected"
                     ? "Clos"
-                    : item.dispute_id
-                      ? "En cours"
-                      : "Litige"}
+                    : item.dispute_status === "info_requested"
+                      ? "Pièces req."
+                      : item.dispute_id
+                        ? "En cours"
+                        : "Litige"}
               </span>
             </button>
           </div>
@@ -2355,9 +2357,11 @@ function CrmPortfolioCard({
                 ? "Remboursé"
                 : item.dispute_status === "rejected"
                   ? "Clôturé"
-                  : item.dispute_id
-                    ? "En cours"
-                    : "Litige"}
+                  : item.dispute_status === "info_requested"
+                    ? "Pièces demandées"
+                    : item.dispute_id
+                      ? "En cours"
+                      : "Litige"}
             </span>
           </button>
         </div>

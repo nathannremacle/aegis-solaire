@@ -3,6 +3,14 @@ import { NextRequest, NextResponse } from "next/server"
 import { Resend } from "resend"
 import { createServiceRoleClient } from "@/lib/supabase/admin"
 import { analyzeAndCreateExpenseDraft } from "@/lib/accounting/invoice-extractor"
+import {
+  extractDisputeIdFromInboundRecipients,
+  isDisputeInboundFallbackRecipient,
+  normalizeEmailAddr,
+  recordProspectDisputeVerificationReply,
+  stripEmailQuotedReply,
+  stripHtmlToText,
+} from "@/lib/dispute-prospect-verification"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -84,6 +92,94 @@ export async function POST(request: NextRequest) {
   }
 
   const emailData = event.data
+  const supabase = createServiceRoleClient()
+
+  // 1. Contrôle si l'e-mail entrant est une réponse prospect de contre-vérification litige (suivi+<id>@inbound.aegissolaire.com)
+  const matchedDisputeId = extractDisputeIdFromInboundRecipients(emailData.to)
+  const isFallbackSuivi = !matchedDisputeId && isDisputeInboundFallbackRecipient(emailData.to)
+
+  if (matchedDisputeId || isFallbackSuivi) {
+    try {
+      let targetDisputeId = matchedDisputeId
+      const senderEmail = normalizeEmailAddr(emailData.from)
+
+      if (!targetDisputeId && senderEmail) {
+        const { data: activeDisputes } = await supabase
+          .from("lead_disputes")
+          .select("id, created_at, leads(email)")
+          .in("status", ["pending", "info_requested"])
+          .eq("prospect_check_status", "sent")
+          .order("created_at", { ascending: false })
+          .limit(50)
+
+        const found = (activeDisputes || []).find((row: any) => {
+          const leadRel = Array.isArray(row.leads) ? row.leads[0] : row.leads
+          return normalizeEmailAddr(leadRel?.email) === senderEmail
+        })
+        if (found?.id) targetDisputeId = String(found.id)
+      }
+
+      if (!targetDisputeId) {
+        return NextResponse.json({
+          received: true,
+          ignored: "dispute_not_found_for_inbound_reply",
+        })
+      }
+
+      const { data: fullEmail } = await resend.emails.receiving.get(emailData.email_id)
+      const headersObj = fullEmail?.headers || {}
+      const autoSubmitted = String(
+        headersObj["auto-submitted"] || headersObj["Auto-Submitted"] || ""
+      ).toLowerCase()
+      const isAutoReply =
+        (autoSubmitted && autoSubmitted !== "no") ||
+        senderEmail.includes("mailer-daemon") ||
+        senderEmail.includes("postmaster@")
+
+      const rawBodyText =
+        fullEmail?.text ||
+        (fullEmail?.html ? stripHtmlToText(fullEmail.html) : "") ||
+        emailData.subject ||
+        ""
+      const cleanReply = stripEmailQuotedReply(rawBodyText)
+
+      const result = await recordProspectDisputeVerificationReply({
+        disputeId: targetDisputeId,
+        channel: "email_reply",
+        rawText: cleanReply || rawBodyText,
+        senderInfo: emailData.from,
+        supabase,
+      })
+
+      // Accusé de réception bienveillant si ce n'est pas un auto-répondeur
+      if (!isAutoReply && senderEmail && !senderEmail.endsWith("@inbound.aegissolaire.com")) {
+        try {
+          const fromEmail = process.env.RESEND_FROM_EMAIL ?? "contact@aegissolaire.com"
+          await resend.emails.send({
+            from: `Aegis Solaire — Suivi Qualité <${fromEmail}>`,
+            replyTo: fromEmail,
+            to: senderEmail,
+            subject: `Re: ${emailData.subject || "Votre suivi solaire Aegis Solaire"}`,
+            text: `${result.prospectConfirmationMessage}\n\nL'équipe Support Aegis Solaire · contact@aegissolaire.com`,
+          })
+        } catch {
+          /* silent */
+        }
+      }
+
+      return NextResponse.json({
+        received: true,
+        handled: "dispute_prospect_reply",
+        disputeId: targetDisputeId,
+        verdict: result.verdict,
+        autoRejected: result.autoRejected,
+      })
+    } catch (disputeEmailErr) {
+      console.error("[Resend Inbound] Dispute reply error:", disputeEmailErr)
+      return NextResponse.json({ received: true, error: "dispute_reply_processing_error" })
+    }
+  }
+
   const accountingInboundEmail =
     (process.env.ACCOUNTING_INBOUND_EMAIL || "factures@inbound.aegissolaire.com").trim()
   if (!isAccountingInboundRecipient(emailData.to, accountingInboundEmail)) {
@@ -98,7 +194,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true, processed: 0, reason: "no_attachments" })
   }
 
-  const supabase = createServiceRoleClient()
   let processed = 0
   let skippedDuplicates = 0
 
