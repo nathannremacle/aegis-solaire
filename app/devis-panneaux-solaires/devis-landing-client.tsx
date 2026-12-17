@@ -120,8 +120,56 @@ const AD_HOOK_LINES: Record<string, string> = {
     "Facture d'électricité lourde ? Pack 12 panneaux Tier-1 (5,3 kWc) + batterie 10 kWh dès ~7 600 € TTC au lieu de 9 450 € (-1 850 €) via 3 installateurs RESCERT comparés — 100 % gratuit.",
   V8_AD4_CAROUSEL_BXL_BRUGEL_1X1:
     "Bruxelles (1000–1299) : l'agrément RESCERT est obligatoire depuis janv. 2026 pour conserver vos ~6 800 € de Certificats Verts Brugel. Comparez 3 installateurs RESCERT bruxellois vérifiés.",
+  V8_1_AD1_CLOSEUP_ACTION_4X5:
+    "Devis à 6 790 € pour 5 kWc ? Vérifiez en 45 s votre juste prix RESCERT (dès ~5 340 € TTC, -1 450 € en moyenne) via jusqu'à 3 installateurs mis en concurrence — 0 compromis qualité.",
+  V8_1_AD2_STABILO_ACTION_4X5:
+    "Même toit, mêmes 12 panneaux : 5 340 € vs 6 790 €. Simulez votre juste prix en 45 s : jusqu'à 3 installateurs RESCERT mis en concurrence sur cahier Tier-1 — gratuit, 0 centre d'appels.",
   ASTUCE_PROPRIETAIRE:
     "L'astuce entre propriétaires : en mettant jusqu'à 3 installateurs RESCERT en concurrence sur un cahier des charges Tier-1 identique, ils réduisent leur marge dès le 1er devis (-18 % en moyenne, jusqu'à 1 850 € d'écart).",
+}
+
+const AD_HOOK_SHORT_BY_CONTENT: Record<string, string> = {
+  V8_AD1_DEVIS_CLOSEUP_5340_4X5:
+    "3 offres RESCERT comparées (-1 450 € en moy.), 0 compromis qualité.",
+  V8_1_AD1_CLOSEUP_ACTION_4X5:
+    "3 offres RESCERT comparées (-1 450 € en moy.), 0 compromis qualité.",
+  V8_1_AD2_STABILO_ACTION_4X5:
+    "3 offres RESCERT comparées (-1 450 € en moy.), 0 compromis qualité.",
+  V8_AD2_NOTE_IPHONE_5340_4X5:
+    "Audit gratuit + 3 devis RESCERT comparés (-18 %), 0 compromis qualité.",
+  V8_AD3_FACTURE_BATTERIE_4X5:
+    "3 offres RESCERT Tier-1 (-1 850 € en moy.), 0 compromis qualité.",
+  V8_AD4_CAROUSEL_BXL_BRUGEL_1X1:
+    "3 installateurs RESCERT bruxellois vérifiés · ~6 800 € CV Brugel.",
+}
+
+function readCookieValue(name: string): string | undefined {
+  if (typeof document === "undefined") return undefined
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`))
+  return match ? decodeURIComponent(match[1]) : undefined
+}
+
+function readMetaAttributionCookies(fbclid?: string): { fbp?: string; fbc?: string } {
+  if (typeof window === "undefined") return {}
+  let fbp = readCookieValue("_fbp")
+  let fbc = readCookieValue("_fbc")
+  try {
+    if (fbp) sessionStorage.setItem("aegis_meta_fbp", fbp)
+    else fbp = sessionStorage.getItem("aegis_meta_fbp") || undefined
+
+    if (fbc) {
+      sessionStorage.setItem("aegis_meta_fbc", fbc)
+    } else {
+      fbc = sessionStorage.getItem("aegis_meta_fbc") || undefined
+      if (!fbc && fbclid) {
+        const savedTs = sessionStorage.getItem("aegis_fbc_ts") || String(Date.now())
+        sessionStorage.setItem("aegis_fbc_ts", savedTs)
+        fbc = `fb.1.${savedTs}.${fbclid}`
+        sessionStorage.setItem("aegis_meta_fbc", fbc)
+      }
+    }
+  } catch { }
+  return { fbp, fbc }
 }
 
 const AD_H1_BY_CONTENT: Record<string, { lead: React.ReactNode; accent: React.ReactNode }> = {
@@ -317,6 +365,30 @@ const AD_H1_BY_CONTENT: Record<string, { lead: React.ReactNode; accent: React.Re
       </>
     ),
   },
+  V8_1_AD1_CLOSEUP_ACTION_4X5: {
+    lead: (
+      <>
+        <span className="font-mono tabular-nums">5&nbsp;340&nbsp;€</span> au lieu de <span className="font-mono tabular-nums">6&nbsp;790&nbsp;€</span> (<span className="font-mono tabular-nums">5&nbsp;kWc</span>)&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        vérifiez votre juste prix RESCERT en <span className="font-mono tabular-nums">45&nbsp;s</span>.
+      </>
+    ),
+  },
+  V8_1_AD2_STABILO_ACTION_4X5: {
+    lead: (
+      <>
+        Même toit, <span className="font-mono tabular-nums">-1&nbsp;450&nbsp;€</span> d&apos;écart (<span className="font-mono tabular-nums">5&nbsp;kWc</span>)&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        comparez jusqu&apos;à <span className="font-mono tabular-nums">3</span> offres RESCERT en <span className="font-mono tabular-nums">45&nbsp;s</span>.
+      </>
+    ),
+  },
 }
 
 const DEFAULT_AD_H1 = {
@@ -369,7 +441,7 @@ const STEP_TITLES = [
 ]
 
 const STEP_QUESTIONS = [
-  "Combien payez-vous d'électricité par mois (environ) ?",
+  "Quelle est votre facture d'électricité / mois ?",
   "De quel type de bâtiment s'agit-il ?",
   "Êtes-vous propriétaire du bâtiment ?",
   "Spécifications de votre toiture pour panneaux solaires",
@@ -494,12 +566,20 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
 
       const hasFbcCookie = /(?:^|;\s*)_fbc=/.test(document.cookie)
       if (utm.fbclid && !hasFbcCookie) {
-        const creationTime = Date.now()
+        const storedTs = sessionStorage.getItem("aegis_fbc_ts")
+        const creationTime = storedTs && /^\d+$/.test(storedTs) ? storedTs : String(Date.now())
+        sessionStorage.setItem("aegis_fbc_ts", creationTime)
+        const fbcVal = `fb.1.${creationTime}.${utm.fbclid}`
+        sessionStorage.setItem("aegis_meta_fbc", fbcVal)
         const hostname = window.location.hostname
         const isProdDomain = hostname === "aegissolaire.com" || hostname.endsWith(".aegissolaire.com")
         const domainAttr = isProdDomain ? "; domain=.aegissolaire.com" : ""
         const secureAttr = window.location.protocol === "https:" ? "; Secure" : ""
-        document.cookie = `_fbc=fb.1.${creationTime}.${utm.fbclid}; path=/${domainAttr}; max-age=${90 * 24 * 3600}; SameSite=Lax${secureAttr}`
+        document.cookie = `_fbc=${fbcVal}; path=/${domainAttr}; max-age=${90 * 24 * 3600}; SameSite=Lax${secureAttr}`
+      }
+      const existingFbp = readCookieValue("_fbp")
+      if (existingFbp) {
+        sessionStorage.setItem("aegis_meta_fbp", existingFbp)
       }
 
       // Restauration de l'état sauvegardé en sessionStorage (résistance au refresh WebView Meta)
@@ -613,6 +693,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
         step === 1
           ? (window as unknown as { __aegisMetaPvEventId?: string }).__aegisMetaPvEventId
           : undefined
+      const metaCookies = step === 1 ? readMetaAttributionCookies(utmData.fbclid) : {}
       fetch("/api/telemetry/funnel-step", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -630,6 +711,8 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
             ? {
               metaPageViewEventId: metaPvEventId,
               fbclid: utmData.fbclid || undefined,
+              fbp: metaCookies.fbp,
+              fbc: metaCookies.fbc,
               sourceUrl: window.location.href,
             }
             : {}),
@@ -730,6 +813,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
       }
       if (!hasFiredInitiateCheckoutCapiRef.current) {
         hasFiredInitiateCheckoutCapiRef.current = true
+        const icCookies = readMetaAttributionCookies(utmData.fbclid)
         void fetch("/api/telemetry/funnel-step", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -743,6 +827,8 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
             postalCode: cleanedPostalCode,
             province: activeProvince,
             fbclid: utmData.fbclid,
+            fbp: icCookies.fbp,
+            fbc: icCookies.fbc,
             sourceUrl: typeof window !== "undefined" ? window.location.href : undefined,
           }),
         }).catch(() => { })
@@ -811,6 +897,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
       hasCapturedDraft.current = true
       const controller = new AbortController()
       draftAbortRef.current = controller
+      const draftCookies = readMetaAttributionCookies(utmData.fbclid)
       void fetch("/api/leads/draft", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -825,6 +912,8 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
           estimatedKwc: b2cCalc.installedPowerKwc,
           eventId: contactEventId,
           fbclid: utmData.fbclid,
+          fbp: draftCookies.fbp,
+          fbc: draftCookies.fbc,
           sourceUrl: typeof window !== "undefined" ? window.location.href : undefined,
           funnelData: {
             consumption,
@@ -962,10 +1051,16 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
     }
 
     try {
+      const leadCookies = readMetaAttributionCookies(utmData.fbclid)
       const res = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          ...payload,
+          fbclid: utmData.fbclid,
+          fbp: leadCookies.fbp,
+          fbc: leadCookies.fbc,
+        }),
       })
 
       if (!res.ok) {
@@ -1121,9 +1216,9 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
     <div className="min-h-dvh bg-background text-foreground flex flex-col justify-between font-sans selection:bg-accent/15 selection:text-foreground [overflow-anchor:none]">
 
       {/* ── HEADER MINIMAL : Logo Aegis Solaire en haut à gauche + badge réassurance compact ── */}
-      <header className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-1 sm:pt-5 sm:pb-2 shrink-0 flex items-center justify-between gap-3">
+      <header className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1.5 pb-0.5 sm:pt-5 sm:pb-2 shrink-0 flex items-center justify-between gap-3">
         <Link href="/" className="flex items-center gap-2 group" aria-label="Aegis Solaire - Accueil">
-          <div className="relative h-8 w-32 sm:h-14 sm:w-60 md:h-16 md:w-72">
+          <div className="relative h-7 w-28 sm:h-14 sm:w-60 md:h-16 md:w-72">
             <Image
               src="/logo.png"
               alt="Aegis Solaire"
@@ -1134,32 +1229,38 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
             />
           </div>
         </Link>
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-secondary border border-border px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-foreground shrink-0">
+        <div className="inline-flex items-center gap-1 rounded-full bg-secondary border border-border px-2 py-0.5 sm:px-2.5 sm:py-1 text-[11px] sm:text-xs font-semibold text-foreground shrink-0">
           <Star className="h-3 w-3 fill-accent-solar text-accent-solar shrink-0" />
           <span className="font-mono tabular-nums">4,9/5</span>
-          <span className="text-muted-foreground font-medium">· Wallonie</span>
+          <span className="text-muted-foreground font-medium">· BXL &amp; WAL</span>
         </div>
       </header>
 
       {/* ── CORPS CENTRAL : Structure Mobile-First + Split-Screen Desktop ── */}
-      <main className="flex-1 flex items-start justify-center w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1 sm:py-4 lg:py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-2.5 sm:gap-6 lg:gap-x-14 lg:gap-y-6 items-start w-full">
+      <main className="flex-1 flex items-start justify-center w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-0.5 sm:py-4 lg:py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-2 sm:gap-6 lg:gap-x-14 lg:gap-y-6 items-start w-full">
 
           {/* ── BLOC 1 : H1 & Promesse (Compact mobile above-the-fold) ── */}
-          <div className="order-1 lg:order-none lg:col-span-6 lg:col-start-1 lg:row-start-1 flex flex-col gap-1 sm:gap-2">
-            <h1 className="text-[20px] leading-[1.15] sm:text-4xl lg:text-[40px] font-bold tracking-tight text-foreground font-heading lg:leading-[1.14]">
+          <div className="order-1 lg:order-none lg:col-span-6 lg:col-start-1 lg:row-start-1 flex flex-col gap-0.5 sm:gap-2">
+            <h1 className="text-[18px] leading-[1.15] sm:text-4xl lg:text-[40px] font-bold tracking-tight text-foreground font-heading lg:leading-[1.14]">
               {activeH1.lead}{" "}
               <span className="text-primary sm:block">
                 {activeH1.accent}
               </span>
             </h1>
 
-            <p className={`text-[12px] sm:text-base text-muted-foreground leading-snug sm:leading-relaxed mt-0.5 sm:mt-1 ${step > 1 ? "hidden sm:block" : ""}`}>
-              {(activeHookKey && AD_HOOK_LINES[activeHookKey]) || (
-                <>
-                  Nous mettons les installateurs certifiés <strong className="text-foreground font-semibold">RESCERT</strong> de votre région en concurrence pour vous obtenir le meilleur prix, sans aucun compromis sur la qualité.
-                </>
-              )}
+            <p className={`text-[11.5px] sm:text-base text-muted-foreground leading-snug sm:leading-relaxed mt-0.5 sm:mt-1 ${step > 1 ? "hidden sm:block" : ""}`}>
+              <span className="sm:hidden">
+                {(activeHookKey && AD_HOOK_SHORT_BY_CONTENT[activeHookKey]) ||
+                  "Jusqu'à 3 offres RESCERT mises en concurrence (-18 % en moy.), 0 compromis qualité."}
+              </span>
+              <span className="hidden sm:inline">
+                {(activeHookKey && AD_HOOK_LINES[activeHookKey]) || (
+                  <>
+                    Nous mettons les installateurs certifiés <strong className="text-foreground font-semibold">RESCERT</strong> de votre région en concurrence pour vous obtenir le meilleur prix, sans aucun compromis sur la qualité.
+                  </>
+                )}
+              </span>
             </p>
           </div>
 
@@ -1238,7 +1339,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
 
           {/* ── BLOC 3 : CARTE DU QUESTIONNAIRE (Directement au-dessus de la ligne de flottaison mobile) ── */}
           <div ref={leadCardRef} className="order-2 lg:order-none lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2 w-full min-w-0">
-            <div className="bg-[var(--aegis-surface)] border border-[var(--aegis-border)] rounded-[14px] shadow-2xs p-3.5 sm:p-8 flex flex-col justify-between max-w-xl mx-auto lg:max-w-none min-w-0">
+            <div className="bg-[var(--aegis-surface)] border border-[var(--aegis-border)] rounded-[14px] shadow-2xs p-3 sm:p-8 flex flex-col justify-between max-w-xl mx-auto lg:max-w-none min-w-0">
 
               {!submitted ? (
                 <>
@@ -1256,9 +1357,9 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                   ) : (
                     <>
                       {/* En-tête de la carte unifié avec Étape X sur 6 */}
-                      <div className="flex flex-col gap-1.5 sm:gap-2.5 pb-2.5 sm:pb-3 border-b border-[var(--aegis-divider)]">
-                        <div className="flex items-center justify-between gap-4">
-                          <div className="h-2 flex-1 bg-[var(--aegis-divider)] rounded-full overflow-hidden">
+                      <div className="flex flex-col gap-1.5 sm:gap-2.5 pb-2 sm:pb-3 border-b border-[var(--aegis-divider)]">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="h-1.5 sm:h-2 flex-1 bg-[var(--aegis-divider)] rounded-full overflow-hidden">
                             <motion.div
                               className="h-full bg-accent-solar rounded-full"
                               initial={{ width: 0 }}
@@ -1266,28 +1367,29 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                               transition={{ duration: 0.25 }}
                             />
                           </div>
-                          <span className="text-[13px] font-bold text-[var(--aegis-ink)] shrink-0 font-mono tabular-nums">
-                            Étape {step} sur {totalSteps}
+                          <span className="text-[12px] sm:text-[13px] font-bold text-[var(--aegis-ink)] shrink-0 font-mono tabular-nums">
+                            {step}/{totalSteps}
                             {step === 1 && " · ~45 s"}
                           </span>
                         </div>
 
                         {step < 6 && (
-                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                            <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-preference-bg)] font-semibold text-[var(--aegis-preference-label)] border border-[var(--aegis-preference-accent)]/40">
-                              RESCERT Wallonie &amp; Bruxelles
+                          <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:gap-2">
+                            <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-preference-bg)] font-semibold text-[var(--aegis-preference-label)] border border-[var(--aegis-preference-accent)]/40 whitespace-nowrap shrink-0">
+                              <span className="sm:hidden">RESCERT vérifié</span>
+                              <span className="hidden sm:inline">RESCERT Wallonie &amp; Bruxelles</span>
                             </span>
-                            <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)] font-mono tabular-nums">
+                            <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)] font-mono tabular-nums whitespace-nowrap shrink-0">
                               100 % gratuit
                             </span>
-                            <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)]">
-                              0 démarchage
+                            <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)] whitespace-nowrap shrink-0">
+                              0 centre d&apos;appels
                             </span>
                             {batteryInterest === "oui" && step === 1 && (
-                              <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-preference-bg)] text-[var(--aegis-preference-label)] border border-[var(--aegis-preference-accent)]/40 font-semibold inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-preference-bg)] text-[var(--aegis-preference-label)] border border-[var(--aegis-preference-accent)]/40 font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                                 <BatteryCharging className="h-3 w-3 shrink-0" />
                                 <span>
-                                  Option batterie <span className="font-mono tabular-nums">10 kWh</span>
+                                  Batterie <span className="font-mono tabular-nums">10 kWh</span>
                                 </span>
                               </span>
                             )}
@@ -1296,7 +1398,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                       </div>
 
                       {/* Formulaire & Questions */}
-                      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3 sm:gap-4 pt-3 sm:pt-4">
+                      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-2 sm:gap-4 pt-2.5 sm:pt-4">
                         {/* Honeypot invisible pour bloquer les spambots */}
                         <div className="sr-only" aria-hidden="true">
                           <input
@@ -1309,7 +1411,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                         </div>
 
                         {/* Question en titre (h2 dans la hiérarchie sous le h1 unique de page) */}
-                        <h2 className="text-[18px] sm:text-[22px] font-bold text-[var(--aegis-ink)] tracking-[-0.02em] leading-[1.25]">
+                        <h2 className="text-[16px] sm:text-[22px] font-bold text-[var(--aegis-ink)] tracking-[-0.02em] leading-[1.2]">
                           {STEP_QUESTIONS[step - 1]}
                         </h2>
 
@@ -1323,11 +1425,18 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                               animate={{ opacity: 1, x: 0 }}
                               exit={{ opacity: 0, x: -8 }}
                               transition={{ duration: 0.18 }}
-                              className="flex flex-col gap-2 border-none p-0 m-0"
+                              className="flex flex-col gap-1.5 sm:gap-2 border-none p-0 m-0"
                             >
-                              <p className="text-[12px] text-[var(--aegis-muted)] leading-[1.4] pb-0.5">
-                                Nous dimensionnons votre cahier des charges RESCERT pour faire baisser vos devis de{" "}
-                                <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">-18 %</span> en moyenne — sans compromis sur la qualité.
+                              <p className="text-[11px] sm:text-[12px] text-[var(--aegis-muted)] leading-[1.35] pb-0.5">
+                                <span className="sm:hidden">
+                                  1 clic → estimation immédiate et{" "}
+                                  <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">3</span>{" "}
+                                  offres RESCERT.
+                                </span>
+                                <span className="hidden sm:inline">
+                                  Nous dimensionnons votre cahier des charges RESCERT pour faire baisser vos devis de{" "}
+                                  <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">-18 %</span> en moyenne — sans compromis sur la qualité.
+                                </span>
                               </p>
                               {CONSUMPTION_OPTIONS.map((item) => {
                                 const isChecked = consumption === item.id
@@ -1336,17 +1445,17 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                     key={item.id}
                                     type="button"
                                     onClick={() => handleOptionSelect(setConsumption, item.id)}
-                                    className={`w-full text-left min-h-[48px] py-3 px-4 sm:px-5 rounded-[8px] border transition-colors duration-150 cursor-pointer flex items-center justify-between gap-3 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${isChecked
+                                    className={`w-full text-left min-h-[44px] py-2 px-3 sm:min-h-[48px] sm:py-3 sm:px-5 rounded-[8px] border transition-colors duration-150 cursor-pointer flex items-center justify-between gap-2.5 focus-visible:outline-2 focus-visible:outline-[var(--aegis-focus)] focus-visible:outline-offset-[3px] ${isChecked
                                       ? "border-2 border-[var(--aegis-preference-accent)] bg-[var(--aegis-preference-bg)] text-[var(--aegis-ink)] font-bold"
                                       : "border-[var(--aegis-input-border)]/45 bg-[var(--aegis-surface)] text-[var(--aegis-ink)] hover:bg-[var(--aegis-surface-subtle)] hover:border-[var(--aegis-ink)]/50 font-medium"
                                       }`}
                                   >
-                                    <span className="text-[15px] sm:text-[16px] font-bold text-[var(--aegis-ink)] font-mono tabular-nums whitespace-nowrap">
+                                    <span className="text-[14.5px] sm:text-[16px] font-bold text-[var(--aegis-ink)] font-mono tabular-nums whitespace-nowrap">
                                       {item.label}
                                     </span>
-                                    <span className="flex items-center gap-2.5 shrink-0">
+                                    <span className="flex items-center gap-2 shrink-0">
                                       <span
-                                        className={`text-[12px] font-mono tabular-nums text-right ${isChecked ? "text-[var(--aegis-preference-label)] font-semibold" : "text-[var(--aegis-muted)] font-normal"
+                                        className={`text-[11.5px] sm:text-[12px] font-mono tabular-nums text-right ${isChecked ? "text-[var(--aegis-preference-label)] font-semibold" : "text-[var(--aegis-muted)] font-normal"
                                           }`}
                                       >
                                         {item.sublabel}
@@ -1357,7 +1466,7 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                                           <Check className="h-3.5 w-3.5 stroke-[3]" />
                                         </span>
                                       ) : (
-                                        <ArrowRight className="h-4 w-4 text-[var(--aegis-muted)] shrink-0" />
+                                        <ArrowRight className="h-4 w-4 text-accent-solar shrink-0" />
                                       )}
                                     </span>
                                   </button>

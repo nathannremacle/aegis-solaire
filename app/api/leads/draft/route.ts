@@ -7,7 +7,7 @@ import {
   getWalloonProvinceKeyFromPostalCode,
 } from "@/lib/leads-validation"
 import { verifyEmailDomainMx } from "@/lib/lead-verification-engine"
-import { sendMetaConversionApiEvent } from "@/lib/meta-capi"
+import { sanitizeMetaCookieId, sendMetaConversionApiEvent } from "@/lib/meta-capi"
 import { isInternalOrTestLead } from "@/lib/meta-lead-filter"
 import { resolveActiveMediaPartnerCode } from "@/lib/media-partner-attribution"
 
@@ -40,6 +40,8 @@ export async function POST(request: NextRequest) {
       utmTerm,
       eventId,
       fbclid,
+      fbp: bodyFbp,
+      fbc: bodyFbc,
       sourceUrl,
     } = body
 
@@ -240,8 +242,8 @@ export async function POST(request: NextRequest) {
           request.headers.get("x-real-ip")?.trim() ||
           undefined
         const userAgent = request.headers.get("user-agent") || undefined
-        const fbp = request.cookies.get("_fbp")?.value
-        const fbc = request.cookies.get("_fbc")?.value
+        const fbp = sanitizeMetaCookieId(request.cookies.get("_fbp")?.value) || sanitizeMetaCookieId(bodyFbp)
+        const fbc = sanitizeMetaCookieId(request.cookies.get("_fbc")?.value) || sanitizeMetaCookieId(bodyFbc)
         const resolvedEventId =
           typeof eventId === "string" && eventId.trim() !== ""
             ? eventId.trim()

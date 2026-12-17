@@ -57,20 +57,21 @@ function fmtPct(n) {
   return `${Number(n || 0).toFixed(2)} %`
 }
 
-function classifyAdVerdict({ adName, status, spend, linkCtr, linkCpc, lpv, linkClicks, leads }) {
+function classifyAdVerdict({ adName, status, spend, linkCtr, linkCpc, lpv, linkClicks, leads, uniqueDbLeads }) {
   const isPaused = String(status || "").startsWith("PAUSED")
   const lpvRate = linkClicks > 0 ? (lpv / linkClicks) * 100 : 0
+  const effectiveLeads = typeof uniqueDbLeads === "number" && uniqueDbLeads > leads ? uniqueDbLeads : leads
   const isV456 = /^V[456]_/i.test(String(adName || ""))
-  if (isV456 && ((spend >= 35 && leads < 2 && linkCtr < 0.8) || (spend >= 40 && leads === 0))) {
+  if (isV456 && ((spend >= 35 && effectiveLeads < 2 && linkCtr < 0.8) || (spend >= 40 && effectiveLeads === 0))) {
     return "[ALERTE KILL V4/V5/V6] Seuil critique atteint (35-40+ EUR sans performance suffisante)"
   }
   if (spend < 5) {
     return isPaused ? "PAUSE (donnees insuffisantes)" : "PHASE TEST (< 5 EUR)"
   }
-  if (leads > 0 && spend / leads <= 30) {
-    return "KEEP / SCALE (CPL <= 30 EUR)"
+  if (effectiveLeads > 0 && spend / effectiveLeads <= 30) {
+    return `KEEP / SCALE (CPL reel <= 30 EUR : ${fmtEur(spend / effectiveLeads)})`
   }
-  if (spend >= 50 && leads === 0) {
+  if (spend >= 50 && effectiveLeads === 0) {
     return "KILL STRICT (50+ EUR depenses, 0 lead)"
   }
   if (spend >= 15 && linkCtr < 0.8) {
@@ -112,7 +113,7 @@ async function fetchAllSupabaseRows(supabase, table, columns, filterFn, orderCol
   return all
 }
 
-async function runMetaAudit() {
+async function runMetaAudit(uniqueDbLeadsByAd = new Map()) {
   console.log("================================================================================")
   console.log("  AEGIS SOLAIRE - AUDIT CHIRURGICAL META ADS + ENTONNOIR SUPABASE")
   console.log("================================================================================\n")
@@ -227,7 +228,8 @@ async function runMetaAudit() {
     totalLeads += leads
 
     const lpvRate = linkClicks > 0 ? (lpv / linkClicks) * 100 : 0
-    const verdict = classifyAdVerdict({ adName: row.ad_name, status, spend, linkCtr, linkCpc, lpv, linkClicks, leads })
+    const uniqueDbLeads = uniqueDbLeadsByAd.get(row.ad_name) || 0
+    const verdict = classifyAdVerdict({ adName: row.ad_name, status, spend, linkCtr, linkCpc, lpv, linkClicks, leads, uniqueDbLeads })
 
     console.log(`   * ${row.ad_name} (${row.ad_id}) [${status}]`)
     console.log(
@@ -237,7 +239,7 @@ async function runMetaAudit() {
       `     Clics LIEN: ${linkClicks} (CTR lien: ${fmtPct(linkCtr)} | CPC lien: ${fmtEur(linkCpc)}) [vs Tous clics: ${allClicks}]`
     )
     console.log(
-      `     Vues Landing (LPV): ${lpv} (${fmtPct(lpvRate)} des clics lien) | IC: ${ic} | Contact: ${contact} | Leads Meta: ${leads}`
+      `     Vues Landing (LPV): ${lpv} (${fmtPct(lpvRate)} des clics lien) | IC: ${ic} | Contact: ${contact} | Leads Meta: ${leads}${uniqueDbLeads > 0 ? ` | Leads uniques DB: ${uniqueDbLeads}` : ""}`
     )
     console.log(`     -> VERDICT: ${verdict}\n`)
   }
@@ -353,7 +355,7 @@ async function runSupabaseAudit(metaSummary = null) {
     auth: { persistSession: false },
   })
 
-  const [events, allLandingLeads, purchases, partners, paidOrders] = await Promise.all([
+  const [events, allLandingLeads, purchases, partners, paidOrders, invoices] = await Promise.all([
     fetchAllSupabaseRows(
       supabase,
       "funnel_step_events",
@@ -377,6 +379,12 @@ async function runSupabaseAudit(metaSummary = null) {
       supabase,
       "credit_orders",
       "id,credits,price_htva,price_ttc,status,created_at",
+      (q) => q.eq("status", "paid")
+    ),
+    fetchAllSupabaseRows(
+      supabase,
+      "invoices",
+      "id,invoice_number,amount_htva,amount_ttc,status,created_at",
       (q) => q.eq("status", "paid")
     ),
   ])
@@ -485,8 +493,9 @@ async function runSupabaseAudit(metaSummary = null) {
   const totalCreditsAll = purchases.reduce((acc, p) => acc + Number(p.credits_spent || 0), 0)
 
   const isInternalLead = (l) => /test|example|demo|aegissolaire|mrnathanrem|init42/i.test(`${l.email} ${l.first_name} ${l.last_name}`)
+  const isDuplicateLead = (l) => Boolean(l.qualification_metadata?.duplicate_of_lead_id)
   const v2RealWalloonLeads = submitted.filter(
-    (l) => !isInternalLead(l) && isTargetZoneCp(l.postal_code) && String(l.created_at || "") >= "2026-11-13T00:00:00"
+    (l) => !isInternalLead(l) && !isDuplicateLead(l) && isTargetZoneCp(l.postal_code) && String(l.created_at || "") >= "2026-11-13T00:00:00"
   )
   const v2MetaAttributedLeads = v2RealWalloonLeads.filter((l) =>
     ["meta", "facebook", "fb", "ig"].includes(String(l.qualification_metadata?.utm_source || "").toLowerCase()) ||
@@ -500,8 +509,11 @@ async function runSupabaseAudit(metaSummary = null) {
   const totalPaidHt = paidOrders.reduce((acc, o) => acc + Number(o.price_htva || 0), 0)
   const totalPaidTtc = paidOrders.reduce((acc, o) => acc + Number(o.price_ttc || 0), 0)
   const totalCreditsSold = paidOrders.reduce((acc, o) => acc + Number(o.credits || 0), 0)
-  const globalRoasHt = totalMetaSpend > 0 ? totalPaidHt / totalMetaSpend : 0
-  const v2RoasHt = v2Spend > 0 ? totalPaidHt / v2Spend : 0
+  const totalInvoicesHt = invoices.reduce((acc, i) => acc + Number(i.amount_htva || 0), 0)
+  const totalInvoicesTtc = invoices.reduce((acc, i) => acc + Number(i.amount_ttc || 0), 0)
+  const realCaHt = totalInvoicesHt > 0 ? totalInvoicesHt : totalPaidHt
+  const globalRoasHt = totalMetaSpend > 0 ? realCaHt / totalMetaSpend : 0
+  const v2RoasHt = v2Spend > 0 ? realCaHt / v2Spend : 0
 
   console.log(`   - Leads finaux (b2c_devis_landing) : ${submitted.length} (Brouillons email-only : ${drafts.length})`)
   console.log(`   - Leads hors-cible (hors Wallonie+Bruxelles) : ${nonWalloon.length}${nonWalloon.length > 0 ? ` [${nonWalloon.map((l) => `${l.postal_code}`).join(", ")}]` : ""}`)
@@ -517,7 +529,7 @@ async function runSupabaseAudit(metaSummary = null) {
     `   - RECAP PACK V2+/V3/V4/V8 (depuis 13/11, Wallonie+BXL) : Depense V2+ = ${fmtEur(v2Spend)} | Leads reels (Wallonie+BXL) = ${v2RealWalloonLeads.length} (dont ${v2MetaAttributedLeads.length} attribues Meta/fbclid) | CPL reel = ${v2RealWalloonLeads.length > 0 ? fmtEur(v2CplAllReal) : "N/A"}${v2MetaAttributedLeads.length > 0 && v2MetaAttributedLeads.length !== v2RealWalloonLeads.length ? ` (CPL UTM/fbclid = ${fmtEur(v2CplMeta)})` : ""}`
   )
   console.log(
-    `   - CASH & ROAS REEL (Mollie) : ${paidOrders.length} commandes payees | ${fmtEur(totalPaidHt)} HT (${fmtEur(totalPaidTtc)} TTC) | ${totalCreditsSold} credits vendus | ROAS Cash HT global = ${totalMetaSpend > 0 ? globalRoasHt.toFixed(2) + "x" : "N/A"} | ROAS Cash HT V2+/V3/V4 = ${v2Spend > 0 ? v2RoasHt.toFixed(2) + "x" : "N/A"}`
+    `   - CASH & ROAS REEL (Factures B2B payees = packs + directs Mollie) : ${invoices.length} factures | ${fmtEur(totalInvoicesHt)} HT (${fmtEur(totalInvoicesTtc)} TTC) [dont packs: ${paidOrders.length} cmds = ${fmtEur(totalPaidHt)} HT, ${totalCreditsSold} cr] | ROAS Cash HT global = ${totalMetaSpend > 0 ? globalRoasHt.toFixed(2) + "x" : "N/A"} | ROAS Cash HT V2+ = ${v2Spend > 0 ? v2RoasHt.toFixed(2) + "x" : "N/A"}`
   )
   console.log(
     `   - Achats installateurs sur leads Meta/Landing : ${landingPurchases.length} (${totalCreditsSpentLanding} credits) | Total achats plateforme : ${purchases.length} (${totalCreditsAll} credits)`
@@ -531,8 +543,31 @@ async function runSupabaseAudit(metaSummary = null) {
   console.log("")
 }
 
+async function loadUniqueDbLeadsByAd() {
+  const map = new Map()
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) return map
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY, {
+    auth: { persistSession: false },
+  })
+  const rows = await fetchAllSupabaseRows(
+    supabase,
+    "leads",
+    "id,first_name,last_name,email,status,qualification_metadata",
+    (q) => q.eq("source_form", "b2c_devis_landing")
+  )
+  for (const l of rows) {
+    if (l.status === "draft_email_only") continue
+    if (/test|example|demo|aegissolaire|mrnathanrem|init42/i.test(`${l.email} ${l.first_name} ${l.last_name}`)) continue
+    if (l.qualification_metadata?.duplicate_of_lead_id) continue
+    const ad = l.qualification_metadata?.utm_content
+    if (ad) map.set(ad, (map.get(ad) || 0) + 1)
+  }
+  return map
+}
+
 async function main() {
-  const metaSummary = await runMetaAudit()
+  const uniqueDbLeadsByAd = await loadUniqueDbLeadsByAd()
+  const metaSummary = await runMetaAudit(uniqueDbLeadsByAd)
   await runSupabaseAudit(metaSummary)
 }
 

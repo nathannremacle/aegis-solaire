@@ -13,7 +13,7 @@ import { checkRateLimit } from "@/lib/rate-limit"
 import { resolveActiveMediaPartnerCode } from "@/lib/media-partner-attribution"
 import { sendProspectConfirmationEmail } from "@/lib/prospect-confirmation-email"
 import { sendAdminNewLeadAlertEmail } from "@/lib/notify-admin-lead"
-import { sendMetaConversionApiLead } from "@/lib/meta-capi"
+import { sanitizeMetaCookieId, sendMetaConversionApiLead } from "@/lib/meta-capi"
 import { shouldTrackMetaLeadConversion } from "@/lib/meta-lead-filter"
 import {
   enrichLeadVerifications,
@@ -967,6 +967,14 @@ export async function POST(request: NextRequest) {
       const rawFbclid =
         (typeof qualificationMeta.fbclid === "string" && qualificationMeta.fbclid.trim() !== "" ? qualificationMeta.fbclid.trim() : undefined) ||
         (typeof body.fbclid === "string" && body.fbclid.trim() !== "" ? body.fbclid.trim() : undefined)
+      const resolvedFbp =
+        sanitizeMetaCookieId(request.cookies.get("_fbp")?.value) ||
+        sanitizeMetaCookieId(body.fbp) ||
+        sanitizeMetaCookieId(qualificationMeta.fbp)
+      const resolvedFbc =
+        sanitizeMetaCookieId(request.cookies.get("_fbc")?.value) ||
+        sanitizeMetaCookieId(body.fbc) ||
+        sanitizeMetaCookieId(qualificationMeta.fbc)
 
       const sourceUrl =
         (typeof body.sourceUrl === "string" && body.sourceUrl.startsWith("http") ? body.sourceUrl : undefined) ||
@@ -987,8 +995,8 @@ export async function POST(request: NextRequest) {
           sourceUrl,
           clientIp: getClientIp(request),
           userAgent: request.headers.get("user-agent") || undefined,
-          fbp: request.cookies.get("_fbp")?.value,
-          fbc: request.cookies.get("_fbc")?.value,
+          fbp: resolvedFbp,
+          fbc: resolvedFbc,
           fbclid: rawFbclid,
         })
         if (capiSent) {
@@ -1004,6 +1012,8 @@ export async function POST(request: NextRequest) {
                 ...baseMeta,
                 meta_capi_lead_sent_at: new Date().toISOString(),
                 meta_capi_lead_source: "initial_submit",
+                meta_capi_has_fbp: Boolean(resolvedFbp),
+                meta_capi_has_fbc: Boolean(resolvedFbc || rawFbclid),
               },
             })
             .eq("id", inserted.id)

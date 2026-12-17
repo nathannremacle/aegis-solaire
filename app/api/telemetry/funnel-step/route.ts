@@ -1,17 +1,22 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createServiceRoleClient } from "@/lib/supabase/admin"
 import { isSupportedB2CPostalCode } from "@/lib/leads-validation"
-import { sendMetaConversionApiEvent } from "@/lib/meta-capi"
+import { sanitizeMetaCookieId, sendMetaConversionApiEvent } from "@/lib/meta-capi"
 
-function getMetaRequestContext(request: NextRequest, sourceUrl: unknown) {
+function getMetaRequestContext(
+  request: NextRequest,
+  sourceUrl: unknown,
+  bodyFbp?: unknown,
+  bodyFbc?: unknown
+) {
   return {
     clientIp:
       request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       request.headers.get("x-real-ip")?.trim() ||
       undefined,
     userAgent: request.headers.get("user-agent") || undefined,
-    fbp: request.cookies.get("_fbp")?.value,
-    fbc: request.cookies.get("_fbc")?.value,
+    fbp: sanitizeMetaCookieId(request.cookies.get("_fbp")?.value) || sanitizeMetaCookieId(bodyFbp),
+    fbc: sanitizeMetaCookieId(request.cookies.get("_fbc")?.value) || sanitizeMetaCookieId(bodyFbc),
     sourceUrl:
       (typeof sourceUrl === "string" && sourceUrl.startsWith("http") ? sourceUrl : undefined) ||
       request.headers.get("referer") ||
@@ -40,6 +45,8 @@ export async function POST(request: NextRequest) {
       eventId,
       postalCode,
       fbclid,
+      fbp,
+      fbc,
       sourceUrl,
       skipDbLog,
     } = body
@@ -89,7 +96,7 @@ export async function POST(request: NextRequest) {
           eventId: metaPageViewEventId.trim(),
           countryCode: "be",
           fbclid: resolvedFbclid,
-          ...getMetaRequestContext(request, sourceUrl),
+          ...getMetaRequestContext(request, sourceUrl, fbp, fbc),
         })
       } catch {
         // Relais non bloquant côté visiteur
@@ -111,7 +118,7 @@ export async function POST(request: NextRequest) {
           postalCode: postalCode.trim(),
           countryCode: "be",
           fbclid: resolvedFbclid,
-          ...getMetaRequestContext(request, sourceUrl),
+          ...getMetaRequestContext(request, sourceUrl, fbp, fbc),
           segment: "B2C",
           value: 15,
           contentName: "Audit Solaire Wallonie",

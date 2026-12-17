@@ -43,6 +43,14 @@ export function normalizePhoneForMeta(phone: string): string {
   return digits
 }
 
+export function sanitizeMetaCookieId(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined
+  const trimmed = value.trim()
+  if (!trimmed || trimmed.length > 512) return undefined
+  if (!/^fb\.\d+\.\d+\.[A-Za-z0-9._-]+$/.test(trimmed)) return undefined
+  return trimmed
+}
+
 export function formatFbc(fbc?: string, fbclid?: string): string | undefined {
   if (fbc && typeof fbc === "string" && fbc.trim() !== "") {
     const trimmed = fbc.trim()
