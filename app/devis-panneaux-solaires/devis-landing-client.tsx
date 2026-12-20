@@ -129,16 +129,20 @@ const AD_HOOK_LINES: Record<string, string> = {
 }
 
 const AD_HOOK_SHORT_BY_CONTENT: Record<string, string> = {
+  V2_AD1_ECART_1850_GPT:
+    "Jusqu'à 1 850 € d'écart : 3 devis RESCERT comparés, 0 démarchage.",
+  V3_AD2_CONCURRENCE_1850_MAISON_4X5:
+    "Jusqu'à 1 850 € d'écart : 3 devis RESCERT comparés, 0 démarchage.",
   V8_AD1_DEVIS_CLOSEUP_5340_4X5:
-    "3 offres RESCERT comparées (-1 450 € en moy.), 0 compromis qualité.",
+    "3 offres RESCERT comparées (-1 450 € en moy.), 0 démarchage.",
   V8_1_AD1_CLOSEUP_ACTION_4X5:
-    "3 offres RESCERT comparées (-1 450 € en moy.), 0 compromis qualité.",
+    "3 offres RESCERT comparées (-1 450 € en moy.), 0 démarchage.",
   V8_1_AD2_STABILO_ACTION_4X5:
-    "3 offres RESCERT comparées (-1 450 € en moy.), 0 compromis qualité.",
+    "3 offres RESCERT comparées (-1 450 € en moy.), 0 démarchage.",
   V8_AD2_NOTE_IPHONE_5340_4X5:
-    "Audit gratuit + 3 devis RESCERT comparés (-18 %), 0 compromis qualité.",
+    "Audit gratuit + 3 devis RESCERT comparés (-18 %), 0 démarchage.",
   V8_AD3_FACTURE_BATTERIE_4X5:
-    "3 offres RESCERT Tier-1 (-1 850 € en moy.), 0 compromis qualité.",
+    "3 offres RESCERT Tier-1 (-1 850 € en moy.), 0 démarchage.",
   V8_AD4_CAROUSEL_BXL_BRUGEL_1X1:
     "3 installateurs RESCERT bruxellois vérifiés · ~6 800 € CV Brugel.",
 }
@@ -441,7 +445,7 @@ const STEP_TITLES = [
 ]
 
 const STEP_QUESTIONS = [
-  "Quelle est votre facture d'électricité / mois ?",
+  "Combien payez-vous d'électricité par mois ?",
   "De quel type de bâtiment s'agit-il ?",
   "Êtes-vous propriétaire du bâtiment ?",
   "Spécifications de votre toiture pour panneaux solaires",
@@ -1374,19 +1378,22 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                         </div>
 
                         {step < 6 && (
-                          <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:gap-2">
-                            <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-preference-bg)] font-semibold text-[var(--aegis-preference-label)] border border-[var(--aegis-preference-accent)]/40 whitespace-nowrap shrink-0">
-                              <span className="sm:hidden">RESCERT vérifié</span>
+                          <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto sm:flex-wrap">
+                            <span className="px-1.5 py-0.5 text-[10px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-preference-bg)] font-semibold text-[var(--aegis-preference-label)] border border-[var(--aegis-preference-accent)]/40 whitespace-nowrap shrink-0">
+                              <span className="sm:hidden">RESCERT</span>
                               <span className="hidden sm:inline">RESCERT Wallonie &amp; Bruxelles</span>
                             </span>
-                            <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)] font-mono tabular-nums whitespace-nowrap shrink-0">
+                            <span className="px-1.5 py-0.5 text-[10px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)] font-mono tabular-nums whitespace-nowrap shrink-0">
                               100 % gratuit
                             </span>
-                            <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)] whitespace-nowrap shrink-0">
-                              0 centre d&apos;appels
+                            <span className="px-1.5 py-0.5 text-[10px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)] whitespace-nowrap shrink-0">
+                              0 démarchage
+                            </span>
+                            <span className="px-1.5 py-0.5 text-[10px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-surface-subtle)] font-medium text-[var(--aegis-ink)] border border-[var(--aegis-border)] whitespace-nowrap shrink-0">
+                              Sans engagement
                             </span>
                             {batteryInterest === "oui" && step === 1 && (
-                              <span className="px-2 py-0.5 text-[10.5px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-preference-bg)] text-[var(--aegis-preference-label)] border border-[var(--aegis-preference-accent)]/40 font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                              <span className="px-1.5 py-0.5 text-[10px] sm:text-[11px] sm:px-2.5 rounded-[5px] bg-[var(--aegis-preference-bg)] text-[var(--aegis-preference-label)] border border-[var(--aegis-preference-accent)]/40 font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                                 <BatteryCharging className="h-3 w-3 shrink-0" />
                                 <span>
                                   Batterie <span className="font-mono tabular-nums">10 kWh</span>
@@ -1427,11 +1434,11 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                               transition={{ duration: 0.18 }}
                               className="flex flex-col gap-1.5 sm:gap-2 border-none p-0 m-0"
                             >
-                              <p className="text-[11px] sm:text-[12px] text-[var(--aegis-muted)] leading-[1.35] pb-0.5">
+                              <p className="text-[11.5px] sm:text-[12px] text-[var(--aegis-muted)] leading-[1.35] pb-0.5">
                                 <span className="sm:hidden">
-                                  1 clic → estimation immédiate et{" "}
-                                  <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">3</span>{" "}
-                                  offres RESCERT.
+                                  Mise en concurrence RESCERT :{" "}
+                                  <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">-18 %</span>{" "}
+                                  en moyenne, sans compromis qualité ni appel subi.
                                 </span>
                                 <span className="hidden sm:inline">
                                   Nous dimensionnons votre cahier des charges RESCERT pour faire baisser vos devis de{" "}
