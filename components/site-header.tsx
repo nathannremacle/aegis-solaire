@@ -8,6 +8,7 @@ const HIDDEN_PREFIXES = [
   "/astuce",
   "/devis-panneaux-solaires",
   "/etude-solaire-entreprise",
+  "/verifier-mon-devis",
   "/stop",
   "/partenaires/dashboard",
   "/partenaires/distributeurs/",

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -64,7 +65,27 @@ export function VerifyQuoteClient() {
   }
 
   return (
-    <main className="min-h-screen bg-background py-12 md:py-20 px-4">
+    <div className="min-h-dvh bg-background text-foreground flex flex-col">
+      <header className="border-b border-border bg-card">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <Link href="/devis-panneaux-solaires" className="flex items-center gap-2 shrink-0" aria-label="Aegis Solaire">
+            <Image src="/logo.png" alt="Aegis Solaire" width={140} height={36} className="h-8 w-auto object-contain" priority />
+          </Link>
+          <div className="flex items-center gap-3 text-xs sm:text-sm">
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 text-xs font-semibold text-foreground">
+              <ShieldCheck className="h-3.5 w-3.5 text-accent shrink-0" />
+              <span>Audit gratuit · <span className="font-mono tabular-nums">24 h</span> ouvrées</span>
+            </span>
+            <Link
+              href="/devis-panneaux-solaires"
+              className="font-semibold text-foreground underline underline-offset-4 hover:text-accent whitespace-nowrap"
+            >
+              Comparer <span className="font-mono tabular-nums">3</span> devis RESCERT
+            </Link>
+          </div>
+        </div>
+      </header>
+      <main className="flex-1 py-10 md:py-16 px-4">
       <div className="max-w-3xl mx-auto flex flex-col gap-8">
         <div className="flex flex-col gap-3 text-center">
           <span className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-semibold text-foreground">
@@ -76,7 +97,7 @@ export function VerifyQuoteClient() {
             <span className="font-mono tabular-nums">24 h</span> si le prix est vraiment de votre côté.
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground max-w-2xl mx-auto">
-            En Wallonie, nous constatons jusqu&apos;à{" "}
+            En Wallonie et à Bruxelles, nous constatons jusqu&apos;à{" "}
             <strong className="font-mono tabular-nums text-foreground">1 850 €</strong> d&apos;écart à puissance égale. Déposez votre devis : nos auditeurs contrôlent gratuitement votre tarif au kWc, le matériel Tier-1 et la conformité RGIE.
           </p>
         </div>
@@ -245,5 +266,6 @@ export function VerifyQuoteClient() {
         )}
       </div>
     </main>
+    </div>
   )
 }

@@ -10,7 +10,6 @@ import {
   ArrowLeft,
   Loader2,
   Lock,
-  Star,
   MapPin,
   HelpCircle,
   X,
@@ -124,6 +123,14 @@ const AD_HOOK_LINES: Record<string, string> = {
     "Devis à 6 790 € pour 5 kWc ? Vérifiez en 45 s votre juste prix RESCERT (dès ~5 340 € TTC, -1 450 € en moyenne) via jusqu'à 3 installateurs mis en concurrence — 0 compromis qualité.",
   V8_1_AD2_STABILO_ACTION_4X5:
     "Même toit, mêmes 12 panneaux : 5 340 € vs 6 790 €. Simulez votre juste prix en 45 s : jusqu'à 3 installateurs RESCERT mis en concurrence sur cahier Tier-1 — gratuit, 0 centre d'appels.",
+  V10_UGC_POV_DEVIS_5340_4X5:
+    "Mêmes 12 panneaux Tier-1 (5 kWc, TVA 6 % & RGIE inclus) : 5 340 € comparé vs 6 790 € isolé (-1 450 €). Indiquez votre facture mensuelle (45 s) — gratuit, 0 centre d'appels, 1er contact écrit.",
+  V10_UGC_FACTURE_BATTERIE_7600_4X5:
+    "Solaire 5,3 kWc + batterie 10 kWh dès ~7 600 € TTC vs 9 450 € (-1 850 €) via jusqu'à 3 installateurs RESCERT comparés sur cahier Tier-1 — gratuit, 1er contact écrit.",
+  V10_UGC_PIEGE_GRATUIT_4X5:
+    "100 % gratuit, zéro commission cachée : les installateurs RESCERT rémunèrent la mise en concurrence (-18 % en moyenne, zéro compromis qualité). Arrêt en 1 clic.",
+  V10_UGC_BXL_BRUGEL_6800_4X5:
+    "Bruxelles (1000–1299) : agrément RESCERT obligatoire depuis janv. 2026 pour conserver vos ~6 800 € de Certificats Verts BRUGEL. Comparez 3 pros bruxellois vérifiés.",
   ASTUCE_PROPRIETAIRE:
     "L'astuce entre propriétaires : en mettant jusqu'à 3 installateurs RESCERT en concurrence sur un cahier des charges Tier-1 identique, ils réduisent leur marge dès le 1er devis (-18 % en moyenne, jusqu'à 1 850 € d'écart).",
 }
@@ -145,6 +152,14 @@ const AD_HOOK_SHORT_BY_CONTENT: Record<string, string> = {
     "3 offres RESCERT Tier-1 (-1 850 € en moy.), 0 démarchage.",
   V8_AD4_CAROUSEL_BXL_BRUGEL_1X1:
     "3 installateurs RESCERT bruxellois vérifiés · ~6 800 € CV Brugel.",
+  V10_UGC_POV_DEVIS_5340_4X5:
+    "3 devis RESCERT (-1 450 € en moy.), 0 compromis qualité, 0 démarchage.",
+  V10_UGC_FACTURE_BATTERIE_7600_4X5:
+    "Batterie 10 kWh · 3 offres RESCERT (-1 850 € en moy.), 0 démarchage.",
+  V10_UGC_PIEGE_GRATUIT_4X5:
+    "Gratuit, sans commission cachée · 3 pros RESCERT (-18 %), 0 démarchage.",
+  V10_UGC_BXL_BRUGEL_6800_4X5:
+    "3 pros RESCERT bruxellois vérifiés · ~6 800 € CV BRUGEL protégés.",
 }
 
 function readCookieValue(name: string): string | undefined {
@@ -390,6 +405,54 @@ const AD_H1_BY_CONTENT: Record<string, { lead: React.ReactNode; accent: React.Re
     accent: (
       <>
         comparez jusqu&apos;à <span className="font-mono tabular-nums">3</span> offres RESCERT en <span className="font-mono tabular-nums">45&nbsp;s</span>.
+      </>
+    ),
+  },
+  V10_UGC_POV_DEVIS_5340_4X5: {
+    lead: (
+      <>
+        <span className="font-mono tabular-nums">5&nbsp;340&nbsp;€</span> au lieu de <span className="font-mono tabular-nums">6&nbsp;790&nbsp;€</span> (<span className="font-mono tabular-nums">5&nbsp;kWc</span>)&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        comparez jusqu&apos;à <span className="font-mono tabular-nums">3</span> offres RESCERT en <span className="font-mono tabular-nums">45&nbsp;s</span>.
+      </>
+    ),
+  },
+  V10_UGC_FACTURE_BATTERIE_7600_4X5: {
+    lead: (
+      <>
+        Solaire + batterie <span className="font-mono tabular-nums">10&nbsp;kWh</span> dès <span className="font-mono tabular-nums">~7&nbsp;600&nbsp;€</span>&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        jusqu&apos;à <span className="font-mono tabular-nums">1&nbsp;850&nbsp;€</span> économisés (<span className="font-mono tabular-nums">3</span> offres RESCERT).
+      </>
+    ),
+  },
+  V10_UGC_PIEGE_GRATUIT_4X5: {
+    lead: (
+      <>
+        Pourquoi <span className="font-mono tabular-nums">-18&nbsp;%</span> sans baisse de qualité&nbsp;?
+      </>
+    ),
+    accent: (
+      <>
+        <span className="font-mono tabular-nums">3</span> installateurs RESCERT comparés gratuitement.
+      </>
+    ),
+  },
+  V10_UGC_BXL_BRUGEL_6800_4X5: {
+    lead: (
+      <>
+        Bruxelles (<span className="font-mono tabular-nums">1000–1299</span>) · <span className="font-mono tabular-nums">~6&nbsp;800&nbsp;€</span> de CV&nbsp;:
+      </>
+    ),
+    accent: (
+      <>
+        comparez <span className="font-mono tabular-nums">3</span> pros RESCERT vérifiés.
       </>
     ),
   },
@@ -1234,8 +1297,8 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
           </div>
         </Link>
         <div className="inline-flex items-center gap-1 rounded-full bg-secondary border border-border px-2 py-0.5 sm:px-2.5 sm:py-1 text-[11px] sm:text-xs font-semibold text-foreground shrink-0">
-          <Star className="h-3 w-3 fill-accent-solar text-accent-solar shrink-0" />
-          <span className="font-mono tabular-nums">4,9/5</span>
+          <ShieldCheck className="h-3 w-3 text-accent shrink-0" />
+          <span>RESCERT</span>
           <span className="text-muted-foreground font-medium">· BXL &amp; WAL</span>
         </div>
       </header>
@@ -1297,35 +1360,40 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
               </li>
             </ul>
 
-            {/* Note d'avis / Tiers de confiance */}
+            {/* Preuve factuelle vérifiable (Belgique 2026) */}
             <div className="flex items-center gap-2 text-xs sm:text-sm text-muted-foreground font-medium pt-1">
-              <span className="font-bold text-foreground font-mono tabular-nums">4.9 sur 5</span>
-              <div className="flex gap-0.5 text-accent-solar">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="h-3.5 w-3.5 fill-accent-solar text-accent-solar" />
-                ))}
-              </div>
-              <span>· Tiers de confiance n°1 en Wallonie</span>
+              <ShieldCheck className="h-4 w-4 text-accent shrink-0" />
+              <span>Agréments RESCERT &amp; BCE vérifiés · Conformité RGIE / Synergrid <span className="font-mono tabular-nums">C10/11</span></span>
             </div>
 
-            {/* Bloc Témoignage Vérifié (Julien Dubois) */}
-            <div className="bg-card/90 border border-border rounded-2xl p-4 sm:p-5 shadow-xs flex items-start gap-3.5 max-w-md">
-              <div className="h-10 w-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs shrink-0 font-heading">
-                JD
-              </div>
-              <div className="flex flex-col gap-1">
-                <div className="flex gap-0.5 text-accent-solar">
-                  {[...Array(5)].map((_, idx) => (
-                    <Star key={idx} className="h-3 w-3 fill-accent-solar text-accent-solar" />
-                  ))}
+            {/* Repères tarifaires réels Belgique 2026 (TVA 6 %, maison > 10 ans) */}
+            <div className="bg-card border border-border rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col gap-3 max-w-md">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-accent font-semibold">
+                Repères constatés · Belgique 2026 (TVA 6 %)
+              </span>
+              <div className="flex flex-col gap-2 text-xs sm:text-sm">
+                <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
+                  <span className="text-foreground font-medium">
+                    <span className="font-mono tabular-nums">5 kWc</span> (<span className="font-mono tabular-nums">12</span> panneaux Tier-1)
+                  </span>
+                  <span className="font-mono tabular-nums shrink-0 flex items-center gap-2">
+                    <span className="text-muted-foreground line-through">6 790 €</span>
+                    <span className="font-bold text-foreground">5 340 €</span>
+                  </span>
                 </div>
-                <p className="text-xs text-foreground italic leading-relaxed">
-                  « Un audit clair en 48 h, un écart de près de <span className="font-mono tabular-nums font-semibold">1 850 €</span> sur des panneaux de marque identique. Sans Aegis Solaire, je ne l&apos;aurais jamais su. »
-                </p>
-                <span className="text-[11px] text-muted-foreground font-medium">
-                  Julien Dubois · Chaudfontaine (Liège)
-                </span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-foreground font-medium">
+                    <span className="font-mono tabular-nums">5,3 kWc</span> + batterie <span className="font-mono tabular-nums">10 kWh</span>
+                  </span>
+                  <span className="font-mono tabular-nums shrink-0 flex items-center gap-2">
+                    <span className="text-muted-foreground line-through">9 450 €</span>
+                    <span className="font-bold text-foreground">7 600 €</span>
+                  </span>
+                </div>
               </div>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                Écarts constatés entre un <span className="font-mono tabular-nums">1er</span> devis isolé et jusqu&apos;à <span className="font-mono tabular-nums">3</span> offres RESCERT mises en concurrence sur cahier des charges Tier-1 identique (pose &amp; RGIE inclus).
+              </p>
             </div>
 
             {/* Lien interactif modal */}
@@ -1434,16 +1502,9 @@ export function DevisLandingClient({ initialHookKey }: { initialHookKey?: string
                               transition={{ duration: 0.18 }}
                               className="flex flex-col gap-1.5 sm:gap-2 border-none p-0 m-0"
                             >
-                              <p className="text-[11.5px] sm:text-[12px] text-[var(--aegis-muted)] leading-[1.35] pb-0.5">
-                                <span className="sm:hidden">
-                                  Mise en concurrence RESCERT :{" "}
-                                  <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">-18 %</span>{" "}
-                                  en moyenne, sans compromis qualité ni appel subi.
-                                </span>
-                                <span className="hidden sm:inline">
-                                  Nous dimensionnons votre cahier des charges RESCERT pour faire baisser vos devis de{" "}
-                                  <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">-18 %</span> en moyenne — sans compromis sur la qualité.
-                                </span>
+                              <p className="hidden sm:block text-[12px] text-[var(--aegis-muted)] leading-[1.35] pb-0.5">
+                                Nous dimensionnons votre cahier des charges RESCERT pour faire baisser vos devis de{" "}
+                                <span className="font-mono tabular-nums font-bold text-[var(--aegis-ink)]">-18 %</span> en moyenne — sans compromis sur la qualité.
                               </p>
                               {CONSUMPTION_OPTIONS.map((item) => {
                                 const isChecked = consumption === item.id
