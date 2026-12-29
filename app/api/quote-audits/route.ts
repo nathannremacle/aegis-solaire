@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { revalidateTag, revalidatePath } from "next/cache"
 import { NextRequest, NextResponse } from "next/server"
 import { createServiceRoleClient } from "@/lib/supabase/admin"
 import { getBelgiumProvinceKeyFromPostalCode } from "@/lib/belgium-regions"
@@ -97,9 +98,38 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Détecter si ce prospect existe déjà dans `leads` (évite tout doublon / conflit partenaire)
+    let matchedLead: { id: string; marketplace_status: string; buyers: string[] } | null = null
+    try {
+      const leadSelect = "id, marketplace_status, created_at, lead_purchases(partners(company_name, is_test))"
+      const [byEmail, byPhone] = await Promise.all([
+        supabase.from("leads").select(leadSelect).eq("email", email).order("created_at", { ascending: false }).limit(1),
+        supabase.from("leads").select(leadSelect).eq("phone", phoneResolved.e164).order("created_at", { ascending: false }).limit(1),
+      ])
+      const candidates = [...(byEmail.data || []), ...(byPhone.data || [])]
+        .sort((a: any, b: any) => String(b.created_at || "").localeCompare(String(a.created_at || "")))
+      const first = candidates[0] as any
+      if (first) {
+        const buyers = (Array.isArray(first.lead_purchases) ? first.lead_purchases : [])
+          .map((lp: any) => {
+            const p = Array.isArray(lp.partners) ? lp.partners[0] : lp.partners
+            return p && !p.is_test ? String(p.company_name || "") : ""
+          })
+          .filter(Boolean)
+        matchedLead = {
+          id: String(first.id),
+          marketplace_status: String(first.marketplace_status || ""),
+          buyers,
+        }
+      }
+    } catch {
+      // non-blocking
+    }
+
     const { data: auditRow, error: insErr } = await supabase
       .from("quote_audits")
       .insert({
+        lead_id: matchedLead?.id || null,
         segment,
         postal_code: postalCode,
         province,
@@ -120,15 +150,47 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Erreur lors de l'enregistrement de votre audit." }, { status: 500 })
     }
 
+    // Journal d'audit + invalidation immédiate des badges Cockpit admin
+    try {
+      await supabase.from("audit_log").insert({
+        admin_email: "system@aegissolaire.com",
+        action: "QUOTE_AUDIT_SUBMITTED",
+        entity_type: "quote_audits",
+        entity_id: auditRow.id,
+        details: {
+          segment,
+          postal_code: postalCode,
+          province,
+          email,
+          file_name: cleanName,
+          wants_counter_offer: wantsCounterOffer,
+          matched_lead_id: matchedLead?.id || null,
+          matched_lead_buyers: matchedLead?.buyers || [],
+        },
+        created_at: new Date().toISOString(),
+      })
+    } catch {
+      // non-blocking
+    }
+
+    revalidateTag("admin-kpis", "max")
+    revalidateTag("admin-badges", "max")
+    revalidatePath("/admin", "layout")
+
     // Notification interne Cellule Technique
     if (process.env.RESEND_API_KEY) {
       try {
+        const siteBase = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.aegissolaire.com").replace(/\/$/, "")
+        const adminUrl = `${siteBase}/admin/devis-audits?auditId=${encodeURIComponent(auditRow.id)}`
+        const matchWarning = matchedLead
+          ? `\n\nATTENTION DOUBLON / LEAD EXISTANT :\nLead ID : ${matchedLead.id} (statut marketplace : ${matchedLead.marketplace_status})\nPartenaires ayant déjà acheté ce lead : ${matchedLead.buyers.length > 0 ? matchedLead.buyers.join(", ") : "Aucun"}\nVérifier avant toute republication !`
+          : ""
         const resend = new Resend(process.env.RESEND_API_KEY)
         await resend.emails.send({
           from: process.env.RESEND_FROM_EMAIL || "contact@aegissolaire.com",
           to: "contact@aegissolaire.com",
-          subject: `[Contre-Expertise Devis] Nouveau devis ${segment} à contrôler (${postalCode})`,
-          text: `Nouveau devis déposé sur /verifier-mon-devis\nID: ${auditRow.id}\nSegment: ${segment}\nCP: ${postalCode} (${province})\nEmail: ${email}\nTel: ${phoneResolved.e164}\nContre-offre demandée d'emblée: ${wantsCounterOffer ? "Oui" : "Après rapport"}`,
+          subject: `[Contre-Expertise Devis] Nouveau devis ${segment} à contrôler (${postalCode})${matchedLead ? " [Lead existant]" : ""}`,
+          text: `Nouveau devis déposé sur /verifier-mon-devis\nID: ${auditRow.id}\nSegment: ${segment}\nCP: ${postalCode} (${province})\nEmail: ${email}\nTel: ${phoneResolved.e164}\nFichier: ${cleanName}\nContre-offre demandée d'emblée: ${wantsCounterOffer ? "Oui" : "Après rapport"}${matchWarning}\n\nTraiter dans l'admin : ${adminUrl}`,
         })
       } catch {
         // non-blocking

@@ -1,3 +1,4 @@
+import { revalidateTag, revalidatePath } from "next/cache"
 import { NextRequest, NextResponse } from "next/server"
 import { createServiceRoleClient } from "@/lib/supabase/admin"
 import { getAdminUser } from "@/lib/admin-auth"
@@ -31,7 +32,23 @@ export async function POST(
   const city = typeof body?.city === "string" ? body.city.trim() : ""
   const firstName = typeof body?.firstName === "string" ? body.firstName.trim() : "Propriétaire"
   const lastName = typeof body?.lastName === "string" ? body.lastName.trim() : "Vérifié"
+  const panelBrand = typeof body?.panelBrand === "string" ? body.panelBrand.trim() : ""
+  const inverterBrand = typeof body?.inverterBrand === "string" ? body.inverterBrand.trim() : ""
+  const auditSummary = typeof body?.auditSummary === "string" ? body.auditSummary.trim() : ""
   const publishToMarketplace = body?.publishToMarketplace !== false
+  const archiveFairPrice = body?.archiveFairPrice === true
+  const allowResend = body?.allowResend === true
+  const sendEmail = body?.sendEmail !== false
+
+  if (!Number.isFinite(kwc) || kwc <= 0) {
+    return NextResponse.json({ error: "Puissance (kWc) invalide." }, { status: 400 })
+  }
+  if (!Number.isFinite(batteryKwh) || batteryKwh < 0) {
+    return NextResponse.json({ error: "Capacité batterie (kWh) invalide." }, { status: 400 })
+  }
+  if (!Number.isFinite(quotedPriceTvac) || quotedPriceTvac < 0) {
+    return NextResponse.json({ error: "Prix devis concurrent invalide." }, { status: 400 })
+  }
 
   const supabase = createServiceRoleClient()
   const { data: audit, error: auditErr } = await supabase
@@ -42,6 +59,63 @@ export async function POST(
 
   if (auditErr || !audit) {
     return NextResponse.json({ error: "Audit introuvable." }, { status: 404 })
+  }
+
+  // Garde-fou 1 : empêcher tout double traitement / double e-mail accidentel
+  if (audit.status !== "pending_audit" && !allowResend) {
+    return NextResponse.json(
+      {
+        error: `Cet audit a déjà été traité (statut : ${audit.status}). Activez explicitement le renvoi si vous devez expédier un nouveau message.`,
+      },
+      { status: 409 }
+    )
+  }
+
+  // Garde-fou 2 : empêcher la publication d'une Contre-Offre si un lead existe déjà (lié ou même email/téléphone)
+  let existingLead: { id: string; marketplace_status: string; buyers: string[] } | null = null
+  if (publishToMarketplace) {
+    const leadSelect =
+      "id, marketplace_status, created_at, lead_purchases(partners(company_name, is_test))"
+    const emailNorm = String(audit.email || "").trim().toLowerCase()
+    const phoneNorm = String(audit.phone || "").trim()
+    const [byIdRes, byEmailRes, byPhoneRes] = await Promise.all([
+      audit.lead_id
+        ? supabase.from("leads").select(leadSelect).eq("id", audit.lead_id).limit(1)
+        : Promise.resolve({ data: [] as any[] }),
+      emailNorm
+        ? supabase.from("leads").select(leadSelect).eq("email", emailNorm).order("created_at", { ascending: false }).limit(1)
+        : Promise.resolve({ data: [] as any[] }),
+      phoneNorm
+        ? supabase.from("leads").select(leadSelect).eq("phone", phoneNorm).order("created_at", { ascending: false }).limit(1)
+        : Promise.resolve({ data: [] as any[] }),
+    ])
+    const candidates = [
+      ...(byIdRes.data || []),
+      ...(byEmailRes.data || []),
+      ...(byPhoneRes.data || []),
+    ]
+    const match = candidates[0] as any
+    if (match) {
+      const buyers = (Array.isArray(match.lead_purchases) ? match.lead_purchases : [])
+        .map((lp: any) => {
+          const p = Array.isArray(lp.partners) ? lp.partners[0] : lp.partners
+          return p && !p.is_test ? String(p.company_name || "") : ""
+        })
+        .filter(Boolean)
+      existingLead = {
+        id: String(match.id),
+        marketplace_status: String(match.marketplace_status || ""),
+        buyers,
+      }
+      const buyersLabel =
+        existingLead.buyers.length > 0 ? existingLead.buyers.join(", ") : "aucun acheteur"
+      return NextResponse.json(
+        {
+          error: `Publication bloquée : ce prospect correspond déjà au lead #${existingLead.id.slice(0, 8).toUpperCase()} (${existingLead.marketplace_status} · ${buyersLabel}). Utilisez « Envoyer rapport seul » ou « Prix juste · Envoyer & Archiver ».`,
+        },
+        { status: 409 }
+      )
+    }
   }
 
   const bench = computeWalloniaQuoteBenchmark({
@@ -112,22 +186,19 @@ export async function POST(
     }
   }
 
-  await supabase
-    .from("quote_audits")
-    .update({
-      lead_id: leadId,
-      extracted_kwc: kwc,
-      extracted_battery_kwh: batteryKwh,
-      extracted_price_tvac: quotedPriceTvac || null,
-      benchmark_min_tvac: bench.benchmarkMinTvac,
-      benchmark_max_tvac: bench.benchmarkMaxTvac,
-      estimated_overcharge_eur: bench.estimatedOverchargeEur,
-      status: publishToMarketplace ? "published_counter_offer" : "report_sent",
-      report_sent_at: new Date().toISOString(),
-    })
-    .eq("id", id)
+  const nextStatus = publishToMarketplace
+    ? "published_counter_offer"
+    : archiveFairPrice
+    ? "archived_fair_price"
+    : "report_sent"
 
-  if (process.env.RESEND_API_KEY && audit.email) {
+  const priceHtva =
+    quotedPriceTvac > 0
+      ? Number((quotedPriceTvac / (1 + (audit.segment === "B2B" ? 0.21 : 0.06))).toFixed(2))
+      : null
+
+  let emailSent = false
+  if (sendEmail && process.env.RESEND_API_KEY && audit.email) {
     try {
       const resend = new Resend(process.env.RESEND_API_KEY)
       const subject = `Résultat de votre contrôle devis solaire (${kwc} kWc) — Aegis Solaire`
@@ -203,14 +274,68 @@ export async function POST(
         text,
         html,
       })
+      emailSent = true
     } catch {
       // non-blocking
     }
   }
 
+  await supabase
+    .from("quote_audits")
+    .update({
+      lead_id: leadId,
+      city: city || audit.city || null,
+      extracted_kwc: kwc,
+      extracted_battery_kwh: batteryKwh,
+      extracted_panel_brand: panelBrand || audit.extracted_panel_brand || null,
+      extracted_inverter_brand: inverterBrand || audit.extracted_inverter_brand || null,
+      extracted_price_htva: priceHtva ?? audit.extracted_price_htva ?? null,
+      extracted_price_tvac: quotedPriceTvac || null,
+      benchmark_min_tvac: bench.benchmarkMinTvac,
+      benchmark_max_tvac: bench.benchmarkMaxTvac,
+      estimated_overcharge_eur: bench.estimatedOverchargeEur,
+      audit_summary: auditSummary || audit.audit_summary || null,
+      status: nextStatus,
+      report_sent_at: emailSent ? new Date().toISOString() : audit.report_sent_at || null,
+    })
+    .eq("id", id)
+
+  try {
+    await supabase.from("audit_log").insert({
+      admin_email: admin.email || "admin@aegissolaire.com",
+      action: publishToMarketplace
+        ? "QUOTE_AUDIT_PUBLISHED_COUNTER_OFFER"
+        : archiveFairPrice
+        ? "QUOTE_AUDIT_ARCHIVED_FAIR_PRICE"
+        : "QUOTE_AUDIT_REPORT_SENT",
+      entity_type: "quote_audits",
+      entity_id: id,
+      details: {
+        lead_id: leadId,
+        kwc,
+        battery_kwh: batteryKwh,
+        quoted_price_tvac: quotedPriceTvac || null,
+        estimated_overcharge_eur: bench.estimatedOverchargeEur,
+        status: nextStatus,
+        published_to_marketplace: publishToMarketplace,
+        email_sent: emailSent,
+        resend_override: allowResend,
+      },
+      created_at: new Date().toISOString(),
+    })
+  } catch {
+    // non-blocking
+  }
+
+  revalidateTag("admin-kpis", "max")
+  revalidateTag("admin-badges", "max")
+  revalidatePath("/admin", "layout")
+
   return NextResponse.json({
     success: true,
     leadId,
+    status: nextStatus,
+    emailSent,
     benchmark: bench,
   })
 }
