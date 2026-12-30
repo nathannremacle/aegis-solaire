@@ -3,9 +3,7 @@ import {
   escapeEmailHtml,
   getEmailSiteBaseUrl,
   renderActionBox,
-  renderCalloutBox,
   renderInstallerEmailShell,
-  renderSpecsTable,
 } from "@/lib/email-templates/installer-email-layout"
 
 export interface ProspectReviewInviteEmailInput {
@@ -30,8 +28,8 @@ export function renderProspectReviewInviteEmail(input: ProspectReviewInviteEmail
   const platformName = input.platformName.trim() || "Google"
   const quoteLabel =
     (input.quoteCount ?? 1) > 1
-      ? `de vos ${input.quoteCount} devis solaires`
-      : "de votre devis solaire"
+      ? `de vos ${input.quoteCount} devis`
+      : "de votre devis"
   const locationLabel = [input.postalCode, input.city].filter(Boolean).join(" ")
 
   const optoutUrl = buildShortOptoutUrl({
@@ -43,30 +41,26 @@ export function renderProspectReviewInviteEmail(input: ProspectReviewInviteEmail
     leadId: input.leadId || null,
   })
 
-  const subject = `Votre retour sur l'accompagnement Aegis Solaire${locationLabel ? ` (${locationLabel})` : ""}`
-  const preheader = `Aidez d'autres propriétaires en Belgique à éviter les démarcheurs et à comparer des installateurs RESCERT vérifiés.`
+  const subject = `Un petit mot sur votre expérience Aegis Solaire ?`
+  const preheader = `Votre retour honnête nous aide à nous améliorer et à nous faire connaître autrement que par la pub.`
 
   const text = [
     "Bonjour,",
     "",
-    `Chez Aegis Solaire, notre rôle était d'être entièrement de votre côté pour votre projet solaire${locationLabel ? ` (${locationLabel})` : ""} — gratuitement, sans surcoût et sans engagement.`,
+    `J'espère que la comparaison entre installateurs RESCERT et la relecture ${quoteLabel}${locationLabel ? ` (${locationLabel})` : ""} vous ont aidé à y voir plus clair — tranquillement, sans appels incessants.`,
     "",
-    "Ce que nous avons mis en place pour vous :",
-    `- Mise en concurrence encadrée : jusqu'à 3 installateurs locaux mis en compétition sur un cahier des charges identique pour tirer les devis vers le bas dès la première offre (en moyenne -18 % constatés en Wallonie, jusqu'à 1 850 € d'écart à équipement équivalent).`,
-    "- Zéro compromis sur la qualité : agrément officiel RESCERT Photovoltaïque vérifié, matériel Tier-1, conformité RGIE / Synergrid C10/11, assurance décennale et santé financière BCE contrôlée.",
-    "- Tranquillité protégée : zéro centre d'appels, zéro revente à des tiers, respect de votre préférence de contact (écrit d'abord).",
-    `- Contre-expertise technique gratuite ${quoteLabel} : contrôle du tarif au kWc, du dimensionnement, du matériel, des garanties et de l'échéancier de paiement — en toute confidentialité.`,
-    "",
-    `Si cet accompagnement vous a été utile, un court avis public sur ${platformName} (positif ou constructif) aide d'autres propriétaires en Wallonie et à Bruxelles à découvrir qu'il existe une vraie alternative sérieuse aux démarcheurs :`,
+    `Comme notre accompagnement reste gratuit pour les particuliers, on dépend surtout du bouche-à-oreille pour exister autrement que par la publicité. Un court avis sur ${platformName} (en 30 secondes) nous aide concrètement pour deux choses :`,
+    "- savoir ce qu'on peut encore améliorer dans notre façon de vous accompagner,",
+    "- permettre à d'autres propriétaires en Belgique de trouver des retours authentiques avant de se lancer.",
     "",
     input.reviewUrl,
     "",
-    `Et si un proche prépare un projet solaire (ou a déjà reçu un devis), il peut faire vérifier gratuitement son offre sur ${baseUrl}/verifier-mon-devis.`,
+    "Pas besoin d'en faire des tonnes — même deux lignes franches (positives ou nuancées) nous sont vraiment utiles.",
     "",
-    "Une question ou une version révisée de votre devis à relire ? Répondez simplement à cet e-mail : la Cellule Technique reste à vos côtés sous 24 h ouvrées.",
+    `Et si vous recevez une version révisée à faire relire, vous pouvez la déposer à tout moment sur ${baseUrl}/verifier-mon-devis.`,
     "",
-    "Bien cordialement,",
-    "La Cellule Technique Aegis Solaire",
+    "Merci d'avance,",
+    "L'équipe Aegis Solaire",
     "contact@aegissolaire.com",
     "",
     `Ne plus recevoir de suivi par e-mail : ${optoutUrl}`,
@@ -75,73 +69,46 @@ export function renderProspectReviewInviteEmail(input: ProspectReviewInviteEmail
   const html = renderInstallerEmailShell({
     subject,
     preheader,
-    reference: `AEGIS · #${input.auditRef}`,
-    context: "Votre tiers de confiance solaire · 100 % gratuit",
-    headline: "Votre projet a avancé entre de bonnes mains",
-    subtitle: `Retour d'expérience${locationLabel ? ` · ${locationLabel}` : ""} · Wallonie & Bruxelles`,
-    statusPill: {
-      text: "100 % gratuit · Zéro centre d'appels · Zéro engagement",
-      tone: "success",
-    },
+    reference: `SUIVI · #${input.auditRef}`,
+    context: "Aegis Solaire · Wallonie & Bruxelles",
+    headline: "Comment ça s'est passé de votre côté ?",
+    subtitle: locationLabel ? `Votre projet solaire · ${locationLabel}` : "Votre projet solaire",
     bodyHtml: `
-      <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.55; color: #142D42;">
+      <p style="margin: 0 0 13px 0; font-size: 15px; line-height: 1.6; color: #142D42;">
         Bonjour,
       </p>
-      <p style="margin: 0 0 14px 0; font-size: 15px; line-height: 1.55; color: #142D42;">
-        Tout au long de votre projet solaire${locationLabel ? ` (<span style="font-variant-numeric: tabular-nums;">${escapeEmailHtml(locationLabel)}</span>)` : ""}, notre mission &eacute;tait d&rsquo;&ecirc;tre <strong>enti&egrave;rement de votre c&ocirc;t&eacute;</strong> pour vous faire obtenir le meilleur prix sans aucun compromis technique.
+      <p style="margin: 0 0 13px 0; font-size: 15px; line-height: 1.6; color: #142D42;">
+        Nous esp&eacute;rons que la mise en concurrence entre installateurs RESCERT et la relecture ${escapeEmailHtml(quoteLabel)} vous ont aid&eacute; &agrave; y voir plus clair &mdash; tranquillement, sans appels incessants.
       </p>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border: 1px solid #DCE5EB; border-radius: 8px; background-color: #F6F8FA; border-collapse: separate; border-spacing: 0;">
-        <tr>
-          <td style="padding: 12px 15px;">
-            <span style="display: block; font-size: 12px; font-weight: bold; color: #305A76; text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 6px;">Ce que nous avons mis en place pour vous</span>
-            ${renderSpecsTable([
-              {
-                label: "Mise en concurrence",
-                value: "Jusqu'à 3 installateurs mis en compétition (jusqu'à 1 850 € d'écart constatés à équipement équivalent)",
-              },
-              {
-                label: "Qualité verrouillée",
-                value: "Agrément RESCERT vérifié, matériel Tier-1, conformité RGIE / Synergrid C10/11, assurance décennale & BCE",
-              },
-              {
-                label: "Tranquillité protégée",
-                value: "Zéro centre d'appels, zéro revente à des tiers, priorité à l'écrit",
-              },
-              {
-                label: "Audit indépendant",
-                value: `Contrôle technique gratuit ${quoteLabel} (prix €/kWc, dimensionnement, échéancier & garanties)`,
-              },
-            ])}
-          </td>
-        </tr>
-      </table>
-      <p style="margin: 16px 0 0 0; font-size: 15px; line-height: 1.55; color: #142D42;">
-        Partager votre exp&eacute;rience sur <strong>${escapeEmailHtml(platformName)}</strong> (positive ou constructive) aide d&rsquo;autres propri&eacute;taires en Belgique &agrave; savoir qu&rsquo;il existe une <strong>vraie alternative ind&eacute;pendante</strong> aux d&eacute;marcheurs et aux devis opaques.
+      <p style="margin: 0 0 10px 0; font-size: 15px; line-height: 1.6; color: #142D42;">
+        Comme notre accompagnement reste gratuit pour les particuliers, nous comptons beaucoup sur le bouche-&agrave;-oreille pour exister autrement que par la publicit&eacute;. Un court avis sur <strong>${escapeEmailHtml(platformName)}</strong> nous aide concr&egrave;tement pour deux choses :
+      </p>
+      <ul style="margin: 0 0 14px 0; padding-left: 18px; font-size: 15px; line-height: 1.55; color: #142D42;">
+        <li style="margin-bottom: 4px;">savoir ce que nous pouvons encore am&eacute;liorer ;</li>
+        <li>permettre &agrave; d&rsquo;autres propri&eacute;taires en Belgique de lire des retours authentiques avant de se lancer.</li>
+      </ul>
+      <p style="margin: 0 0 4px 0; font-size: 14px; line-height: 1.55; color: #4D6374;">
+        Pas besoin d&rsquo;en faire des tonnes &mdash; deux lignes franches (positives ou nuanc&eacute;es) nous sont d&eacute;j&agrave; tr&egrave;s utiles.
       </p>
       ${renderActionBox({
-        kicker: `Avis vérifiable · ${platformName}`,
-        title: "Partager mon retour d'expérience",
-        subtext: "30 secondes · Sans filtre · Utile aux prochains propriétaires",
-        ctaLabel: `Donner mon avis sur ${platformName}`,
+        kicker: `Avis ${platformName} · 30 secondes`,
+        title: "Partager mon retour",
+        subtext: "Libre, sans engagement et vraiment lu par l'équipe",
+        ctaLabel: `Laisser un avis sur ${platformName}`,
         ctaUrl: input.reviewUrl,
-        secondaryLabel: "Recommander l'audit gratuit à un proche",
-        secondaryUrl: `${baseUrl}/verifier-mon-devis`,
       })}
-      ${renderCalloutBox({
-        label: "Nous restons de votre côté",
-        value:
-          "Une question ou une version révisée de votre devis à relire ? Répondez simplement à cet e-mail : la Cellule Technique vous répond sous 24 h ouvrées.",
-        tone: "info",
-      })}
-      <p style="margin: 18px 0 0 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-        Merci pour votre confiance,<br />
-        <strong>La Cellule Technique Aegis Solaire</strong><br />
+      <p style="margin: 18px 0 0 0; font-size: 14px; line-height: 1.55; color: #4D6374;">
+        Et si vous recevez une version r&eacute;vis&eacute;e &agrave; faire relire, vous pouvez la d&eacute;poser &agrave; tout moment sur <a href="${escapeEmailHtml(`${baseUrl}/verifier-mon-devis`)}" style="color: #194767; text-decoration: underline;">aegissolaire.com/verifier-mon-devis</a>.
+      </p>
+      <p style="margin: 16px 0 0 0; font-size: 14px; line-height: 1.5; color: #142D42;">
+        Merci d&rsquo;avance,<br />
+        <strong>L&rsquo;&eacute;quipe Aegis Solaire</strong><br />
         <a href="mailto:contact@aegissolaire.com" style="color: #194767; text-decoration: underline;">contact@aegissolaire.com</a>
       </p>
     `,
     footerLinks: [
       { label: "Vérifier un devis gratuitement", href: `${baseUrl}/verifier-mon-devis` },
-      { label: "Assistance technique", href: "mailto:contact@aegissolaire.com" },
+      { label: "Assistance", href: "mailto:contact@aegissolaire.com" },
       { label: "Ne plus recevoir ces messages", href: optoutUrl },
     ],
   })

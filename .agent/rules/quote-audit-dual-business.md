@@ -57,3 +57,11 @@ Aegis Solaire porte deux engagements simultanés : être **l'allié de confiance
 - **Vérifier chaque calcul arithmétique** (lignes HTVA, TVA `6 %` / `21 %`, remises, benchmarks PV+batterie **hors borne**, écart TVAC) via script.
 - **Conformité technique** : vérifier `Max. PV Input Power` / ratio `DC/AC`, compatibilité mono/triphasé, RGIE / C10/11 / C10/26, BEBAT, GRD réel de la commune, échéancier et cohérence CGV vs page récapitulative.
 - **Zéro nom personnel** (conforme à `.agent/rules/anonymity-and-identity.md`).
+
+---
+
+## 5. STYLE RÉDACTIONNEL « SHOW, DON'T TELL » (ZÉRO AUTO-JUSTIFICATION)
+- **Ne jamais se vanter ni se justifier de ses propres qualités** dans un e-mail prospect (surtout lors d'une demande d'avis) : éviter les formulations frontales du type *« notre mission était d'être entièrement de votre côté »* ou les tableaux listant tout ce qu'on a fait de bien.
+- **Faire ressentir la posture d'allié indirectement**, par les faits concrets et un ton simple, humain et chaleureux (ex. : mentionner naturellement *« la comparaison entre installateurs RESCERT et la relecture de vos devis, sans appels incessants »*).
+- **Lors d'une invitation d'avis** : ne jamais dire que les avis « nous financent » (factuellement faux et dévalorisant) ; préférer la vérité beaucoup plus crédible : *« comme notre accompagnement reste gratuit pour les particuliers, nous comptons sur le bouche-à-oreille pour exister autrement que par la pub, et vos retours (positifs ou nuancés) nous aident à nous améliorer »*.
+- **Zéro review gating** : invitation strictement neutre, identique pour tous.
