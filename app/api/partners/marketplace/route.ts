@@ -86,13 +86,13 @@ export async function GET() {
   const myPurchasedIds = new Set((myPurchases ?? []).map((p) => p.lead_id))
   const myPurchasesCount = (myPurchases ?? []).length
 
-  // Ne retenir que les leads viables et complets pour la marketplace (jamais les dossiers vitrines)
+  // Ne retenir que les leads viables, complets et non déjà achetés par ce partenaire (jamais les dossiers vitrines)
   const validLeads = (leads ?? []).filter((lead) => {
     if (isShowcaseOnlyLeadId(lead.id) || lead.qualification_metadata?.is_showcase === true) {
       return false
     }
-    // Si déjà acheté par ce partenaire, on l'affiche pour qu'il puisse le consulter
-    if (myPurchasedIds.has(lead.id)) return true
+    // Exclure strictement les leads déjà achetés par ce partenaire (aligné sur get_partner_dashboard_init)
+    if (myPurchasedIds.has(lead.id)) return false
     // Sinon, on s'assure qu'il est propre et qualifié
     return evaluateLeadPublishability(lead).isPublishable
   })

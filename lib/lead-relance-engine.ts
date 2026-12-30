@@ -1029,9 +1029,10 @@ export async function dispatchLeadWave(
     .select("id, partner_id, partners(is_test, company_name)")
     .eq("lead_id", leadId)
 
-  const realPurchases = (purchases || []).filter(
-    (p: any) => !p.partners?.is_test && !p.partners?.company_name?.toLowerCase().includes("test")
-  )
+  const realPurchases = (purchases || []).filter((p: any) => {
+    const partnerObj = Array.isArray(p.partners) ? p.partners[0] : p.partners
+    return !partnerObj?.is_test && !partnerObj?.company_name?.toLowerCase().includes("test")
+  })
   const takenSlots = realPurchases.length
 
   // 3. Vérifier si le lead est épuisé ou non disponible
@@ -1350,9 +1351,11 @@ export async function dispatchLeadToSpecificPartners(
     .select("id, partner_id, partners(is_test, company_name)")
     .eq("lead_id", leadId)
 
-  const realPurchases = (purchases || []).filter(
-    (p: any) => !p.partners?.is_test && !p.partners?.company_name?.toLowerCase().includes("test")
-  )
+  const realPurchases = (purchases || []).filter((p: any) => {
+    const partnerObj = Array.isArray(p.partners) ? p.partners[0] : p.partners
+    return !partnerObj?.is_test && !partnerObj?.company_name?.toLowerCase().includes("test")
+  })
+  const allPurchasedPartnerIds = new Set((purchases || []).map((p: any) => p.partner_id))
   const takenSlots = realPurchases.length
 
   // 3. Récupérer les partenaires cibles
@@ -1424,8 +1427,13 @@ export async function dispatchLeadToSpecificPartners(
   // 6. Envoi des e-mails via Resend et journalisation
   const resend = resendApiKey ? new Resend(resendApiKey) : null
   const dispatchedRecipients: { email: string; companyName: string; score: number; tier: string; isTest?: boolean }[] = []
+  let skippedAlreadyPurchased = 0
 
   for (const partner of selectedPartners) {
+    if (allPurchasedPartnerIds.has(partner.id)) {
+      skippedAlreadyPurchased += 1
+      continue
+    }
     if (!partner.email || !partner.email.includes("@") || isUnreachableMockEmail(partner.email)) continue
     if (getPartnerNotificationMode(partner) === "none") continue
 
@@ -1582,8 +1590,13 @@ export async function dispatchLeadToSpecificPartners(
     }
   }
 
+  const skipSuffix =
+    skippedAlreadyPurchased > 0
+      ? ` (${skippedAlreadyPurchased} ignoré(s) : lead déjà acheté)`
+      : ""
+
   return {
-    success: true,
+    success: dispatchedRecipients.length > 0 || skippedAlreadyPurchased === 0,
     leadId,
     waveNumber,
     sentCount: dispatchedRecipients.length,
@@ -1591,7 +1604,10 @@ export async function dispatchLeadToSpecificPartners(
     takenSlots,
     maxSlots,
     isFullySold: takenSlots >= maxSlots,
-    message: `${dispatchedRecipients.length} e-mail(s) envoyé(s) avec succès !`,
+    message:
+      dispatchedRecipients.length > 0
+        ? `${dispatchedRecipients.length} e-mail(s) envoyé(s) avec succès !${skipSuffix}`
+        : `Aucun e-mail envoyé${skipSuffix}.`,
   }
 }
 
