@@ -5,6 +5,7 @@ import {
   runProspectWatchdogCheckins,
   runWeeklyMarketProofDigest,
 } from "@/lib/partner-growth-engine"
+import { runProspectReviewInvites } from "@/lib/prospect-review-invites"
 import { isWithinBusinessHours } from "@/lib/lead-relance-engine"
 
 export const dynamic = "force-dynamic"
@@ -47,6 +48,19 @@ export async function GET(request: NextRequest) {
       ? await runProspectWatchdogCheckins()
       : { action: "prospect_watchdog_checkins", dryRun: false, eligibleCount: 0, sentCount: 0, skippedCount: 0, previews: [] }
 
+    const prospectReviewInvites = isWithinBusinessHours()
+      ? await runProspectReviewInvites()
+      : {
+          action: "prospect_review_invites",
+          status: "ok",
+          platformName: process.env.REVIEW_PLATFORM_NAME || "Google",
+          dryRun: false,
+          eligibleCount: 0,
+          sentCount: 0,
+          skippedCount: 0,
+          previews: [],
+        }
+
     return NextResponse.json({
       success: true,
       timestamp: new Date().toISOString(),
@@ -55,6 +69,7 @@ export async function GET(request: NextRequest) {
       weeklyDigest,
       toContact24hNudges,
       prospectWatchdogCheckins,
+      prospectReviewInvites,
     })
   } catch (err: any) {
     console.error("[cron partner-growth-engine error]:", err)
