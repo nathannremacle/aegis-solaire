@@ -124,20 +124,22 @@ export function VerifyQuoteClient() {
     <div className="min-h-dvh bg-background text-foreground flex flex-col">
       {/* Header épuré */}
       <header className="sticky top-0 z-20 border-b border-border bg-card/95 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 min-h-16 sm:min-h-20 py-1.5 sm:py-2 flex items-center justify-between gap-4">
           <Link
             href="/devis-panneaux-solaires"
-            className="flex items-center gap-2 shrink-0"
-            aria-label="Aegis Solaire"
+            className="flex items-center shrink-0"
+            aria-label="Aegis Solaire - Accueil"
           >
-            <Image
-              src="/logo.png"
-              alt="Aegis Solaire"
-              width={140}
-              height={36}
-              className="h-8 w-auto object-contain"
-              priority
-            />
+            <div className="relative h-14 w-28 sm:h-16 sm:w-32 md:h-[72px] md:w-36">
+              <Image
+                src="/logo.png"
+                alt="Aegis Solaire"
+                fill
+                className="object-contain object-left"
+                priority
+                sizes="(max-width: 640px) 112px, (max-width: 768px) 128px, 144px"
+              />
+            </div>
           </Link>
           <div className="flex items-center gap-3 text-xs sm:text-sm">
             <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-foreground">
