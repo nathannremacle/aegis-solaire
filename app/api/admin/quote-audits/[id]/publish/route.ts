@@ -207,13 +207,13 @@ export async function POST(
         bench.estimatedOverchargeEur > 0
           ? `+${bench.estimatedOverchargeEur.toLocaleString("fr-BE")} € au-dessus du plafond`
           : "Dans la fourchette du marché"
-      const text = `Bonjour,\n\nLa Cellule Technique Aegis Solaire a terminé l'analyse indépendante de votre devis (${kwc} kWc${batteryKwh > 0 ? ` + Batterie ${batteryKwh} kWh` : ""}).\n\nFourchette de référence RESCERT Tier-1 Wallonie 2026 : ${benchRange}.\n${bench.estimatedOverchargeEur > 0 ? `Écart constaté par rapport au plafond du marché : +${bench.estimatedOverchargeEur.toLocaleString("fr-BE")} €.` : "Votre devis se situe dans la fourchette compétitive du marché."}\n\n${publishToMarketplace ? "Conformément à votre demande, nous avons activé la mise en concurrence encadrée auprès de 2 installateurs certifiés RESCERT de votre province (cahier des charges Tier-1 strict, zéro divulgation de votre devis actuel)." : "Si vous souhaitez recevoir jusqu'à 2 contre-propositions RESCERT pour comparer, répondez simplement à cet e-mail."}\n\nL'équipe Technique Aegis Solaire\ncontact@aegissolaire.com`
+      const text = `Bonjour,\n\nLa Cellule Technique Aegis Solaire a terminé l'analyse de votre devis (${kwc} kWc${batteryKwh > 0 ? ` + Batterie ${batteryKwh} kWh` : ""}).\n\nFourchette de référence RESCERT Tier-1 Wallonie 2026 : ${benchRange}.\n${bench.estimatedOverchargeEur > 0 ? `Écart constaté par rapport au plafond du marché : +${bench.estimatedOverchargeEur.toLocaleString("fr-BE")} €.` : "Votre devis se situe dans la fourchette compétitive du marché."}\n\n${publishToMarketplace ? "Conformément à votre demande, nous sollicitons jusqu'à 2 installateurs certifiés RESCERT de votre province (sans jamais transmettre votre devis actuel)." : "Si vous recevez une version révisée de ce devis, vous pouvez la déposer à tout moment sur https://www.aegissolaire.com/verifier-mon-devis."}\n\nL'équipe Aegis Solaire\ncontact@aegissolaire.com`
       const html = renderInstallerEmailShell({
         subject,
-        preheader: `Analyse indépendante de votre devis (${kwc} kWc) : fourchette de référence ${benchRange}.`,
+        preheader: `Analyse de votre devis (${kwc} kWc) : fourchette de référence ${benchRange}.`,
         reference: `AUDIT · #${audit.id.slice(0, 8).toUpperCase()}`,
-        context: "Cellule Technique Aegis Solaire · De votre côté",
-        headline: "Résultat de votre contre-expertise devis",
+        context: "Cellule Technique Aegis Solaire",
+        headline: "Résultat de la lecture de votre devis",
         subtitle: `${kwc} kWc${batteryKwh > 0 ? ` + Batterie ${batteryKwh} kWh` : ""} · ${audit.postal_code}`,
         statusPill: {
           text:
@@ -241,22 +241,22 @@ export async function POST(
                 ${renderSpecsTable([
           { label: "Puissance analysée", value: `${kwc} kWc` },
           ...(batteryKwh > 0 ? [{ label: "Stockage batterie", value: `${batteryKwh} kWh` }] : []),
-          { label: "Exigence qualité", value: "Panneaux Tier-1, conformité RGIE & Synergrid C10/11" },
+          { label: "Critères vérifiés", value: "Matériel Tier-1, conformité RGIE & Synergrid C10/11" },
           {
             label: "Suite donnée",
             value: publishToMarketplace
-              ? "Mise en concurrence activée auprès de 2 installateurs RESCERT max (devis initial confidentiel)"
-              : "Conseil neutre transmis par écrit — aucune transmission sans votre accord",
+              ? "Jusqu'à 2 installateurs RESCERT sollicités (votre devis initial reste confidentiel)"
+              : "Diagnostic transmis — aucune mise en relation sans votre accord",
           },
         ])}
               </td>
             </tr>
           </table>
           ${renderCalloutBox({
-          label: "Zéro contrepartie sur la qualité · 100 % gratuit",
+          label: "Besoin de comparer une nouvelle version ?",
           value: publishToMarketplace
-            ? "Les installateurs RESCERT sollicités savent qu'ils sont mis en concurrence sur un cahier des charges Tier-1 strict sans jamais voir votre document concurrent."
-            : "Si vous souhaitez comparer avec 2 offres RESCERT de votre région sans centre d'appels, répondez simplement à cet e-mail.",
+            ? "Votre devis initial reste strictement confidentiel : les installateurs sollicités ne le voient jamais."
+            : "Déposez toute version révisée à tout moment sur aegissolaire.com/verifier-mon-devis.",
           tone: "info",
         })}
         `,

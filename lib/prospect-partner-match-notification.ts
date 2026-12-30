@@ -200,8 +200,8 @@ export function buildProspectSharedMatchEmail(
     leadId: payload.leadId,
   })
 
-  const subject = `Partenaire RESCERT ${safeSlot}/${safeMax} habilité sur votre dossier à ${cityLabel} — ${payload.partnerCompany}`
-  const preheader = `${payload.partnerCompany} (RESCERT) vient d'être habilité en mise en concurrence (${safeSlot}/${safeMax}) sur ${cityLabel} : tarif encadré dès la 1re offre.`
+  const subject = `Installateur RESCERT ${safeSlot}/${safeMax} sur votre dossier (${cityLabel}) : ${payload.partnerCompany}`
+  const preheader = `${payload.partnerCompany} (RESCERT) est le partenaire ${safeSlot}/${safeMax} retenu à ${cityLabel}. Voici ses coordonnées pour le reconnaître.`
 
   const bodyHtml = `
     <p style="margin: 16px 0 12px 0; font-size: 15px; line-height: 1.55; color: #142D42;">
@@ -209,25 +209,8 @@ export function buildProspectSharedMatchEmail(
     </p>
 
     <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.55; color: #142D42;">
-      Bonne nouvelle pour votre projet à <strong>${escapedCity}</strong> : notre Cellule Technique vient d&apos;habiliter <strong>${escapedPartner}</strong> comme <strong>finaliste <span class="tabular" style="font-variant-numeric: tabular-nums;">${safeSlot}/${safeMax}</span></strong> pour étudier votre toiture et vous remettre une proposition chiffrée.
+      <strong>${escapedPartner}</strong> (certifié <strong>RESCERT</strong>) est le partenaire <strong><span class="tabular" style="font-variant-numeric: tabular-nums;">${safeSlot}/${safeMax}</span></strong> retenu pour votre projet à <strong>${escapedCity}</strong>. Il sait qu&apos;il est en comparaison avec jusqu&apos;à <span class="tabular" style="font-variant-numeric: tabular-nums;">${safeMax}</span> installateurs locaux et prendra contact avec vous ${contactPref.stepClauseHtml}.
     </p>
-
-    <!-- Bloc Pré-Suasion : Protection Budget & Raison du meilleur prix -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 14px; width: 100%; border-collapse: collapse;">
-      <tr>
-        <td style="padding: 14px 16px; background-color: #F0F5F8; border-left: 3px solid #1D5D45; border-radius: 0 6px 6px 0;">
-          <p style="margin: 0 0 8px 0; font-size: 13px; font-weight: bold; color: #1D5D45; line-height: 1.35;">
-            Pourquoi cette habilitation protège votre budget (<span class="tabular" style="font-variant-numeric: tabular-nums;">-18&nbsp;%</span> en moyenne)
-          </p>
-          <p style="margin: 0 0 8px 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-            &bull; <strong>Sélection préalable sans complaisance :</strong> nous avons écarté de la mise en concurrence les structures sans agrément <strong>RESCERT</strong> vérifié ou réputées pour des tarifs excessifs, afin de ne vous présenter que des acteurs fiables de votre région.
-          </p>
-          <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-            &bull; <strong>Marge commerciale déjà compressée :</strong> <strong>${escapedPartner}</strong> sait officiellement qu&apos;il est comparé à armes égales sur un cahier des charges <strong>Tier-1</strong> identique (jusqu&apos;à <span class="tabular" style="font-variant-numeric: tabular-nums;">${safeMax}</span> candidats max, zéro vente à la découpe). Pour remporter votre projet, il ajuste d&apos;emblée son prix au plus juste.
-          </p>
-        </td>
-      </tr>
-    </table>
 
     ${renderFiguresBox(
       {
@@ -280,14 +263,14 @@ export function buildProspectSharedMatchEmail(
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse;">
             <tr>
               <td class="actions-td" style="vertical-align: middle;">
-                <span style="display: block; color: #1D5D45; font-size: 13px; font-weight: bold; line-height: 1.35;">
-                  Bouclier Aegis Solaire · Zéro risque avant signature
+                <span style="display: block; color: #305A76; font-size: 13px; font-weight: bold; line-height: 1.35;">
+                  Relecture gratuite avant signature
                 </span>
                 <strong style="display: block; margin: 3px 0 4px 0; font-size: 16px; font-weight: bold; line-height: 1.3; color: #142D42;">
-                  Contrôle gratuit de votre devis avant tout acompte
+                  Comparez votre devis aux repères 2026
                 </strong>
                 <span style="display: block; color: #4D6374; font-size: 13px; line-height: 1.45;">
-                  Dès réception d&apos;une proposition de <strong>${escapedPartner}</strong>${isB2B ? " (ou de votre bureau d'études)" : ""}, notre Cellule Technique vérifie gratuitement le prix au kWc, le matériel Tier-1 et les garanties avant que vous ne signiez.
+                  Une fois le devis de <strong>${escapedPartner}</strong> reçu${isB2B ? " (ou celui de votre bureau d'études)" : ""}, déposez-le sur notre outil pour vérifier le tarif au kWc, le matériel et les garanties avant tout acompte.
                 </span>
               </td>
               <td class="actions-td action-cell" width="42%" style="width: 42%; padding-left: 14px; text-align: center; vertical-align: middle;">
@@ -318,7 +301,7 @@ export function buildProspectSharedMatchEmail(
     bodyHtml,
     logoHref: baseUrl,
     footerNote:
-      "Aegis Solaire agit de votre côté sans frais et sans surcoût sur vos devis. Vous pouvez stopper les SMS ou clôturer votre demande en 1 clic ci-dessous.",
+      "Gratuit pour vous, sans engagement. Vous pouvez stopper les SMS ou clôturer votre demande en 1 clic ci-dessous.",
     footerLinks: [
       { label: "Contrôler un devis", href: verifyQuoteUrl },
       { label: "Couper les SMS / Clôturer", href: stopSmsUrl },
@@ -329,11 +312,7 @@ export function buildProspectSharedMatchEmail(
   const text = [
     `Bonjour ${rawName},`,
     "",
-    `Suite à votre demande à ${cityLabel}, notre Cellule Technique vient d'habiliter ${payload.partnerCompany}${partnerCitySuffix} comme finaliste ${safeSlot}/${safeMax} sur votre dossier.`,
-    "",
-    "POURQUOI CETTE HABILITATION PROTÈGE VOTRE BUDGET :",
-    "- Les structures hors charte ou aux tarifs excessifs ont été écartées en amont.",
-    `- ${payload.partnerCompany} sait qu'il est mis en concurrence sur un cahier des charges Tier-1 identique (${safeMax} partenaires max) : il ajuste d'emblée sa marge pour vous proposer son meilleur prix (-18 % en moyenne).`,
+    `${payload.partnerCompany}${partnerCitySuffix} (RESCERT) est le partenaire ${safeSlot}/${safeMax} retenu pour votre projet à ${cityLabel}. Il sait qu'il est en comparaison avec jusqu'à ${safeMax} installateurs locaux et vous contactera ${contactPref.stepClauseText}.`,
     "",
     "COORDONNÉES À RECONNAÎTRE :",
     `- Installateur : ${payload.partnerCompany}${partnerCitySuffix}`,
@@ -341,12 +320,12 @@ export function buildProspectSharedMatchEmail(
     `- Consigne transmise : ${contactPref.specLabel}`,
     `- Pré-dimensionnement : ${kwcLabel}`,
     "",
-    `CONTRÔLE GRATUIT AVANT ACOMPTE : dès réception de votre devis, envoyez-le sur ${verifyQuoteUrl} (ou à contact@aegissolaire.com) pour une relecture technique gratuite par La Cellule Technique Aegis Solaire.`,
+    `RELECTURE GRATUITE AVANT ACOMPTE : une fois le devis reçu, déposez-le en 30 s sur ${verifyQuoteUrl} pour vérifier le prix au kWc, le matériel et les garanties.`,
     "",
     `Couper les SMS ou clôturer votre dossier en 1 clic : ${stopSmsUrl}`,
     `Se désinscrire des e-mails : ${stopUrl}`,
     "",
-    "La Cellule Technique Aegis Solaire · contact@aegissolaire.com",
+    "L'équipe Aegis Solaire · contact@aegissolaire.com",
     "Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège, Belgique",
   ]
     .filter(Boolean)

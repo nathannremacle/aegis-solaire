@@ -66,18 +66,17 @@ export function buildProspectReferralEmail(payload: ProspectReferralEmailPayload
   const kwcClauseText = kwcLabel ? ` (${kwcLabel})` : ""
 
   const shareMessageText = [
-    `Petite astuce si tu envisages des panneaux solaires : ne demande pas des devis au hasard en direct.`,
-    `Je suis passé par Aegis Solaire : ils mettent jusqu'à 3 installateurs certifiés RESCERT de notre région en concurrence sur le même cahier des charges Tier-1 (sans aucun compromis sur la qualité). Comme ils savent qu'ils sont comparés, ils réduisent leur marge dès le 1er devis (-18 % en moyenne).`,
-    `Service 100 % gratuit, zéro centre d'appels et contact par écrit d'abord : ${shareUrl}`,
+    `Si tu penses mettre des panneaux solaires, je suis passé par Aegis Solaire : tu as jusqu'à 3 devis d'installateurs RESCERT du coin sans te faire harceler au téléphone, et ils vérifient même tes devis gratuitement avant de signer.`,
+    `C'est ici : ${shareUrl}`,
   ].join("\n\n")
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareMessageText)}`
   const friendMailtoSubject =
-    "L'astuce panneaux solaires en Wallonie (-18 % en mettant 3 RESCERT en concurrence)"
+    "Un bon plan si tu envisages des panneaux solaires"
   const mailtoFriendUrl = `mailto:?subject=${encodeURIComponent(friendMailtoSubject)}&body=${encodeURIComponent(shareMessageText)}`
 
-  const subject = `Félicitations pour votre projet solaire à ${cityLabel} — L'astuce à partager à vos proches`
-  const preheader = `Votre devis à ${cityLabel} est validé. Partagez l'astuce Aegis Solaire (${shareUrl}) pour faire économiser vos proches sans compromis qualité.`
+  const subject = `Félicitations pour votre projet solaire à ${cityLabel}`
+  const preheader = `Votre projet à ${cityLabel} est lancé — un lien simple si un proche envisage aussi le solaire.`
 
   const escapedCity = escapeEmailHtml(cityLabel)
   const escapedShareUrl = escapeEmailHtml(shareUrl)
@@ -92,11 +91,7 @@ export function buildProspectReferralEmail(payload: ProspectReferralEmailPayload
     </p>
 
     <p style="margin: 0 0 14px 0; font-size: 15px; line-height: 1.5; color: #142D42;">
-      Chez Aegis Solaire, notre mission est d'agir <strong>de votre côté</strong> : vous avez pu comparer ou bénéficier d'une sélection rigoureuse au meilleur prix, <strong>sans aucune contrepartie sur la qualité</strong> (agrément RESCERT vérifié, matériel Tier-1, conformité RGIE et zéro surcoût sur votre devis).
-    </p>
-
-    <p style="margin: 0 0 4px 0; font-size: 15px; line-height: 1.5; color: #142D42;">
-      Un voisin, un collègue ou un membre de votre famille envisage aussi le solaire ? <strong>Ne les laissez pas payer le tarif plein pot en direct</strong> : partagez-leur simplement l'astuce en <span class="tabular" style="font-variant-numeric: tabular-nums;">1</span> clic.
+      Si un voisin, un ami ou un collègue envisage aussi des panneaux solaires, voici un lien simple à lui envoyer — ça lui évitera de tomber sur des démarcheurs et il pourra même faire relire ses devis gratuitement avant de signer.
     </p>
 
     ${renderFiguresBox(
@@ -133,7 +128,7 @@ export function buildProspectReferralEmail(payload: ProspectReferralEmailPayload
             Le message prêt à copier-coller (SMS, WhatsApp ou Messenger)
           </span>
           <p style="margin: 8px 0 0 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-            «&nbsp;Petite astuce si tu envisages des panneaux solaires : ne demande pas des devis au hasard en direct. Je suis passé par Aegis Solaire : ils mettent jusqu'à <span class="tabular" style="font-variant-numeric: tabular-nums;">3</span> installateurs certifiés <strong>RESCERT</strong> de notre région en concurrence sur le même cahier des charges Tier-1 (sans aucun compromis sur la qualité). Comme ils savent qu'ils sont comparés, ils réduisent leur marge dès le <span class="tabular" style="font-variant-numeric: tabular-nums;">1</span>er devis (<span class="tabular" style="font-variant-numeric: tabular-nums;">-18&nbsp;%</span> en moyenne). Service <span class="tabular" style="font-variant-numeric: tabular-nums;">100&nbsp;%</span> gratuit, zéro centre d'appels et contact par écrit d'abord :
+            «&nbsp;Si tu penses mettre des panneaux solaires, je suis passé par Aegis Solaire : tu as jusqu'à <span class="tabular" style="font-variant-numeric: tabular-nums;">3</span> devis d'installateurs RESCERT du coin sans te faire harceler au téléphone, et ils vérifient même tes devis gratuitement avant de signer. C'est ici :
             <a href="${escapedShareUrl}" target="_blank" style="color: #194767; font-weight: bold; text-decoration: underline;">${escapedShareUrl}</a>&nbsp;»
           </p>
         </td>
@@ -169,9 +164,9 @@ export function buildProspectReferralEmail(payload: ProspectReferralEmailPayload
     </table>
 
     ${renderCalloutBox({
-      label: "Aegis Solaire reste de votre côté pendant la réalisation",
+      label: "Bonne suite pour votre installation",
       value:
-        "Une question sur votre chantier ou un proche à orienter ? Écrivez simplement à contact@aegissolaire.com : notre Cellule Technique reste à votre écoute.",
+        "Un devis d'un proche à faire relire ou une question technique ? Rendez-vous sur aegissolaire.com/verifier-mon-devis.",
       tone: "info",
     })}
   `
@@ -180,12 +175,12 @@ export function buildProspectReferralEmail(payload: ProspectReferralEmailPayload
     subject,
     preheader,
     reference: `Dossier validé · ${cityLabel}`,
-    context: "Projet solaire finalisé · Tiers de confiance de votre côté",
+    context: "Aegis Solaire · Wallonie & Bruxelles",
     contextColor: "#1D5D45",
-    headline: "Votre devis est validé — partagez l'astuce autour de vous",
-    subtitle: "Faites profiter vos proches de la mise en concurrence RESCERT en Wallonie",
+    headline: "Votre devis est validé",
+    subtitle: "Un lien simple si un proche envisage aussi le solaire",
     statusPill: {
-      text: "Devis signé · Meilleur prix & qualité Tier-1 sécurisés",
+      text: "Projet lancé",
       tone: "success",
     },
     bodyHtml,
@@ -204,26 +199,12 @@ export function buildProspectReferralEmail(payload: ProspectReferralEmailPayload
     "",
     `Toutes nos félicitations pour la validation de votre projet photovoltaïque${isB2B ? " professionnel" : ""} à ${cityLabel}${kwcClauseText} ${partnerClauseText}.`,
     "",
-    "Chez Aegis Solaire, notre mission est d'agir de votre côté : vous avez pu bénéficier d'une mise en concurrence ou d'une sélection rigoureuse au meilleur prix, sans aucune contrepartie sur la qualité (agrément RESCERT vérifié, matériel Tier-1, conformité RGIE et zéro surcoût sur votre devis).",
+    "Si un voisin, un ami ou un collègue envisage aussi des panneaux solaires, voici un lien simple à lui envoyer :",
     "",
-    "Un voisin, un collègue ou un membre de votre famille envisage aussi le solaire ? Ne les laissez pas payer le tarif plein pot en direct : partagez-leur simplement l'astuce.",
-    "",
-    `LE LIEN COURT À PARTAGER : ${shareUrl}`,
-    "- Économie moyenne constatée : -18 % dès le 1er devis (jusqu'à 1 850 € d'écart à matériel égal)",
-    "- 100 % gratuit · Zéro centre d'appels · Contact par écrit d'abord respecté",
-    "",
-    "MESSAGE PRÊT À COPIER-COLLER (SMS, WHATSAPP OU MESSENGER) :",
+    `MESSAGE PRÊT À COPIER-COLLER (SMS, WHATSAPP OU MESSENGER) :`,
     `« ${shareMessageText} »`,
     "",
-    "CE QUE VOS PROCHES OBTIENNENT GRÂCE À VOTRE ASTUCE :",
-    "- Mécanisme de prix : Jusqu'à 3 installateurs RESCERT mis en concurrence (ils réduisent leur marge d'office).",
-    "- Qualité verrouillée : Zéro compromis — agrément RESCERT, matériel Tier-1 et conformité RGIE vérifiés.",
-    "- Tranquillité garantie : Zéro centre d'appels, contact par écrit d'abord respecté et 0 € de frais.",
-    "",
-    "Aegis Solaire reste de votre côté : pour toute question, écrivez-nous à contact@aegissolaire.com.",
-    "",
-    "L'équipe Aegis Solaire · La Cellule Technique",
-    "contact@aegissolaire.com",
+    "L'équipe Aegis Solaire · contact@aegissolaire.com",
     "Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège, Belgique",
   ].join("\n")
 

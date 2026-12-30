@@ -186,19 +186,15 @@ export function buildProspectWatchdogJ5Email(params: WatchdogProspectParams) {
     subject,
     preheader: "Aegis Solaire veille sur la qualité de vos devis RESCERT (réponse en 1 clic).",
     reference: `SUIVI-J5-${params.leadId.slice(0, 6).toUpperCase()}`,
-    context: "Bouclier Prospect Aegis Solaire",
-    headline: "Avez-vous bien reçu vos offres RESCERT ?",
-    subtitle: `${regionLabel} · Contrôle qualité en 1 clic`,
-    statusPill: { text: "Nous sommes de votre côté", tone: "success" },
+    context: "Aegis Solaire · Suivi J+5",
+    headline: "Tout se passe bien avec vos devis ?",
+    subtitle: `${regionLabel} · Réponse en 1 clic`,
     bodyHtml: `
       <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.5; color: #142d42;">
         Bonjour <strong>${escapeEmailHtml(firstName)}</strong>,
       </p>
       <p style="margin: 0 0 14px 0; font-size: 15px; line-height: 1.5; color: #142d42;">
-        Il y a 5 jours, nous avons mis en concurrence des installateurs certifiés RESCERT sur votre dossier à <strong>${escapeEmailHtml(regionLabel)}</strong> pour vous obtenir le meilleur prix sans contrepartie sur le matériel Tier-1.
-      </p>
-      <p style="margin: 0 0 10px 0; font-size: 15px; line-height: 1.5; color: #142d42;">
-        Pour que nous puissions intervenir immédiatement si un artisan tarde ou si un devis mérite vérification, indiquez-nous simplement où vous en êtes :
+        Cela fait 5 jours que votre demande solaire est ouverte à <strong>${escapeEmailHtml(regionLabel)}</strong>. Pour savoir si tout avance correctement (ou intervenir si un installateur tarde), cliquez simplement ci-dessous :
       </p>
       ${renderFeedbackChoicesHtml(baseUrl, token)}
       ${renderActionBox({
@@ -249,22 +245,16 @@ export function buildProspectWatchdogJ21Email(params: WatchdogProspectParams) {
     subject,
     preheader: "Dernier point sur votre projet photovoltaïque — contrôle gratuit avant signature.",
     reference: `SUIVI-J21-${params.leadId.slice(0, 6).toUpperCase()}`,
-    context: "Cellule Technique Aegis Solaire",
-    headline: "Avant tout acompte : notre bouclier reste actif",
-    subtitle: `${regionLabel} · Protection du maître d'ouvrage`,
-    statusPill: { text: "Audit indépendant 0 €", tone: "warning" },
+    context: "Aegis Solaire · Avant signature",
+    headline: "Un devis à faire relire avant l'acompte ?",
+    subtitle: `${regionLabel} · Relecture gratuite en 24 h`,
     bodyHtml: `
       <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.5; color: #142d42;">
         Bonjour <strong>${escapeEmailHtml(firstName)}</strong>,
       </p>
       <p style="margin: 0 0 14px 0; font-size: 15px; line-height: 1.5; color: #142d42;">
-        Vous êtes probablement en train de comparer les propositions finales reçues pour votre toiture à <strong>${escapeEmailHtml(regionLabel)}</strong>. Avant de signer ou de verser un acompte, souvenez-vous qu&apos;Aegis Solaire reste votre allié objectif jusqu&apos;à la décision finale.
+        Vous êtes peut-être en train de comparer les propositions finales pour votre toiture à <strong>${escapeEmailHtml(regionLabel)}</strong>. Si vous avez déjà un PDF, déposez-le sur <strong>/verifier-mon-devis</strong> : nous regardons le prix au kWc, le matériel et les clauses avant tout acompte.
       </p>
-      ${renderCalloutBox({
-        label: "Contrôle gratuit avant signature",
-        value: "Nous vérifions gratuitement le prix au kWc, l'onduleur proposé et l'absence de clause déséquilibrée — sans engagement.",
-        tone: "warning",
-      })}
       ${renderFeedbackChoicesHtml(baseUrl, token)}
       ${renderActionBox({
         kicker: "Zéro frais pour vous",

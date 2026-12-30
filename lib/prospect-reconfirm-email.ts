@@ -56,34 +56,32 @@ export function buildProspectReconfirmEmail(payload: ProspectReconfirmPayload): 
   const baseUrl = getEmailSiteBaseUrl()
   const token = createLeadReconfirmToken(payload.leadId, payload.email)
   const confirmUrl = `${baseUrl}/api/leads/reconfirm?leadId=${encodeURIComponent(payload.leadId)}&token=${encodeURIComponent(token)}`
-  const subject = `Votre étude solaire à ${cityLabel} — Relancez la mise en concurrence RESCERT en 1 clic`
+  const subject = `Votre projet solaire à ${cityLabel} est-il toujours d'actualité ?`
 
   const bodyHtml = `
     <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.5; color: #142D42;">
       Bonjour <strong>${escapeEmailHtml(rawName)}</strong>,<br /><br />
-      Il y a quelques jours, vous avez réalisé une simulation photovoltaïque pour votre bâtiment à
-      <strong>${escapeEmailHtml(cityLabel)}</strong> via Aegis Solaire.
+      Vous avez réalisé une simulation photovoltaïque pour <strong>${escapeEmailHtml(cityLabel)}</strong> il y a quelques jours.
     </p>
 
     <p style="margin: 0 0 16px 0; font-size: 15px; line-height: 1.5; color: #142D42;">
-      Nous veillons sur votre dossier afin de vous obtenir <strong>le meilleur prix sans aucun compromis sur la qualité</strong>.
-      Confirmez en <strong>un simple clic</strong> que votre projet est toujours d'actualité : nous relançons immédiatement la mise en concurrence auprès des installateurs certifiés <strong>RESCERT</strong> de votre secteur (matériel Tier-1 et garanties vérifiées) pour qu'ils vous soumettent leur offre la plus compétitive.
+      Si votre projet est toujours d&apos;actualité, confirmez-le en <strong>1 clic</strong> ci-dessous pour que des installateurs certifiés <strong>RESCERT</strong> de votre région puissent vous envoyer leurs propositions. Sinon, ignorez simplement ce message.
     </p>
 
     ${renderActionBox({
-      kicker: "Validation express en 1 clic · De votre côté",
-      title: "Relancer ma mise en concurrence RESCERT",
+      kicker: "Confirmation rapide · 1 clic",
+      title: "Oui, mon projet est toujours actif",
       subtext:
-        "Vos coordonnées restent protégées. Dès votre confirmation, nos partenaires RESCERT locaux savent qu'ils sont comparés sur votre dossier et vous remettent leur tarif le plus juste, sans engagement.",
-      ctaLabel: "Oui, obtenir mes devis comparatifs →",
+        "Gratuit, sans engagement et priorité à votre préférence de contact.",
+      ctaLabel: "Confirmer mon projet →",
       ctaUrl: confirmUrl,
     })}
 
     <div style="margin-top: 16px;">
       ${renderCalloutBox({
-        label: "Nous sommes de votre côté — service 100 % gratuit et sans engagement",
+        label: "Projet déjà signé ou mis en pause ?",
         value:
-          "Si votre projet est déjà attribué ou suspendu, vous n'avez rien à faire : ignorez simplement ce message ou écrivez-nous à contact@aegissolaire.com.",
+          "Vous n'avez rien à faire : votre demande se clôturera automatiquement sans nouvelle relance.",
         tone: "info",
       })}
     </div>
@@ -91,15 +89,14 @@ export function buildProspectReconfirmEmail(payload: ProspectReconfirmPayload): 
 
   const html = renderInstallerEmailShell({
     subject,
-    preheader: `Nous veillons sur votre dossier à ${cityLabel} : confirmez en 1 clic pour mettre les installateurs RESCERT en concurrence et obtenir le meilleur prix sans compromis qualité.`,
-    reference: "Suivi qualité 72 h",
-    context: "Reconfirmation projet · Tiers de confiance",
-    headline: `Votre projet solaire à ${cityLabel} est-il toujours actif ?`,
-    subtitle: "Confirmation express en 1 clic · Meilleur prix & qualité Tier-1",
-    statusPill: { text: "Action requise en 1 clic", tone: "warning" },
+    preheader: `Si votre projet à ${cityLabel} est toujours actif, confirmez-le en 1 clic.`,
+    reference: "Suivi 72 h",
+    context: "Aegis Solaire · Wallonie & Bruxelles",
+    headline: `Votre projet à ${cityLabel} est-il toujours actif ?`,
+    subtitle: "Confirmation en 1 clic · Gratuit & sans engagement",
     bodyHtml,
     logoHref: baseUrl,
-    footerNote: "E-mail automatique de suivi envoyé 72 h après la mise en ligne de votre demande d'étude sur Aegis Solaire.",
+    footerNote: "E-mail automatique de suivi envoyé 72 h après votre demande d'étude sur Aegis Solaire.",
     footerLinks: [
       { label: "Confirmer mon projet", href: confirmUrl },
       { label: "Assistance technique", href: "mailto:contact@aegissolaire.com" },
@@ -109,14 +106,13 @@ export function buildProspectReconfirmEmail(payload: ProspectReconfirmPayload): 
   const text = [
     `Bonjour ${rawName},`,
     "",
-    `Il y a quelques jours, vous avez demandé une étude photovoltaïque à ${cityLabel} via Aegis Solaire.`,
-    "Nous veillons sur votre dossier afin de vous obtenir le meilleur prix sans aucun compromis sur la qualité (matériel Tier-1, agrément RESCERT et garanties vérifiées).",
-    "Confirmez en 1 clic que votre projet est toujours d'actualité pour relancer la mise en concurrence auprès des installateurs certifiés RESCERT de votre secteur :",
+    `Vous avez réalisé une simulation photovoltaïque pour ${cityLabel} il y a quelques jours.`,
+    "Si votre projet est toujours d'actualité, confirmez-le en 1 clic pour que des installateurs RESCERT de votre région puissent vous envoyer leurs propositions :",
     confirmUrl,
     "",
-    "Nous sommes de votre côté : ce service est 100 % gratuit, sans surcoût sur vos devis et sans engagement. Si votre projet n'est plus d'actualité, ignorez simplement cet e-mail.",
+    "Gratuit et sans engagement. Si votre projet est déjà signé ou en pause, ignorez simplement cet e-mail.",
     "",
-    "La Cellule Technique Aegis Solaire",
+    "L'équipe Aegis Solaire",
     "contact@aegissolaire.com",
   ].join("\n")
 

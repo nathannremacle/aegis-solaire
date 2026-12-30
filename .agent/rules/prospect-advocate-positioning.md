@@ -1,53 +1,46 @@
 ---
 trigger: always_on
-description: "Positionnement éditorial prospect obligatoire : Aegis Solaire agit du côté du client en mettant les installateurs RESCERT en concurrence pour obtenir le meilleur prix sans aucun compromis sur la qualité"
+description: "Positionnement éditorial prospect (Show, don't tell) et équilibre dual business : faire ressentir indirectement qu'Aegis Solaire défend le prospect tout en protégeant loyalement les partenaires RESCERT et leur exclusivité"
 ---
 
-# RÈGLE PERMANENTE D'ÉDITORIAL & DE POSITIONNEMENT PROSPECT — L'ALLIÉ PROTECTEUR (AEGIS SOLAIRE)
+# RÈGLE PERMANENTE D'ÉDITORIAL PROSPECT — « SHOW, DON'T TELL » & DUAL BUSINESS (AEGIS SOLAIRE)
 
-Cette règle s'applique sans exception à **toute communication destinée aux prospects et clients finaux (B2C et B2B)** : e-mails transactionnels et de relance, landing pages, simulateurs, écrans de confirmation, pages de validation 1-clic, modales, messages SMS/OTP et textes publicitaires.
+Cette règle s'applique sans exception à **toute communication destinée aux prospects et clients finaux (B2C et B2B)** : e-mails transactionnels et de relance, landing pages, simulateurs, écrans de confirmation, pages de validation 1-clic, messages SMS/OTP et textes publicitaires.
 
----
-
-## 1. POSTURE PSYCHOLOGIQUE OBLIGATOIRE (« DE VOTRE CÔTÉ / L'ALLIÉ PROTECTEUR »)
-- **Aegis Solaire n'est ni un vendeur de panneaux, ni un annuaire passif, ni un simple courtier qui « transmet des coordonnées ».**
-- Chaque message doit faire ressentir immédiatement au prospect qu'Aegis Solaire est **son tiers de confiance indépendant et son bouclier**, entièrement **de son côté**, dont la raison d'être est de défendre son budget et la qualité technique de son installation.
-- Le ton reste sobre, rassurant, bienveillant et factuel (conforme à l'identité *Fintech Slate & Solar Trust*), sans jamais basculer dans l'agressivité commerciale ou les promesses discount artificielles.
+Elle s'articule avec `.agent/rules/quote-audit-dual-business.md` (notamment la section 5) et `.agent/rules/anonymity-and-identity.md`.
 
 ---
 
-## 2. MÉCANISME ÉCONOMIQUE EXPLICITE (« MISE EN CONCURRENCE = MEILLEUR PRIX »)
-- Il faut toujours rendre limpide **pourquoi** passer par Aegis Solaire fait baisser le devis final :
-  - **Parce que les installateurs du réseau savent qu'ils sont mis en concurrence entre eux sur un cahier des charges identique**, ils ajustent et réduisent d'eux-mêmes leur marge commerciale dès la première proposition (en moyenne `-18 %` constatés en Wallonie, soit jusqu'à `1 850 €` d'écart à équipement équivalent).
-- Le prospect doit comprendre que ce n'est pas lui qui doit négocier péniblement seul face à un commercial : **c'est Aegis Solaire qui organise la saine compétition entre professionnels qualifiés en sa faveur**.
+## 1. PRINCIPE « SHOW, DON'T TELL » (ZÉRO AUTO-JUSTIFICATION)
+- **Ne jamais répéter de slogans défensifs** (*« Nous sommes de votre côté »*, *« Notre mission est d'agir de votre côté »*, *« Bouclier Prospect »*, *« Zéro contrepartie sur la qualité »*, *« Marge commerciale déjà compressée »*). Dire *« je suis gentil, crois-moi »* produit l'effet inverse.
+- **Faire ressentir la posture d'allié indirectement, par les faits et la personnalisation réelle** :
+  - Utiliser la **vraie préférence de contact connue** du prospect (*« comme demandé, il vous écrira d'abord par e-mail ou SMS »*) — **jamais** de formule robotique du type *« (si vous l'avez choisi) »*.
+  - Fournir des **repères concrets utiles** (`1 150 – 1 350 € HTVA/kWc` en 2026, coordonnées exactes du partenaire à reconnaître, gestionnaire de réseau ORES/RESA/AIEG).
+  - Donner un **contrôle réel** : désinscription SMS 1-clic, boutons Watchdog 1-clic, lien `/verifier-mon-devis` pour relire un devis avant signature.
+  - Garder des messages **courts, naturels et lisibles en moins de 10 secondes sur mobile**.
 
 ---
 
-## 3. ASYMÉTRIE POSITIVE (« ZÉRO CONTREPARTIE SUR LA QUALITÉ »)
-- Chaque évocation du meilleur prix doit être **systématiquement couplée à l'assurance qu'il n'y a aucune contrepartie sur la qualité** :
-  - Un installateur qui répond via Aegis Solaire ne peut pas casser ses prix en posant du matériel bas de gamme : notre cahier des charges verrouille en amont l'agrément officiel **RESCERT Photovoltaïque** vérifié, les panneaux et onduleurs **Tier-1**, la conformité **RGIE / Synergrid C10/11**, l'assurance décennale et la santé financière BCE.
-- **Protection totale du prospect à rappeler régulièrement :**
-  - Service **100 % gratuit** pour le prospect (Aegis Solaire est rémunéré par les installateurs agréés du réseau pour la mise en relation qualifiée, sans aucun surcoût ajouté au devis).
-  - **Zéro centre d'appels** et **zéro revente à des tiers**.
-  - Respect strict de la **préférence de contact** (écrit d'abord par e-mail ou SMS si choisi).
-  - **Aucune obligation de signer** : le prospect garde 100 % du pouvoir de décision.
+## 2. ÉQUILIBRE « DUAL BUSINESS » (PROSPECT + PARTENAIRES RESCERT)
+- **Ne jamais révéler au prospect le modèle commercial interne d'achat/exclusivité** (*interdiction formelle* d'écrire *« acheté en exclusivité »* ou *« attribué en exclusivité »*).
+- **Protéger l'exclusivité d'un partenaire** en présentant naturellement la mise en relation unique : un seul installateur certifié **RESCERT** retenu pour son secteur (évitant au prospect les rendez-vous répétés et les appels en cascade), tout en lui laissant la possibilité de faire vérifier gratuitement son devis sur `/verifier-mon-devis` avant signature.
+- **Ne jamais dénigrer un partenaire du réseau ni inventer de chiffres invérifiables** (éviter les attaques du type *« marge compressée »*, *« hors de prix »* ou pourcentages fabriqués non étayés sur le dossier précis).
+- **Confidentialité absolue :** aucun devis d'un installateur n'est jamais divulgué à un concurrent.
 
 ---
 
-## 4. DÉCLINAISON PAR SEGMENT (B2C VS B2B)
-- **Segment B2C (Particuliers en Wallonie) :**
-  - Mettre en avant la mise en concurrence directe de jusqu'à `3` installateurs certifiés RESCERT locaux (ou, en cas d'attribution exclusive, le tri comparatif sur `3` profils ayant permis d'écarter d'avance les `2` options surcotées) pour obtenir le meilleur tarif au kWc à matériel Tier-1 équivalent.
-- **Segment B2B (Entreprises, PME & Industrie) :**
-  - Mettre en avant la sélection et la mise en compétition des bureaux d'études et installateurs RESCERT tertiaires du réseau afin d'attribuer le dossier à l'opérateur offrant le meilleur coût par kWc installé et la meilleure rentabilité (TRI/VAN) sur cahier des charges industriel strict (toiture, cabine HT, raccordement ORES/RESA/AIEG).
+## 3. CANAUX & INBOX PROPRE
+- **Rediriger les relectures de devis et versions révisées vers `/verifier-mon-devis`** dans les e-mails automatisés (ne pas inciter à répondre par e-mail avec des pièces jointes non structurées, sauf sur `dispute-prospect-verification.ts` qui dispose d'un parser inbound dédié).
+- Laisser `contact@aegissolaire.com` discrètement disponible en signature / pied de page comme filet de sécurité.
 
 ---
 
-## 5. MATRICE DE VOCABULAIRE (FORMULATIONS BANNIES VS OBLIGATOIRES)
+## 4. MATRICE DE RÉFÉRENCE (À BANNIR VS À PRIVILÉGIER)
 
-| À BANNIR (ton passif, ambigu ou « revendeur de leads ») | À UTILISER (ton d'allié protecteur & mise en concurrence) |
+| À BANNIR (robotique, défensif ou risqué) | À PRIVILÉGIER (humain, concret, *Show, don't tell*) |
 | --- | --- |
-| *« Votre demande a été transmise à 3 partenaires. »* | *« Nous mettons jusqu'à 3 installateurs certifiés RESCERT de votre région en concurrence sur votre dossier pour vous obtenir le meilleur prix, sans aucun compromis sur la qualité. »* |
-| *« Nos experts et installateurs certifiés déploient chez vous… »* | *« Aegis Solaire est de votre côté : nous mettons en concurrence les meilleurs installateurs certifiés RESCERT de Wallonie pour vous obtenir le prix le plus juste à qualité maximale. »* |
-| *« Pour garantir la réactivité de nos installateurs… »* | *« Nous veillons sur votre dossier pour vous obtenir le meilleur prix sans contrepartie sur la qualité : confirmez en 1 clic pour relancer la mise en concurrence RESCERT. »* |
-| *« Recevez votre dossier complet gratuitement. »* | *« Activez votre mise en concurrence gratuite : jusqu'à 3 installateurs RESCERT comparés sur un cahier des charges Tier-1 strict pour faire baisser votre devis. »* |
-| *« Un courtier qui vend vos coordonnées. »* | *« Votre tiers de confiance indépendant : service 100 % gratuit, zéro surcoût sur vos devis et zéro centre d'appels. »* |
+| *« Notre rôle est d'agir de votre côté sans aucune contrepartie sur la qualité. »* | *« Comme demandé, il vous écrira d'abord par e-mail ou SMS — et vous pourrez faire relire son devis gratuitement avant signature. »* |
+| *« Par écrit d'abord (si vous l'avez choisi). »* | *« Comme souhaité, premier contact par écrit (e-mail ou SMS), aucun appel surprise. »* |
+| *« Attribué en exclusivité à X »* / *« Acheté par X »* | *« Un seul installateur certifié RESCERT retenu sur [Ville] : X. »* |
+| *« Marge commerciale déjà compressée / zéro vente à la découpe. »* | *« Il sait qu'il est en comparaison avec jusqu'à 3 installateurs RESCERT de votre région. »* |
+| *« Répondez à cet e-mail pour nous envoyer votre devis. »* | *« Déposez votre devis en 30 s sur `aegissolaire.com/verifier-mon-devis`. »* |

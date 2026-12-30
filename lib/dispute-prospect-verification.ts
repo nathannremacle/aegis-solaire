@@ -362,14 +362,8 @@ export function buildDisputeProspectCheckEmail(params: {
     <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.5; color: #142d42;">
       Bonjour ${escapeEmailHtml(firstName)},
     </p>
-    <p style="margin: 0 0 12px 0; font-size: 15px; line-height: 1.5; color: #142d42;">
-      <strong>Aegis Solaire est de votre côté</strong> : nous veillons sur votre demande d&apos;étude photovoltaïque à
-      <strong>${escapeEmailHtml(cityLabel)}</strong> afin que la mise en concurrence entre installateurs certifiés
-      <strong>RESCERT</strong> vous obtienne le meilleur prix, sans aucun compromis sur la qualité du matériel Tier-1.
-    </p>
     <p style="margin: 0 0 14px 0; font-size: 15px; line-height: 1.5; color: #142d42;">
-      Avez-vous bien été contacté par ${escapeEmailHtml(partnerLabel)} ? Cliquez simplement sur votre situation ci-dessous
-      (<strong>service 100 % gratuit et sans engagement</strong>) :
+      Rapide vérification sur votre demande solaire à <strong>${escapeEmailHtml(cityLabel)}</strong> : avez-vous bien été contacté par <strong>${escapeEmailHtml(partnerLabel)}</strong> ? Cliquez simplement sur votre situation :
     </p>
 
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 8px; width: 100%; border-collapse: separate; border-spacing: 0 8px;">
@@ -398,11 +392,10 @@ export function buildDisputeProspectCheckEmail(params: {
     subject,
     preheader: `Suivi qualité Aegis Solaire (${cityLabel}) : avez-vous bien été contacté ?`,
     reference: `Dossier #${leadRefCode}`,
-    context: "Bouclier Prospect · Suivi Qualité",
+    context: "Aegis Solaire · Vérification rapide",
     contextColor: "#1d5d45",
-    headline: "Votre dossier solaire est suivi",
-    subtitle: `${cityLabel} · Service 100 % gratuit & sans engagement`,
-    statusPill: { text: "Réponse en 1 clic", tone: "success" },
+    headline: "Avez-vous bien été contacté ?",
+    subtitle: `${cityLabel} · Réponse en 1 clic`,
     bodyHtml,
     logoHref: baseUrl,
     footerLinks: [
@@ -411,14 +404,12 @@ export function buildDisputeProspectCheckEmail(params: {
     ],
   })
 
-  const text = `AEGIS SOLAIRE — BOUCLIER PROSPECT
+  const text = `AEGIS SOLAIRE — VÉRIFICATION RAPIDE
 Dossier #${leadRefCode} (${cityLabel})
 
 Bonjour ${firstName},
 
-Aegis Solaire est de votre côté : nous veillons sur votre demande d'étude photovoltaïque à ${cityLabel} afin que la mise en concurrence entre installateurs certifiés RESCERT vous obtienne le meilleur prix, sans aucun compromis sur la qualité.
-
-Avez-vous bien été contacté par ${partnerLabel} ?
+Rapide vérification sur votre demande solaire à ${cityLabel} : avez-vous bien été contacté par ${partnerLabel} ?
 Répondez en 1 clic ou en répondant directement à cet e-mail avec le chiffre 1, 2 ou 3 :
 
 1. Oui, j'ai bien été contacté par l'installateur :
@@ -436,6 +427,94 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
 `.trim()
 
   return { subject, text, html, replyTo }
+}
+
+export type AutoDisputeVerificationSkipReason =
+  | "not_unreachable"
+  | "test_partner"
+  | "showcase_lead"
+  | "already_active"
+  | "no_reachable_channel"
+
+/**
+ * Détermine si une contre-vérification prospect (SMS et/ou e-mail) doit être
+ * déclenchée automatiquement à l'ouverture d'un litige partenaire, et sur quels canaux.
+ */
+export function resolveAutoDisputeVerificationChannels(params: {
+  reason: string
+  partnerIsTest?: boolean | null
+  hasActiveProspectCheck?: boolean
+  lead?: {
+    phone?: string | null
+    email?: string | null
+    phone_line_type?: string | null
+    phone_verified?: boolean | null
+    email_verified?: boolean | null
+    email_bounced_at?: string | null
+    qualification_metadata?: {
+      is_showcase?: boolean | null
+      twilioLookup?: {
+        valid?: boolean | null
+        lineType?: string | null
+      } | null
+      verifications?: {
+        twilioLookup?: {
+          valid?: boolean | null
+          lineType?: string | null
+        } | null
+        emailMx?: {
+          valid?: boolean | null
+          isDisposable?: boolean | null
+        } | null
+      } | null
+    } | null
+  } | null
+}): {
+  shouldSend: boolean
+  channels: Array<"sms" | "email">
+  skipReason?: AutoDisputeVerificationSkipReason
+} {
+  if (params.reason !== "unreachable") {
+    return { shouldSend: false, channels: [], skipReason: "not_unreachable" }
+  }
+  if (params.partnerIsTest === true) {
+    return { shouldSend: false, channels: [], skipReason: "test_partner" }
+  }
+  if (params.lead?.qualification_metadata?.is_showcase === true) {
+    return { shouldSend: false, channels: [], skipReason: "showcase_lead" }
+  }
+  if (params.hasActiveProspectCheck === true) {
+    return { shouldSend: false, channels: [], skipReason: "already_active" }
+  }
+
+  const channels: Array<"sms" | "email"> = []
+  const lead = params.lead
+  const meta = lead?.qualification_metadata
+  const lookup = meta?.verifications?.twilioLookup ?? meta?.twilioLookup ?? null
+  const emailMx = meta?.verifications?.emailMx ?? null
+
+  const rawPhone = typeof lead?.phone === "string" ? lead.phone.trim() : ""
+  const lineType = String(lead?.phone_line_type || lookup?.lineType || "")
+    .trim()
+    .toLowerCase()
+  const isLandline = lineType === "landline" || lineType === "fixed"
+  const phoneLookupInvalid = lookup?.valid === false
+  if (rawPhone && !phoneLookupInvalid && !isLandline) {
+    channels.push("sms")
+  }
+
+  const rawEmail = typeof lead?.email === "string" ? lead.email.trim() : ""
+  const hasBounced = Boolean(lead?.email_bounced_at)
+  const emailInvalid = emailMx?.valid === false || emailMx?.isDisposable === true
+  if (rawEmail && rawEmail.includes("@") && !hasBounced && !emailInvalid) {
+    channels.push("email")
+  }
+
+  if (channels.length === 0) {
+    return { shouldSend: false, channels: [], skipReason: "no_reachable_channel" }
+  }
+
+  return { shouldSend: true, channels }
 }
 
 export async function sendDisputeProspectVerification(params: {

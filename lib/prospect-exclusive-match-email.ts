@@ -209,41 +209,31 @@ export function buildProspectExclusiveMatchEmail(
   const mailtoHref = `mailto:contact@aegissolaire.com?subject=${mailtoSubject}`
 
   const subject = isSingleVetted
-    ? `Votre partenaire RESCERT unique à ${cityLabel} — ${payload.partnerCompany} (sans engagement)`
-    : `Votre projet solaire à ${cityLabel} — 1 partenaire RESCERT retenu sur 3 (sans engagement)`
-  const preheader = isSingleVetted
-    ? `Conformément à votre choix d'un interlocuteur unique sur ${cityLabel}, notre Cellule Technique a sélectionné ${payload.partnerCompany} (RESCERT) avec barème juste €/kWc.`
-    : `Notre Cellule Technique a analysé 3 solutions locales sur ${cityLabel}, écarté 2 offres moins compétitives et retenu ${payload.partnerCompany} (RESCERT).`
+    ? `Votre installateur RESCERT à ${cityLabel} : ${payload.partnerCompany}`
+    : `Votre installateur RESCERT retenu à ${cityLabel} : ${payload.partnerCompany}`
+  const preheader = `${payload.partnerCompany} (RESCERT) est le seul partenaire retenu pour votre dossier à ${cityLabel} — contact serein et relecture gratuite du devis.`
 
   const introParagraphHtml = isSingleVetted
-    ? `Suite à votre demande sur <strong>${escapedCity}</strong> et conformément à votre choix d&apos;un <strong>interlocuteur unique</strong> (sans démarchage multiple), notre Cellule Technique a sélectionné l&apos;installateur certifié <strong>RESCERT</strong> le plus adapté et le plus compétitif de votre secteur pour étudier votre habitation.`
-    : `Suite à votre demande sur <strong>${escapedCity}</strong>, notre Cellule Technique a <strong>analysé et trié manuellement <span class="tabular" style="font-variant-numeric: tabular-nums;">3</span> solutions d'installateurs certifiés RESCERT</strong> de votre secteur afin de ne retenir que la plus avantageuse pour votre habitation.`
+    ? `Pour votre projet à <strong>${escapedCity}</strong>, un seul installateur certifié <strong>RESCERT</strong> a été retenu pour vous contacter : <strong>${escapedPartner}</strong>. Vous évitez les appels en cascade tout en gardant la possibilité de faire vérifier son devis gratuitement avant signature.`
+    : `Parmi les installateurs certifiés <strong>RESCERT</strong> de votre secteur à <strong>${escapedCity}</strong>, un seul partenaire a été retenu pour votre dossier : <strong>${escapedPartner}</strong>. Vous n&apos;avez ainsi qu&apos;un seul interlocuteur à recevoir — pas de rendez-vous répétés ni de démarchage multiple.`
 
   const selectionCalloutHtml = isSingleVetted
     ? `
-          <p style="margin: 0 0 8px 0; font-size: 13px; font-weight: bold; color: #1D5D45; line-height: 1.35;">
-            Pourquoi un seul interlocuteur reste au meilleur prix
-          </p>
-          <p style="margin: 0 0 8px 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-            &bull; <strong>Zéro démarchage multiple, qualité vérifiée :</strong> comme souhaité, un seul installateur certifié <strong>RESCERT</strong> reçoit votre dossier &mdash; vous évitez les appels en cascade tout en bénéficiant d&apos;une sélection rigoureuse (matériel <strong>Tier-1</strong>, conformité <strong>RGIE</strong>, assurance décennale et santé BCE contrôlées).
+          <p style="margin: 0 0 6px 0; font-size: 13px; font-weight: bold; color: #1D5D45; line-height: 1.35;">
+            Un seul interlocuteur, un devis vérifiable avant signature
           </p>
           <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-            &bull; <strong>Tarif encadré par notre barème <span class="tabular" style="font-variant-numeric: tabular-nums;">2026</span> &mdash; ${escapedPartner} :</strong> même sans mise en concurrence directe, <strong>${escapedPartner}</strong> sait que notre Cellule Technique vérifie gratuitement son devis au &euro;/kWc face au barème du marché belge avant toute signature.
+            <strong>${escapedPartner}</strong> respecte nos critères techniques (agrément <strong>RESCERT</strong>, matériel <strong>Tier-1</strong>, conformité <strong>RGIE</strong> et BCE vérifiés). Et dès que vous recevez son devis, déposez-le sur <strong>/verifier-mon-devis</strong> : nous le comparons gratuitement au barème belge <span class="tabular" style="font-variant-numeric: tabular-nums;">2026</span> (<span class="tabular" style="font-variant-numeric: tabular-nums;">1&nbsp;150&nbsp;&ndash;&nbsp;1&nbsp;350&nbsp;&euro;</span>&nbsp;HTVA/kWc hors batterie).
           </p>`
     : `
-          <p style="margin: 0 0 8px 0; font-size: 13px; font-weight: bold; color: #1D5D45; line-height: 1.35;">
-            Résultat de notre tri comparatif (<span class="tabular" style="font-variant-numeric: tabular-nums;">3</span> options étudiées &rarr; <span class="tabular" style="font-variant-numeric: tabular-nums;">1</span> retenue)
-          </p>
-          <p style="margin: 0 0 8px 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-            &bull; <strong><span class="tabular" style="font-variant-numeric: tabular-nums;">2</span> propositions écartées d'avance pour vous protéger :</strong> nos analystes ont volontairement écarté deux sociétés de la zone dont les conditions n'étaient pas à la hauteur (tarifs <strong class="tabular" style="font-variant-numeric: tabular-nums;">25 à 35&nbsp;% plus chers</strong> à puissance égale, garanties plus faibles ou délais trop longs). Plutôt que de vous faire perdre du temps avec <span class="tabular" style="font-variant-numeric: tabular-nums;">2</span> rendez-vous inutiles et hors de prix, nous les avons bloquées avant même qu'elles ne vous contactent.
+          <p style="margin: 0 0 6px 0; font-size: 13px; font-weight: bold; color: #1D5D45; line-height: 1.35;">
+            Pourquoi un seul partenaire retenu
           </p>
           <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-            &bull; <strong><span class="tabular" style="font-variant-numeric: tabular-nums;">1</span> seul partenaire retenu sur le volet — ${escapedPartner} :</strong> parmi les <span class="tabular" style="font-variant-numeric: tabular-nums;">3</span> profils comparés sur <strong>${escapedCity}</strong>, c'est l'installateur certifié <strong>RESCERT</strong> qui présente aujourd'hui le <strong>meilleur équilibre prix / qualité matériel / sérieux technique</strong> que nous connaissons dans votre région.
+            Plutôt que de transmettre vos coordonnées à trois sociétés différentes, nous avons sélectionné <strong>${escapedPartner}</strong> sur nos critères <strong>RESCERT / Tier-1 / RGIE / BCE</strong>. Une fois son devis reçu, vous pouvez le faire relire gratuitement sur <strong>/verifier-mon-devis</strong> face aux repères belges <span class="tabular" style="font-variant-numeric: tabular-nums;">2026</span> (<span class="tabular" style="font-variant-numeric: tabular-nums;">1&nbsp;150&nbsp;&ndash;&nbsp;1&nbsp;350&nbsp;&euro;</span>&nbsp;HTVA/kWc hors batterie).
           </p>`
 
-  const selectionSpecValue = isSingleVetted
-    ? `1 partenaire unique sélectionné à ${cityLabel} (selon votre choix)`
-    : `1 retenu sur 3 analysés à ${cityLabel} (2 offres écartées)`
+  const selectionSpecValue = `1 seul partenaire RESCERT retenu à ${cityLabel}`
 
   const step1Html = isSingleVetted
     ? `<strong>${escapedPartner}</strong> dispose déjà de votre dossier (<span class="tabular" style="font-variant-numeric: tabular-nums;">${escapeEmailHtml(kwcLabel)}</span>) et prendra contact avec vous ${contactPref.stepClauseHtml}. Conformément à votre choix, aucun autre installateur ne vous contactera.`
@@ -268,19 +258,12 @@ export function buildProspectExclusiveMatchEmail(
     </table>
 
     ${renderFiguresBox(
-      isSingleVetted
-        ? {
-            label: "Format choisi",
-            value: "1 interlocuteur unique",
-            sublabel: "Zéro démarchage multiple",
-            width: "50%",
-          }
-        : {
-            label: "Tri comparatif effectué",
-            value: "1 retenu sur 3",
-            sublabel: "2 options surcotées écartées",
-            width: "50%",
-          },
+      {
+        label: "Interlocuteur retenu",
+        value: "1 partenaire unique",
+        sublabel: "Pas de démarchage en cascade",
+        width: "50%",
+      },
       {
         label: "Pré-dimensionnement",
         value: kwcLabel,
@@ -289,33 +272,10 @@ export function buildProspectExclusiveMatchEmail(
       }
     )}
 
-    <!-- Bloc transparence & garanties -->
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 14px; width: 100%; background-color: #F6F8FA; border: 1px solid #DCE5EB; border-radius: 8px; border-collapse: separate; border-spacing: 0;">
-      <tr>
-        <td style="padding: 14px 16px;">
-          <p style="margin: 0 0 8px 0; font-size: 13px; font-weight: bold; color: #142D42; line-height: 1.35;">
-            Vos garanties Aegis Solaire (sans engagement)
-          </p>
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width: 100%; border-collapse: collapse;">
-            <tr>
-              <td style="padding: 3px 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-                &bull; <strong>Transparence sur notre rémunération :</strong> ce service de sélection est sans frais pour vous. Aegis Solaire est rémunéré uniquement par les installateurs agréés du réseau pour la mise en relation qualifiée — <strong>jamais par vous</strong>, et sans aucun surcoût ajouté à votre devis.
-              </td>
-            </tr>
-            <tr>
-              <td style="padding: 3px 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-                &bull; <strong>Confidentialité stricte &amp; zéro démarchage :</strong> vos coordonnées ne sont <strong>jamais revendues</strong> ni partagées à des centres d'appels. Seul <strong>${escapedPartner}</strong> dispose de votre dossier.
-              </td>
-            </tr>
-            <tr>
-              <td style="padding: 3px 0 0 0; font-size: 14px; line-height: 1.5; color: #142D42;">
-                &bull; <strong>Entreprise contrôlée en Belgique :</strong> agrément <strong>RESCERT Photovoltaïque</strong>, numéro BCE, assurance décennale et conformité <strong>RGIE / GRD</strong> vérifiés. L'étude technique et le devis sont sans engagement.
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
+    <!-- Bloc transparence sobre -->
+    <p style="margin: 14px 0 0 0; font-size: 13px; line-height: 1.5; color: #4D6374;">
+      Service gratuit pour vous (financé par les installateurs du réseau, sans frais ajoutés à votre devis) et sans engagement. Seul <strong>${escapedPartner}</strong> dispose de votre dossier.
+    </p>
 
     <!-- Section 1 : Fiche partenaire et préférences -->
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 22px; width: 100%; border-collapse: collapse;">
@@ -410,20 +370,12 @@ export function buildProspectExclusiveMatchEmail(
     subject,
     preheader,
     reference: leadRefCode ? `Dossier #${leadRefCode}` : `Suivi · ${cityLabel}`,
-    context: isSingleVetted
-      ? "Interlocuteur unique sélectionné · Label RESCERT"
-      : "Tri comparatif terminé · Label RESCERT",
+    context: "Aegis Solaire · Sélection RESCERT",
     contextColor: "#1D5D45",
-    headline: isSingleVetted
-      ? "1 partenaire RESCERT sélectionné pour vous"
-      : "1 partenaire RESCERT retenu sur 3",
-    subtitle: isSingleVetted
-      ? `Selon votre choix d'un devis unique · Sélection : ${payload.partnerCompany}`
-      : `2 propositions moins compétitives écartées pour vous · Sélection : ${payload.partnerCompany}`,
+    headline: `Votre interlocuteur : ${payload.partnerCompany}`,
+    subtitle: `1 seul partenaire RESCERT retenu à ${cityLabel}`,
     statusPill: {
-      text: isSingleVetted
-        ? "Interlocuteur unique · Étude sans frais et sans engagement"
-        : "Tri effectué · Étude sans frais et sans engagement",
+      text: "Étude gratuite et sans engagement",
       tone: "success",
     },
     bodyHtml,
@@ -440,52 +392,31 @@ export function buildProspectExclusiveMatchEmail(
   const text = [
     `Bonjour ${rawName},`,
     "",
-    ...(isSingleVetted
-      ? [
-          `Suite à votre demande sur ${cityLabel} et conformément à votre choix d'un interlocuteur unique (sans démarchage multiple), notre Cellule Technique a sélectionné l'installateur certifié RESCERT le plus adapté et le plus compétitif de votre secteur pour étudier votre habitation.`,
-          "",
-          "POURQUOI UN SEUL INTERLOCUTEUR RESTE AU MEILLEUR PRIX :",
-          "- Zéro démarchage multiple, qualité vérifiée : comme souhaité, un seul installateur certifié RESCERT reçoit votre dossier (matériel Tier-1, conformité RGIE, assurance décennale et santé BCE contrôlées).",
-          `- Tarif encadré par notre barème 2026 — ${payload.partnerCompany}${partnerCitySuffix} : même sans mise en concurrence directe, notre Cellule Technique vérifie gratuitement son devis au €/kWc face au barème du marché belge avant toute signature.`,
-        ]
-      : [
-          `Suite à votre demande sur ${cityLabel}, notre Cellule Technique a analysé et trié manuellement 3 solutions d'installateurs certifiés RESCERT de votre secteur afin de ne retenir que la plus avantageuse pour votre habitation.`,
-          "",
-          "RÉSULTAT DE NOTRE TRI COMPARATIF (3 OPTIONS ÉTUDIÉES -> 1 RETENUE) :",
-          "- 2 propositions écartées d'avance pour vous protéger : nos analystes ont volontairement écarté deux sociétés de la zone dont les conditions n'étaient pas à la hauteur (tarifs 25 à 35 % plus chers à puissance égale, garanties plus faibles ou délais trop longs), afin de vous éviter 2 rendez-vous inutiles et hors de prix.",
-          `- 1 seul partenaire retenu sur le volet : ${payload.partnerCompany}${partnerCitySuffix} — l'installateur certifié RESCERT qui présente aujourd'hui le meilleur équilibre prix / qualité matériel / sérieux technique que nous connaissons sur ${cityLabel}.`,
-        ]),
+    `Pour votre projet à ${cityLabel}, un seul installateur certifié RESCERT a été retenu pour vous contacter : ${payload.partnerCompany}${partnerCitySuffix}. Vous évitez les rendez-vous répétés et les appels en cascade.`,
     "",
-    "VOS GARANTIES AEGIS SOLAIRE (SANS ENGAGEMENT) :",
-    "- Transparence sur notre rémunération : ce service de sélection est sans frais pour vous. Aegis Solaire est rémunéré uniquement par les installateurs agréés du réseau pour la mise en relation qualifiée — jamais par vous, et sans aucun surcoût ajouté à votre devis.",
-    `- Confidentialité stricte & zéro démarchage : vos coordonnées ne sont jamais revendues ni partagées à des centres d'appels. Seul ${payload.partnerCompany} dispose de votre dossier.`,
-    "- Entreprise contrôlée en Belgique : agrément RESCERT Photovoltaïque, BCE, assurance décennale et conformité RGIE / GRD vérifiés. Étude et devis sans engagement.",
+    "REPÈRE & VÉRIFICATION GRATUITE :",
+    `- ${payload.partnerCompany} respecte nos critères techniques (RESCERT, matériel Tier-1, conformité RGIE & BCE vérifiés).`,
+    `- Dès réception de son devis, vous pouvez le déposer en 30 s sur ${verifyQuoteUrl} pour le comparer aux repères belges 2026 (1 150 – 1 350 € HTVA/kWc hors batterie).`,
+    "- Service gratuit pour vous (financé par les installateurs du réseau, sans frais ajoutés à votre devis) et sans engagement.",
     "",
     "RÉCAPITULATIF DE VOTRE DOSSIER :",
     `- Installateur retenu : ${payload.partnerCompany}${partnerCitySuffix}`,
-    `- Sélection technique : ${selectionSpecValue}`,
     `- Agrément : ${cleanRescert ? `Certifié RESCERT PV (${cleanRescert}) · Normes RGIE` : "Certifié RESCERT Photovoltaïque · Normes RGIE"}`,
     `- Zone d'intervention : ${locationDisplay}`,
     `- Pré-dimensionnement : ${kwcDetail}`,
     grdLabel ? `- Gestionnaire de réseau : ${grdLabel}` : "",
     `- Premier contact souhaité : ${contactPref.specLabel}`,
     partnerContact ? `- Coordonnées directes : ${partnerContact}` : "",
-    "- Étude & devis : Sans frais et sans engagement",
     "",
     "COMMENT SE DÉROULE LA SUITE ?",
-    isSingleVetted
-      ? `01. Prise de contact sereine : ${payload.partnerCompany} dispose déjà de votre dossier (${kwcLabel}) et vous contactera ${contactPref.stepClauseText}. Conformément à votre choix, aucun autre installateur ne vous contactera.`
-      : `01. Prise de contact sereine : ${payload.partnerCompany} dispose déjà de votre dossier (${kwcLabel}) et vous contactera ${contactPref.stepClauseText}.`,
-    "02. Étude technique & devis détaillé : vérification de votre toiture et remise d'une offre chiffrée transparente avec matériel et garanties.",
-    "03. Décision sereine à votre rythme : vous examinez l'offre tranquillement chez vous, sans aucune obligation de signer. En cas de question ou de délai de réponse inhabituel, écrivez-nous simplement.",
+    `01. Prise de contact sereine : ${payload.partnerCompany} dispose déjà de votre dossier (${kwcLabel}) et vous contactera ${contactPref.stepClauseText}.`,
+    "02. Étude technique & devis détaillé : vérification de votre toiture et remise d'une offre chiffrée avec matériel et garanties.",
+    `03. Relecture avant signature : déposez le devis sur ${verifyQuoteUrl} si vous souhaitez un regard neutre avant de décider.`,
     "",
-    "Une question sur votre dossier ? Répondez simplement à cet e-mail (contact@aegissolaire.com).",
-    `Contrôle gratuit de votre devis avant acompte : ${verifyQuoteUrl}`,
     `Couper les SMS / Clôturer votre dossier en 1 clic : ${stopSmsUrl}`,
     `Se désinscrire des e-mails : ${stopAllUrl}`,
     "",
-    "La Cellule Technique Aegis Solaire",
-    "contact@aegissolaire.com",
+    "L'équipe Aegis Solaire · contact@aegissolaire.com",
     "Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège, Belgique",
   ]
     .filter(Boolean)

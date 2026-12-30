@@ -55,6 +55,7 @@ export type ProspectConfirmationPayload = {
   province?: string | null
   siteAddress?: string | null
   allocationMode?: string | null
+  contactPreference?: string | null
 }
 
 export function buildProspectConfirmationEmail(payload: ProspectConfirmationPayload): {
@@ -66,6 +67,13 @@ export function buildProspectConfirmationEmail(payload: ProspectConfirmationPayl
   const isSingleVetted = isB2C && payload.allocationMode === "single_vetted"
   const isBrussels = (payload.province || "").toLowerCase().trim() === "bruxelles"
   const rawName = payload.firstName?.trim() || "Bonjour"
+  const isDirectCall = (payload.contactPreference || "").toLowerCase().trim() === "direct_call"
+  const contactLineText = isDirectCall
+    ? "Comme souhaité, ils vous joindront par téléphone en heures ouvrables (9 h – 18 h)."
+    : "Comme demandé, ils vous écriront d'abord par e-mail ou SMS — aucun appel surprise."
+  const contactLineHtml = isDirectCall
+    ? "Comme souhaité, ils vous joindront <strong>par téléphone en heures ouvrables (9&nbsp;h&nbsp;–&nbsp;18&nbsp;h)</strong>."
+    : "Comme demandé, ils vous écriront d'abord <strong>par e-mail ou SMS</strong> — aucun appel surprise."
   const baseUrl = getEmailSiteBaseUrl()
   const verifyQuoteUrl = `${baseUrl}/verifier-mon-devis`
   const stopSmsUrl = buildShortOptoutUrl({
@@ -93,8 +101,8 @@ export function buildProspectConfirmationEmail(payload: ProspectConfirmationPayl
     : "Selon autoconsommation"
 
   const subject = isB2C
-    ? "Votre étude solaire — Mise en concurrence RESCERT activée pour vous obtenir le meilleur prix"
-    : "Votre étude solaire B2B — Sélection du meilleur tarif RESCERT sans compromis qualité"
+    ? `Votre estimation solaire (${economies === "Étude en cours" ? "en cours" : economies}) — confirmez votre e-mail`
+    : "Votre étude solaire B2B — confirmez votre e-mail pour lancer les propositions"
   const verifyUrl = payload.leadId
     ? `${baseUrl}/api/leads/verify-email?id=${encodeURIComponent(payload.leadId)}&token=${encodeURIComponent(
       createProspectEmailVerifyToken(payload.leadId, payload.email)
@@ -107,44 +115,39 @@ export function buildProspectConfirmationEmail(payload: ProspectConfirmationPayl
 
   const text = `Bonjour ${rawName},
 
-Votre dossier est entre de bonnes mains. Chez Aegis Solaire, notre rôle est d'agir de votre côté : nous mettons en concurrence les installateurs certifiés RESCERT de votre région pour vous obtenir le meilleur prix du marché, sans aucune contrepartie sur la qualité de votre future installation.
+Voici la synthèse de votre simulation photovoltaïque.
 
-Synthèse de votre modélisation :
 - Segment : ${isB2C ? "Résidentiel (Particulier)" : "Professionnel & Entreprise (B2B)"}
 - Surface utile estimée : ${surface}
-- Économies annuelles potentielles : ${economies}
-- Retour sur investissement estimé : ${roi}
+- Économies annuelles estimées : ${economies}
+- Amortissement indicatif : ${roi}
 
 ${verifyUrl
-      ? `Confirmez votre adresse e-mail en 1 clic pour lancer vos devis en priorité :\n${verifyUrl}\n\n`
+      ? `Confirmez votre adresse e-mail en 1 clic pour lancer les propositions RESCERT :\n${verifyUrl}\n\n`
       : ""
     }${completeAddressUrl
-      ? `Précisez la rue et le numéro de votre habitation (20 s) pour attacher l'étude satellite de votre toiture et obtenir des devis RESCERT plus précis :\n${completeAddressUrl}\n\n`
+      ? `Précisez la rue et le numéro de votre habitation (20 s) pour rattacher l'étude satellite de votre toiture :\n${completeAddressUrl}\n\n`
       : ""
-    }Prochaines étapes & protection de votre budget :
+    }Comment ça se passe ensuite :
 ${isB2C
       ? isSingleVetted
-        ? "- Sélection comparative RESCERT : votre demande est confiée à 1 seul installateur certifié RESCERT retenu parmi 3 profils comparés (zéro démarchage multiple), avec contrôle technique et barème juste €/kWc à votre disposition."
-        : "- Mise en concurrence directe : jusqu'à 3 installateurs certifiés RESCERT locaux sont mis en compétition sur votre dossier. Sachant qu'ils sont comparés via Aegis Solaire, ils ajustent d'eux-mêmes leur marge commerciale dès le premier devis (en moyenne -18 % constatés en Wallonie)."
-      : "- Sélection comparative RESCERT : votre dossier technique est confié à l'opérateur tertiaire certifié RESCERT le plus compétitif sur votre cahier des charges (toiture, cabine HT, raccordement ORES/RESA) pour maximiser votre rentabilité."
+        ? `- 1 seul installateur certifié RESCERT de votre secteur prépare votre offre. ${contactLineText}`
+        : `- Jusqu'à 3 installateurs certifiés RESCERT de votre région préparent chacun leur proposition sur le même cahier des charges. ${contactLineText}`
+      : `- Des installateurs RESCERT tertiaires étudient votre dossier (toiture, raccordement, rentabilité). ${contactLineText}`
     }
-- Zéro compromis sur la qualité : agrément RESCERT obligatoire, matériel Tier-1, assurance décennale et conformité RGIE / Synergrid C10/11 vérifiés.
-- Protection & liberté : service 100 % gratuit, zéro surcoût ajouté à vos devis et aucune obligation de signer.
-- Contrôle gratuit avant acompte : dès réception d'un devis, notre Cellule Technique le relit gratuitement (${verifyQuoteUrl}) pour valider le prix au kWc et les références Tier-1 / RGIE avant signature.
-${isBrussels ? "- Spécial Bruxelles-Capitale : nous sélectionnons uniquement des installateurs certifiés RESCERT, obligatoires depuis 2026 pour percevoir vos Certificats Verts Brugel.\n" : ""}
-Pourquoi Aegis Solaire vous obtient un meilleur prix à qualité égale ?
-Lorsqu'un installateur répond via Aegis Solaire, il sait qu'il est comparé à armes égales sur un cahier des charges strict. Il ne peut ni rogner sur la qualité, ni gonfler ses prix : c'est vous qui gardez le pouvoir de négociation, en toute sérénité.
-
-Besoin d'une précision ? Répondez directement à cet e-mail ou écrivez à contact@aegissolaire.com.
+- Matériel Tier-1, agrément RESCERT, conformité RGIE / Synergrid C10/11 et assurance décennale vérifiés.
+- Gratuit pour vous, sans engagement.
+- Repère Wallonie 2026 : 1 150 – 1 350 € HTVA/kWc hors batterie (+350 – 550 €/kWh LFP). Dès réception d'un devis, vous pouvez le faire relire gratuitement sur ${verifyQuoteUrl} avant tout acompte.
+${isBrussels ? "- Bruxelles : installateurs RESCERT obligatoires pour vos Certificats Verts Brugel.\n" : ""}
 Couper les SMS / Clôturer mon dossier en 1 clic : ${stopSmsUrl}
 Se désinscrire des e-mails : ${stopEmailUrl}
 
-Conformément au RGPD, vous disposez d'un droit d'accès, d'opposition et de rectification de vos données personnelles (dpo@aegissolaire.com).
+L'équipe Aegis Solaire · contact@aegissolaire.com
 Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège, Belgique`
 
   const bodyHtml = `
-    <p style="margin: 14px 0 0 0; font-size: 15px; line-height: 1.5; color: #142D42;">
-      Bonjour <strong>${escapeEmailHtml(rawName)}</strong>, votre dossier est entre de bonnes mains. Notre rôle chez Aegis Solaire est d'agir <strong>de votre côté</strong> : nous mettons en concurrence les installateurs certifiés <strong>RESCERT</strong> de votre région pour vous obtenir <strong>le meilleur prix du marché, sans aucune contrepartie sur la qualité</strong> de votre future installation.
+    <p style="margin: 14px 0 0 0; font-size: 15px; line-height: 1.55; color: #142D42;">
+      Bonjour <strong>${escapeEmailHtml(rawName)}</strong>, voici la synthèse de votre simulation. ${contactLineHtml}
     </p>
 
     ${renderFiguresBox(
@@ -158,48 +161,19 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
       value: roi,
       sublabel: isB2C
         ? isSingleVetted
-          ? "1 partenaire RESCERT retenu (tri sur 3 profils)"
-          : "3 devis mis en concurrence (-18 % moy.)"
-        : "Sélection au meilleur rapport qualité/prix B2B",
+          ? "1 partenaire RESCERT retenu"
+          : "Jusqu'à 3 devis RESCERT comparés"
+        : "Étude comparative B2B",
     }
   )}
 
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 20px; width: 100%; border-collapse: collapse;">
-      <tr>
-        <td style="padding-top: 16px; border-top: 1px solid #E6EDF1;">
-          <h2 style="margin: 0 0 10px 0; font-size: 18px; line-height: 1.25; font-weight: bold; color: #142D42;">
-            Prochaines étapes &amp; protection de votre budget
-          </h2>
-          ${renderSpecsTable([
-    { label: "Segment", value: isB2C ? "Résidentiel (Particulier)" : "Professionnel (B2B)" },
-    {
-      label: "Mécanisme de prix",
-      value: isB2C
-        ? isSingleVetted
-          ? "1 seul installateur RESCERT retenu après tri comparatif sur 3 profils locaux (zéro démarchage multiple)"
-          : "Jusqu'à 3 installateurs RESCERT mis en concurrence directe (baisse des marges commerciales dès le 1er devis)"
-        : "Sélection comparative parmi nos installateurs RESCERT tertiaires pour retenir l'offre la plus compétitive",
-    },
-    {
-      label: "Exigence qualité verrouillée",
-      value: "Zéro compromis : agrément RESCERT obligatoire, panneaux Tier-1, conformité RGIE & Synergrid C10/11",
-    },
-    {
-      label: "Protection & liberté",
-      value: "100 % gratuit, zéro surcoût sur vos devis et sans aucun engagement de votre part",
-    },
-  ])}
-        </td>
-      </tr>
-    </table>
-
     ${verifyUrl
       ? renderActionBox({
-        kicker: "Priorisation de votre appel d'offres",
-        title: "Confirmez votre e-mail en 1 clic pour lancer vos devis",
+        kicker: "Dernière étape · 1 clic",
+        title: "Confirmez votre adresse pour lancer les devis",
         subtext:
-          "En certifiant votre adresse, vous activez l'envoi prioritaire de vos offres chiffrées. Les installateurs savent que votre dossier est vérifié et qu'ils sont mis en concurrence : ils vous proposent d'emblée leur meilleur tarif.",
-        ctaLabel: "Activer ma mise en concurrence en 1 clic →",
+          "Les installateurs RESCERT de votre région sauront que votre demande est vérifiée et pourront chiffrer votre toiture rapidement.",
+        ctaLabel: "Confirmer mon e-mail →",
         ctaUrl: verifyUrl,
       })
       : ""
@@ -207,57 +181,80 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
 
     ${completeAddressUrl
       ? renderActionBox({
-        kicker: "Optionnel · Étude satellite 3D (20 s)",
-        title: "Précisez l'adresse exacte de votre toiture",
+        kicker: "Optionnel · Étude satellite (20 s)",
+        title: "Ajoutez la rue et le numéro de votre toiture",
         subtext:
-          "Vous n'avez pas encore indiqué votre rue et numéro : ajoutez-les en 20 secondes pour permettre aux installateurs RESCERT d'analyser l'ensoleillement exact de votre toit et affiner leur meilleur tarif.",
-        ctaLabel: "Ajouter mon adresse pour l'étude satellite →",
+          "Permet d'estimer précisément l'ensoleillement de votre toit avant la première visite.",
+        ctaLabel: "Préciser mon adresse →",
         ctaUrl: completeAddressUrl,
       })
       : ""
     }
 
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 20px; width: 100%; border-collapse: collapse;">
+      <tr>
+        <td style="padding-top: 16px; border-top: 1px solid #E6EDF1;">
+          <h2 style="margin: 0 0 10px 0; font-size: 18px; line-height: 1.25; font-weight: bold; color: #142D42;">
+            La suite en bref
+          </h2>
+          ${renderSpecsTable([
+    { label: "Segment", value: isB2C ? "Résidentiel (Particulier)" : "Professionnel (B2B)" },
+    {
+      label: "Sélection",
+      value: isB2C
+        ? isSingleVetted
+          ? "1 installateur RESCERT retenu sur votre secteur (pas d'appels en cascade)"
+          : "Jusqu'à 3 installateurs RESCERT locaux sur le même cahier des charges"
+        : "Installateurs RESCERT tertiaires sur votre cahier des charges B2B",
+    },
+    {
+      label: "Critères vérifiés",
+      value: isBrussels
+        ? "RESCERT (Certificats Verts Brugel), Tier-1, RGIE / Synergrid C10/11 & BCE"
+        : "RESCERT, matériel Tier-1, RGIE / Synergrid C10/11 & BCE",
+    },
+    {
+      label: "Votre préférence",
+      value: isDirectCall ? "Téléphone (9 h – 18 h)" : "Écrit d'abord (e-mail ou SMS)",
+    },
+  ])}
+        </td>
+      </tr>
+    </table>
+
     ${renderCalloutBox({
-      label: isSingleVetted
-        ? "Barème Officiel €/kWc 2026 & Contrôle Gratuit Avant Acompte"
-        : !isB2C
-          ? "Inclus gratuitement : Visa de Conformité Avant Acompte (B2B)"
-          : "Inclus gratuitement : Contrôle Technique de Vos Devis Avant Acompte",
-      value: isSingleVetted
-        ? `Votre étude est confiée à 1 seul installateur RESCERT sélectionné (zéro démarchage multiple). Pour contrôler son offre en toute sérénité : un tarif juste Tier-1 hors batterie se situe entre 1 150 € et 1 350 € HTVA/kWc installé (comptez +350 à +550 €/kWh pour une batterie LFP)${isBrussels ? " et donne droit aux Certificats Verts Brugel grâce à la certification RESCERT obligatoire" : ""}. Transmettez votre devis sur ${verifyQuoteUrl} avant tout acompte pour notre validation gratuite.`
-        : !isB2C
-          ? "Dès que vous retenez une proposition finale, transmettez le bon de commande à notre Cellule Technique (contact@aegissolaire.com) avant versement de l'acompte pour obtenir sous 24 h votre Visa Gratuit de Conformité Cahier des Charges (Tier-1, Synergrid C10/11, DPI 40 % & garanties décennales)."
-          : `Lorsqu'un installateur répond via Aegis Solaire, il sait qu'il est comparé à armes égales sur un cahier des charges strict (RESCERT, Tier-1, RGIE)${isBrussels ? ", condition indispensable en 2026 pour obtenir vos Certificats Verts Brugel à Bruxelles" : ""}. Et avant de verser le moindre acompte, transmettez-nous votre offre sur ${verifyQuoteUrl} pour une vérification gratuite du tarif et du matériel.`,
+      label: isB2C ? "Repère tarifaire Belgique 2026 & relecture gratuite" : "Inclus gratuitement : Visa technique avant acompte (B2B)",
+      value: isB2C
+        ? `Hors batterie, comptez en moyenne 1 150 € à 1 350 € HTVA/kWc installé (+350 à +550 €/kWh LFP). Dès réception d'un devis, vous pouvez le déposer en 30 s sur ${verifyQuoteUrl} pour un regard neutre avant tout acompte.`
+        : `Avant de verser un acompte, vous pouvez déposer votre offre sur ${verifyQuoteUrl} pour une relecture technique gratuite sous 24 h ouvrées (Tier-1, Synergrid C10/11, DPI 40 % & garanties).`,
       tone: "info",
     })}
 
-    <p style="margin: 14px 0 0 0; font-size: 14px; line-height: 1.5; color: #4D6374;">
-      Une question ou une précision à apporter ? Répondez directement à cet e-mail ou écrivez à <a href="mailto:contact@aegissolaire.com" style="color: #194767; text-decoration: underline;">contact@aegissolaire.com</a> : notre équipe veille sur votre dossier. ·
-      <a href="${escapeEmailHtml(stopSmsUrl)}" style="color: #194767; text-decoration: underline;">Couper les SMS / Clôturer mon dossier</a>
+    <p style="margin: 14px 0 0 0; font-size: 13px; line-height: 1.5; color: #4D6374;">
+      Vous pouvez modifier vos préférences ou clôturer votre demande à tout moment :
+      <a href="${escapeEmailHtml(stopSmsUrl)}" style="color: #194767; text-decoration: underline;">Couper les SMS / Clôturer mon dossier</a>.
     </p>
   `
 
   const html = renderInstallerEmailShell({
     subject,
     preheader: isB2C
-      ? `Aegis Solaire met en concurrence les installateurs RESCERT de votre région pour vous obtenir le meilleur prix, sans compromis qualité · Économies estimées : ${economies}.`
-      : `Aegis Solaire sélectionne le meilleur tarif RESCERT B2B sans compromis sur la qualité · Économies estimées : ${economies}.`,
+      ? `Synthèse de votre estimation (${economies}) — confirmez votre e-mail en 1 clic pour lancer vos devis RESCERT.`
+      : `Synthèse de votre estimation B2B (${economies}) — confirmez votre e-mail en 1 clic.`,
     reference: isB2C ? "Résidentiel" : "B2B Expert",
-    context: "Dossier pris en charge · Tiers de confiance de votre côté",
-    headline: "Votre estimation solaire & mise en concurrence",
+    context: "Aegis Solaire · Wallonie & Bruxelles",
+    headline: "Votre estimation solaire est prête",
     subtitle: isB2C
       ? `Étude résidentielle · ${isBrussels ? "Bruxelles-Capitale (Brugel)" : "Wallonie"}`
       : "Étude professionnelle B2B · Wallonie & Bruxelles",
     statusPill: {
-      text: isB2C
-        ? "Mise en concurrence RESCERT activée · Zéro compromis qualité"
-        : "Sélection comparative RESCERT activée · Cahier des charges Tier-1",
+      text: "100 % gratuit · Sans engagement",
       tone: "success",
     },
     bodyHtml,
     logoHref: baseUrl,
     footerLinks: [
-      { label: "Contrôler un devis", href: verifyQuoteUrl },
+      { label: "Vérifier un devis", href: verifyQuoteUrl },
       { label: "Couper les SMS / Clôturer", href: stopSmsUrl },
       { label: "Se désinscrire", href: stopEmailUrl },
     ],

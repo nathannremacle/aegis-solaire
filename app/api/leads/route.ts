@@ -778,6 +778,7 @@ export async function POST(request: NextRequest) {
           province: canonicalProvince,
           siteAddress: canonicalAddressText,
           allocationMode: resolvedAllocationMode,
+          contactPreference: data.contactPreference === "direct_call" ? "direct_call" : "written_first",
         })
           .then(async (res) => {
             if (res.success && res.emailId) {
