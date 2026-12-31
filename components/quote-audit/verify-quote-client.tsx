@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { Button } from "@/components/ui/button"
@@ -63,6 +63,28 @@ export function VerifyQuoteClient() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submittedId, setSubmittedId] = useState<string | null>(null)
+  const [utmParams, setUtmParams] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search)
+      const captured: Record<string, string> = {}
+      for (const key of [
+        "utm_source",
+        "utm_medium",
+        "utm_campaign",
+        "utm_content",
+        "utm_term",
+        "fbclid",
+      ]) {
+        const val = sp.get(key)?.trim()
+        if (val) captured[key] = val.slice(0, 120)
+      }
+      setUtmParams(captured)
+    } catch {
+      // ignore
+    }
+  }, [])
 
   const acceptFile = (nextFile: File | null) => {
     if (!nextFile) return
@@ -103,6 +125,9 @@ export function VerifyQuoteClient() {
       fd.append("contactPreference", "written_first")
       fd.append("wantsCounterOffer", String(wantsCounterOffer))
       fd.append("fax_number", faxNumber)
+      for (const [key, val] of Object.entries(utmParams)) {
+        if (val) fd.append(key, val)
+      }
 
       const res = await fetch("/api/quote-audits", {
         method: "POST",

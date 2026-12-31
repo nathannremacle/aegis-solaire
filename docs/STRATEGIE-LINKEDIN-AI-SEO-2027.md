@@ -39,7 +39,7 @@ Cette stratégie adapte la mécanique d'indexation rapide de LinkedIn (DA 99) **
   > Guides techniques & simulateurs : https://www.aegissolaire.com/guides  
   > Contact officiel : contact@aegissolaire.com
 - **Site web officiel** : `https://www.aegissolaire.com`
-- **Bouton d'action personnalisé** : *« En savoir plus »* ou *« Visiter le site web »* → `https://www.aegissolaire.com/verifier-mon-devis?utm_source=linkedin&utm_medium=company_cta&utm_campaign=profil_2027`
+- **Bouton d'action personnalisé** : *« Visiter le site web »* → `https://www.aegissolaire.com/?utm_source=linkedin&utm_medium=company_cta&utm_campaign=profil_2027` *(la page d'accueil `/` cible le cœur d'audience B2B LinkedIn, route les particuliers vers `/particuliers` et évite la friction à froid d'un upload de devis — `/verifier-mon-devis` reste la cible des articles Pulse et posts dédiés « prix / vérifier un devis »)*.
 - **Spécialités** : `Panneaux solaires Wallonie`, `Panneaux solaires Bruxelles`, `RESCERT Photovoltaïque`, `Vérification devis solaire`, `Photovoltaïque B2B`, `DPI 40 %`, `Certificats Verts CWaPE`, `Batterie domestique LFP`, `Ombrières solaires`, `Corporate PPA`.
 - **Langue & visibilité** : vérifier que tous les articles Pulse et posts sont **publics** (non restreints aux abonnés).
 - **Cohérence entité (`sameAs`)** : déjà reliée dans `components/StructuredData.tsx`, `components/footer.tsx` et `public/llms.txt` → déployer ces changements en production pour fermer la boucle bidirectionnelle (`site ↔ LinkedIn`).

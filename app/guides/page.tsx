@@ -33,6 +33,13 @@ export const metadata: Metadata = {
       },
     ],
   },
+  twitter: {
+    card: "summary_large_image",
+    title: "Guides photovoltaïques Belgique 2026 | Aegis Solaire",
+    description:
+      "Repères chiffrés et réglementaires belges pour réussir un projet photovoltaïque résidentiel ou B2B sans mauvaise surprise.",
+    images: ["/og/featured_01_comparer_1200x627.png"],
+  },
 }
 
 export default function GuidesIndexPage() {

@@ -43,6 +43,20 @@ export async function POST(request: NextRequest) {
       formData.get("contactPreference") === "direct_call" ? "direct_call" : "written_first"
     const wantsCounterOffer = formData.get("wantsCounterOffer") === "true"
 
+    const readUtm = (key: string): string | null => {
+      const v = String(formData.get(key) || "").trim()
+      return v ? v.slice(0, 120) : null
+    }
+    const utmSource = readUtm("utm_source")
+    const utmMedium = readUtm("utm_medium")
+    const utmCampaign = readUtm("utm_campaign")
+    const utmContent = readUtm("utm_content")
+    const utmTerm = readUtm("utm_term")
+    const fbclid = readUtm("fbclid")
+    const hasAttribution = Boolean(
+      utmSource || utmMedium || utmCampaign || utmContent || utmTerm || fbclid
+    )
+
     if (!file || typeof file.arrayBuffer !== "function") {
       return NextResponse.json({ error: "Veuillez joindre votre devis (PDF ou photo)." }, { status: 400 })
     }
@@ -150,6 +164,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Erreur lors de l'enregistrement de votre audit." }, { status: 500 })
     }
 
+    // Persistance attribution UTM (non bloquante si la migration colonnes n'est pas encore jouée)
+    if (hasAttribution) {
+      try {
+        const { error: utmErr } = await supabase
+          .from("quote_audits")
+          .update({
+            utm_source: utmSource,
+            utm_medium: utmMedium,
+            utm_campaign: utmCampaign,
+            utm_content: utmContent,
+            utm_term: utmTerm,
+            fbclid,
+          })
+          .eq("id", auditRow.id)
+        if (utmErr && utmErr.code !== "42703") {
+          console.error("[Quote Audit] UTM update error:", utmErr)
+        }
+      } catch {
+        // non-blocking (migration optionnelle)
+      }
+    }
+
     // Journal d'audit + invalidation immédiate des badges Cockpit admin
     try {
       await supabase.from("audit_log").insert({
@@ -166,6 +202,16 @@ export async function POST(request: NextRequest) {
           wants_counter_offer: wantsCounterOffer,
           matched_lead_id: matchedLead?.id || null,
           matched_lead_buyers: matchedLead?.buyers || [],
+          ...(hasAttribution
+            ? {
+                utm_source: utmSource,
+                utm_medium: utmMedium,
+                utm_campaign: utmCampaign,
+                utm_content: utmContent,
+                utm_term: utmTerm,
+                fbclid,
+              }
+            : {}),
         },
         created_at: new Date().toISOString(),
       })
@@ -185,12 +231,15 @@ export async function POST(request: NextRequest) {
         const matchWarning = matchedLead
           ? `\n\nATTENTION DOUBLON / LEAD EXISTANT :\nLead ID : ${matchedLead.id} (statut marketplace : ${matchedLead.marketplace_status})\nPartenaires ayant déjà acheté ce lead : ${matchedLead.buyers.length > 0 ? matchedLead.buyers.join(", ") : "Aucun"}\nVérifier avant toute republication !`
           : ""
+        const attributionLine = hasAttribution
+          ? `\nOrigine UTM: ${[utmSource, utmMedium, utmCampaign, utmContent, utmTerm].filter(Boolean).join(" / ")}${fbclid ? ` (fbclid)` : ""}`
+          : ""
         const resend = new Resend(process.env.RESEND_API_KEY)
         await resend.emails.send({
           from: process.env.RESEND_FROM_EMAIL || "contact@aegissolaire.com",
           to: "contact@aegissolaire.com",
           subject: `[Contre-Expertise Devis] Nouveau devis ${segment} à contrôler (${postalCode})${matchedLead ? " [Lead existant]" : ""}`,
-          text: `Nouveau devis déposé sur /verifier-mon-devis\nID: ${auditRow.id}\nSegment: ${segment}\nCP: ${postalCode} (${province})\nEmail: ${email}\nTel: ${phoneResolved.e164}\nFichier: ${cleanName}\nContre-offre demandée d'emblée: ${wantsCounterOffer ? "Oui" : "Après rapport"}${matchWarning}\n\nTraiter dans l'admin : ${adminUrl}`,
+          text: `Nouveau devis déposé sur /verifier-mon-devis\nID: ${auditRow.id}\nSegment: ${segment}\nCP: ${postalCode} (${province})\nEmail: ${email}\nTel: ${phoneResolved.e164}\nFichier: ${cleanName}\nContre-offre demandée d'emblée: ${wantsCounterOffer ? "Oui" : "Après rapport"}${attributionLine}${matchWarning}\n\nTraiter dans l'admin : ${adminUrl}`,
         })
       } catch {
         // non-blocking

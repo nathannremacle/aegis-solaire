@@ -50,6 +50,12 @@ export async function generateMetadata({
         },
       ],
     },
+    twitter: {
+      card: "summary_large_image",
+      title: guide.metaTitle,
+      description: guide.metaDescription,
+      images: ["/og/featured_01_comparer_1200x627.png"],
+    },
   }
 }
 
