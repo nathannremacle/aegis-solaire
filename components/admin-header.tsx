@@ -16,6 +16,7 @@ export function AdminHeader({
   needsReview,
   pendingCreditOrders,
   pendingDisputes = 0,
+  pendingQuoteAudits = 0,
 }: {
   adminProfile?: AdminProfile
   pendingApplications: number
@@ -23,6 +24,7 @@ export function AdminHeader({
   needsReview: number
   pendingCreditOrders: number
   pendingDisputes?: number
+  pendingQuoteAudits?: number
 }) {
   const { badges } = useAdminBadges()
 
@@ -31,9 +33,16 @@ export function AdminHeader({
   const livePendingApplications = badges?.pending_installer_apps ?? pendingApplications
   const livePendingMedia = badges?.pending_media_apps ?? pendingMedia
   const livePendingCreditOrders = badges?.pending_credit_orders ?? pendingCreditOrders
+  const livePendingQuoteAudits = badges?.pending_quote_audits ?? pendingQuoteAudits
 
   const [mobileOpen, setMobileOpen] = React.useState(false)
-  const totalSlaAlerts = (livePendingCreditOrders > 0 ? 1 : 0) + (liveNeedsReview > 0 ? 1 : 0) + (livePendingDisputes > 0 ? 1 : 0)
+  const totalSlaCount =
+    liveNeedsReview + livePendingCreditOrders + livePendingDisputes + livePendingQuoteAudits
+  const totalSlaAlerts =
+    (livePendingCreditOrders > 0 ? 1 : 0) +
+    (liveNeedsReview > 0 ? 1 : 0) +
+    (livePendingDisputes > 0 ? 1 : 0) +
+    (livePendingQuoteAudits > 0 ? 1 : 0)
 
   // Current formatted date in French (Wallonie/Belgique)
   const todayStr = new Intl.DateTimeFormat("fr-BE", {
@@ -64,6 +73,7 @@ export function AdminHeader({
                 needsReview={needsReview}
                 pendingCreditOrders={pendingCreditOrders}
                 pendingDisputes={pendingDisputes}
+                pendingQuoteAudits={pendingQuoteAudits}
                 onNavigate={() => setMobileOpen(false)}
               />
             </SheetContent>
@@ -82,11 +92,11 @@ export function AdminHeader({
         {totalSlaAlerts > 0 && (
           <a
             href="/admin/dashboard"
-            title={`${liveNeedsReview + livePendingCreditOrders + livePendingDisputes} actions soumises au SLA 24h : ${liveNeedsReview} lead(s) à trier, ${livePendingCreditOrders} commande(s) en attente, ${livePendingDisputes} litige(s)`}
+            title={`${totalSlaCount} actions soumises au SLA 24h : ${liveNeedsReview} lead(s) à trier, ${livePendingCreditOrders} commande(s) en attente, ${livePendingDisputes} litige(s), ${livePendingQuoteAudits} audit(s) devis`}
             className="inline-flex items-center gap-1.5 rounded-sm bg-destructive/10 border border-destructive/25 px-2 py-0.5 text-xs font-mono font-medium text-destructive hover:bg-destructive/20 transition-colors cursor-pointer"
           >
             <AlertTriangle className="h-3 w-3 shrink-0" />
-            <span className="font-mono tabular-nums">{liveNeedsReview + livePendingCreditOrders + livePendingDisputes} urgences SLA</span>
+            <span className="font-mono tabular-nums">{totalSlaCount} urgences SLA</span>
           </a>
         )}
 

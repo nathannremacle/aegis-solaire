@@ -218,3 +218,130 @@ test("isStrictStopKeyword vs isInboundSmsStopKeyword : NON n'est pas traité com
   assert.equal(twilioInbound.isStrictStopKeyword("STOP"), true)
   assert.equal(twilioInbound.isStrictStopKeyword("ARRET"), true)
 })
+
+test("resolveAutoDisputeVerificationChannels : applique les garde-fous par motif, test, doublon et validité canal", () => {
+  const plain = (v) => JSON.parse(JSON.stringify(v))
+
+  assert.deepEqual(
+    plain(
+      verification.resolveAutoDisputeVerificationChannels({
+        reason: "wrong_number",
+        lead: { phone: "+32470123456", email: "test@example.com" },
+      })
+    ),
+    { shouldSend: false, channels: [], skipReason: "not_unreachable" }
+  )
+
+  assert.deepEqual(
+    plain(
+      verification.resolveAutoDisputeVerificationChannels({
+        reason: "unreachable",
+        partnerIsTest: true,
+        lead: { phone: "+32470123456", email: "test@example.com" },
+      })
+    ),
+    { shouldSend: false, channels: [], skipReason: "test_partner" }
+  )
+
+  assert.deepEqual(
+    plain(
+      verification.resolveAutoDisputeVerificationChannels({
+        reason: "unreachable",
+        lead: {
+          phone: "+32470123456",
+          email: "test@example.com",
+          qualification_metadata: { is_showcase: true },
+        },
+      })
+    ),
+    { shouldSend: false, channels: [], skipReason: "showcase_lead" }
+  )
+
+  assert.deepEqual(
+    plain(
+      verification.resolveAutoDisputeVerificationChannels({
+        reason: "unreachable",
+        hasActiveProspectCheck: true,
+        lead: { phone: "+32470123456", email: "test@example.com" },
+      })
+    ),
+    { shouldSend: false, channels: [], skipReason: "already_active" }
+  )
+
+  // Mobile valide (même non OTP) + e-mail valide → SMS + E-mail
+  assert.deepEqual(
+    plain(
+      verification.resolveAutoDisputeVerificationChannels({
+        reason: "unreachable",
+        lead: {
+          phone: "+32491029244",
+          phone_verified: false,
+          phone_line_type: "mobile",
+          email: "dominican.caraibes@hotmail.com",
+          email_verified: true,
+          qualification_metadata: {
+            verifications: {
+              twilioLookup: { valid: true, lineType: "mobile" },
+              emailMx: { valid: true, isDisposable: false },
+            },
+          },
+        },
+      })
+    ),
+    { shouldSend: true, channels: ["sms", "email"] }
+  )
+
+  // Ligne fixe + e-mail rebond → aucun canal
+  assert.deepEqual(
+    plain(
+      verification.resolveAutoDisputeVerificationChannels({
+        reason: "unreachable",
+        lead: {
+          phone: "+3221234567",
+          phone_line_type: "landline",
+          email: "bounce@example.com",
+          email_bounced_at: "2026-12-10T10:00:00Z",
+        },
+      })
+    ),
+    { shouldSend: false, channels: [], skipReason: "no_reachable_channel" }
+  )
+
+  // Ligne fixe + e-mail valide → E-mail uniquement
+  assert.deepEqual(
+    plain(
+      verification.resolveAutoDisputeVerificationChannels({
+        reason: "unreachable",
+        lead: {
+          phone: "+3221234567",
+          phone_line_type: "landline",
+          email: "ok@example.com",
+          qualification_metadata: {
+            verifications: { emailMx: { valid: true, isDisposable: false } },
+          },
+        },
+      })
+    ),
+    { shouldSend: true, channels: ["email"] }
+  )
+
+  // Mobile invalide + e-mail jetable → aucun canal
+  assert.deepEqual(
+    plain(
+      verification.resolveAutoDisputeVerificationChannels({
+        reason: "unreachable",
+        lead: {
+          phone: "+32470000000",
+          email: "tmp@mailinator.com",
+          qualification_metadata: {
+            verifications: {
+              twilioLookup: { valid: false, lineType: "mobile" },
+              emailMx: { valid: true, isDisposable: true },
+            },
+          },
+        },
+      })
+    ),
+    { shouldSend: false, channels: [], skipReason: "no_reachable_channel" }
+  )
+})

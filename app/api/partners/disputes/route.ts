@@ -23,6 +23,10 @@ import {
   renderInstallerEmailShell,
   renderSpecsTable,
 } from "@/lib/email-templates/installer-email-layout"
+import {
+  resolveAutoDisputeVerificationChannels,
+  sendDisputeProspectVerification,
+} from "@/lib/dispute-prospect-verification"
 
 export const dynamic = "force-dynamic"
 
@@ -119,11 +123,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Motif de réclamation non reconnu." }, { status: 400 })
   }
 
-  // Vérifier la légitimité de l'achat + métadonnées du lead (contact_preference, vérifications)
+  // Vérifier la légitimité de l'achat + métadonnées du lead (contact_preference, vérifications, canaux)
   const { data: purchase, error: purchaseErr } = await admin
     .from("lead_purchases")
     .select(
-      "id, partner_id, lead_id, purchased_at, credits_spent, leads(contact_preference, phone_verified, email_verified, qualification_metadata)"
+      "id, partner_id, lead_id, purchased_at, credits_spent, partners(is_test), leads(contact_preference, phone, email, phone_verified, phone_line_type, email_verified, email_bounced_at, qualification_metadata)"
     )
     .eq("id", purchaseId)
     .single()
@@ -132,6 +136,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dossier ou achat introuvable." }, { status: 404 })
   }
 
+  const partnerRel = Array.isArray((purchase as any).partners)
+    ? (purchase as any).partners[0]
+    : (purchase as any).partners
   const leadRel = Array.isArray((purchase as any).leads)
     ? (purchase as any).leads[0]
     : (purchase as any).leads
@@ -230,6 +237,68 @@ export async function POST(request: Request) {
     disputes: pDisputes ?? [],
   }).get(partner.id)
 
+  // Déclencher automatiquement la contre-vérification prospect (SMS / e-mail) pour les motifs 'unreachable'
+  let autoProspectCheckStatus = "Non applicable (motif hors injoignable)"
+  let autoProspectCheckDetails: Record<string, unknown> | null = null
+
+  if (reason === "unreachable") {
+    try {
+      const { data: activeCheckRows } = await admin
+        .from("lead_disputes")
+        .select("id")
+        .eq("lead_id", leadId)
+        .neq("id", dispute.id)
+        .in("status", ["pending", "info_requested"])
+        .eq("prospect_check_status", "sent")
+        .limit(1)
+
+      const plan = resolveAutoDisputeVerificationChannels({
+        reason,
+        partnerIsTest: Boolean(partnerRel?.is_test),
+        hasActiveProspectCheck: Boolean(activeCheckRows && activeCheckRows.length > 0),
+        lead: leadRel,
+      })
+
+      if (plan.shouldSend) {
+        const verification = await sendDisputeProspectVerification({
+          disputeId: String(dispute.id),
+          supabase: admin,
+          channels: plan.channels,
+        })
+        autoProspectCheckDetails = {
+          attempted_channels: plan.channels,
+          ok: verification.ok,
+          sent_channels: verification.sentChannels,
+          sms_sid: verification.smsSid ?? null,
+          sms_skipped_reason: verification.smsSkippedReason ?? null,
+          email_sent: verification.emailSent,
+          error: verification.error ?? null,
+        }
+        autoProspectCheckStatus = verification.ok
+          ? `Envoyé automatiquement (${verification.sentChannels.join(" + ")})`
+          : `Échec envoi auto (${verification.error || "aucun canal délivré"})`
+      } else {
+        autoProspectCheckDetails = {
+          skipped: true,
+          skip_reason: plan.skipReason ?? null,
+        }
+        autoProspectCheckStatus =
+          plan.skipReason === "already_active"
+            ? "Déjà actif sur un autre litige ouvert pour ce lead"
+            : plan.skipReason === "no_reachable_channel"
+              ? "Ignoré (aucun canal SMS mobile ou e-mail valide)"
+              : `Ignoré (${plan.skipReason || "garde-fou"})`
+      }
+    } catch (err: any) {
+      console.warn("[disputes:auto-prospect-check] error:", err?.message || err)
+      autoProspectCheckDetails = {
+        ok: false,
+        error: err?.message || "AUTO_CHECK_EXCEPTION",
+      }
+      autoProspectCheckStatus = "Erreur technique lors du déclenchement auto"
+    }
+  }
+
   // Noter dans l'audit log
   try {
     await admin.from("audit_log").insert({
@@ -241,6 +310,7 @@ export async function POST(request: Request) {
         lead_id: leadId,
         reason,
         partner_stats_30d: partnerStats30d ?? null,
+        auto_prospect_check: autoProspectCheckDetails,
       },
     })
   } catch {
@@ -264,7 +334,7 @@ export async function POST(request: Request) {
         ? `⚠️ ALERTE ANTI-ABUS (Art. 5.6 CGV) : ${partnerStats30d.disputes30d}/${partnerStats30d.purchases30d} (${partnerStats30d.disputeRatePct} % > ${DISPUTE_ABUSE_THRESHOLD_PERCENT} % sur 30j)`
         : null
       const subject = `[Aegis Solaire - Litige${partnerStats30d?.exceedsAbuseThreshold ? " · ALERTE >8%" : ""}] Nouvelle réclamation de ${partner.company_name} (Lead #${leadRef})`
-      const text = `Une nouvelle demande de Garantie Lead Conforme a été ouverte :\n\n- Installateur : ${partner.company_name} (${partner.email})\n- Ratio 30j : ${partnerStats30d ? `${partnerStats30d.disputes30d}/${partnerStats30d.purchases30d} (${partnerStats30d.disputeRatePct} %)` : "N/A"}\n- Lead ID : ${leadId}\n- Motif : ${reasonMeta.label}\n- Préférence contact prospect : ${contactPreference === "direct_call" ? "Appel direct" : "Approche écrite d'abord"}\n- Vérifications : Tél ${leadRel?.phone_verified ? "OTP vérifié" : "Non OTP"} · E-mail ${leadRel?.email_verified ? "Confirmé" : "Non confirmé"}\n- Crédits engagés : ${purchase.credits_spent ?? 0}${attemptsSummary ? `\n- Tentatives horodatées : ${attemptsSummary}` : ""}\n- Détails : ${trimmedDetails}\n\nTraiter sous 24h ouvrées dans l'interface d'administration :\n${adminDisputesUrl}`
+      const text = `Une nouvelle demande de Garantie Lead Conforme a été ouverte :\n\n- Installateur : ${partner.company_name} (${partner.email})\n- Ratio 30j : ${partnerStats30d ? `${partnerStats30d.disputes30d}/${partnerStats30d.purchases30d} (${partnerStats30d.disputeRatePct} %)` : "N/A"}\n- Lead ID : ${leadId}\n- Motif : ${reasonMeta.label}\n- Préférence contact prospect : ${contactPreference === "direct_call" ? "Appel direct" : "Approche écrite d'abord"}\n- Vérifications : Tél ${leadRel?.phone_verified ? "OTP vérifié" : "Non OTP"} · E-mail ${leadRel?.email_verified ? "Confirmé" : "Non confirmé"}\n- Contrôle prospect auto : ${autoProspectCheckStatus}\n- Crédits engagés : ${purchase.credits_spent ?? 0}${attemptsSummary ? `\n- Tentatives horodatées : ${attemptsSummary}` : ""}\n- Détails : ${trimmedDetails}\n\nTraiter sous 24h ouvrées dans l'interface d'administration :\n${adminDisputesUrl}`
 
       const bodyHtml = `
         ${
@@ -302,6 +372,7 @@ export async function POST(request: Request) {
                   label: "Certifications lead",
                   value: `Tél ${leadRel?.phone_verified ? "OTP vérifié" : "Non OTP"} · E-mail ${leadRel?.email_verified ? "Confirmé" : "Non confirmé"}`,
                 },
+                { label: "Contrôle prospect auto", value: autoProspectCheckStatus },
                 ...(attemptsSummary
                   ? [{ label: "Tentatives horodatées", value: attemptsSummary }]
                   : []),

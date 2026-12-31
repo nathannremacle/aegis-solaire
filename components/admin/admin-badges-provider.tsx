@@ -9,6 +9,7 @@ export type AdminBadges = {
   pending_review_leads: number
   pending_credit_orders: number
   pending_disputes: number
+  pending_quote_audits: number
 }
 
 const defaultBadges: AdminBadges = {
@@ -17,6 +18,7 @@ const defaultBadges: AdminBadges = {
   pending_review_leads: 0,
   pending_credit_orders: 0,
   pending_disputes: 0,
+  pending_quote_audits: 0,
 }
 
 const AdminBadgesContext = React.createContext<{
@@ -64,6 +66,7 @@ export function AdminBadgesProvider({
           pending_review_leads: Number(data.pending_review_leads ?? 0),
           pending_credit_orders: Number(data.pending_credit_orders ?? 0),
           pending_disputes: Number(data.pending_disputes ?? 0),
+          pending_quote_audits: Number(data.pending_quote_audits ?? 0),
         })
       }
     } catch {

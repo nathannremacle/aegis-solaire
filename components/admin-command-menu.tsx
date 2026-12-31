@@ -194,6 +194,10 @@ export function AdminCommandMenu() {
               <span>Relances Mails & Cascades</span>
               <Kbd className="ml-auto font-mono text-[10px]">G R</Kbd>
             </CommandItem>
+            <CommandItem onSelect={() => runCommand(() => router.push("/admin/devis-audits"))}>
+              <span>Audits Devis</span>
+              <Kbd className="ml-auto font-mono text-[10px]">G A</Kbd>
+            </CommandItem>
             <CommandItem onSelect={() => runCommand(() => router.push("/admin/partners"))}>
               <span>Installateurs & Capacité</span>
               <Kbd className="ml-auto font-mono text-[10px]">G I</Kbd>

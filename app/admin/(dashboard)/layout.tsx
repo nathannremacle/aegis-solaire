@@ -31,6 +31,7 @@ export default async function AdminDashboardLayout({
     pending_review_leads: 0,
     pending_credit_orders: 0,
     pending_disputes: 0,
+    pending_quote_audits: 0,
   }
 
   try {
@@ -42,6 +43,7 @@ export default async function AdminDashboardLayout({
         pending_review_leads: data.badges.pending_review_leads ?? 0,
         pending_credit_orders: data.badges.pending_credit_orders ?? 0,
         pending_disputes: data.badges.pending_disputes ?? 0,
+        pending_quote_audits: data.badges.pending_quote_audits ?? 0,
       }
     }
   } catch (err) {
@@ -54,6 +56,7 @@ export default async function AdminDashboardLayout({
     pending_review_leads: needsReviewCount,
     pending_credit_orders: pendingOrdersCount,
     pending_disputes: pendingDisputesCount,
+    pending_quote_audits: pendingQuoteAuditsCount,
   } = badges
 
   return (
@@ -68,6 +71,7 @@ export default async function AdminDashboardLayout({
             needsReview={needsReviewCount}
             pendingCreditOrders={pendingOrdersCount}
             pendingDisputes={pendingDisputesCount}
+            pendingQuoteAudits={pendingQuoteAuditsCount}
           />
         </aside>
 
@@ -81,6 +85,7 @@ export default async function AdminDashboardLayout({
             needsReview={needsReviewCount}
             pendingCreditOrders={pendingOrdersCount}
             pendingDisputes={pendingDisputesCount}
+            pendingQuoteAudits={pendingQuoteAuditsCount}
           />
 
           {/* Page Content: Full-width for dense operational tables */}

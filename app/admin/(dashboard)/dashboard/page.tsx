@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   SendHorizonal,
   ShoppingCart,
+  FileCheck2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -95,6 +96,12 @@ export default async function AdminDashboardPage() {
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild className="h-8 text-xs gap-1.5 border-border">
+              <Link href="/admin/devis-audits">
+                <FileCheck2 className="h-3.5 w-3.5 text-accent" />
+                <span>Audits Devis</span>
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild className="h-8 text-xs gap-1.5 border-border">
               <Link href="/admin/finance">
                 <Coins className="h-3.5 w-3.5 text-foreground" />
                 <span>Finances &amp; Commandes</span>
@@ -149,6 +156,7 @@ async function AdminDashboardContent() {
         needsReviewLeads={data.lists.needs_review}
         pendingOrders={data.lists.pending_orders}
         pendingDisputes={data.lists.pending_disputes}
+        pendingQuoteAudits={data.lists.pending_quote_audits ?? []}
       />
 
       {/* Grille Bento KPI Financiers, Sell-Through Rate & Commissions */}

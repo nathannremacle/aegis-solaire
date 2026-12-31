@@ -10,6 +10,7 @@ import {
   ExternalLink,
   ScrollText,
   Megaphone,
+  FileCheck2,
   ClipboardCheck,
   Coins,
   ShieldAlert,
@@ -45,6 +46,7 @@ export function AdminNav({
   needsReview = 0,
   pendingCreditOrders = 0,
   pendingDisputes = 0,
+  pendingQuoteAudits = 0,
   onNavigate,
 }: {
   adminProfile?: AdminProfile
@@ -53,6 +55,7 @@ export function AdminNav({
   needsReview?: number
   pendingCreditOrders?: number
   pendingDisputes?: number
+  pendingQuoteAudits?: number
   onNavigate?: () => void
 }) {
   const pathname = usePathname()
@@ -63,6 +66,7 @@ export function AdminNav({
   const livePendingApplications = badges?.pending_installer_apps ?? pendingApplications
   const livePendingMedia = badges?.pending_media_apps ?? pendingMedia
   const livePendingCreditOrders = badges?.pending_credit_orders ?? pendingCreditOrders
+  const livePendingQuoteAudits = badges?.pending_quote_audits ?? pendingQuoteAudits
 
   const navGroups: NavGroup[] = [
     {
@@ -105,7 +109,9 @@ export function AdminNav({
         {
           href: "/admin/devis-audits",
           label: "Audits Devis",
-          icon: ClipboardCheck,
+          icon: FileCheck2,
+          badgeCount: livePendingQuoteAudits,
+          badgeVariant: livePendingQuoteAudits > 0 ? "destructive" : "neutral",
         },
       ],
     },

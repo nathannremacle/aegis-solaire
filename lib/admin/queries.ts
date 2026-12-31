@@ -68,12 +68,14 @@ export type AdminDashboardData = {
     pending_installer_apps: number
     pending_media_apps: number
     pending_disputes: number
+    pending_quote_audits: number
   }
   lists: {
     needs_review: any[]
     recent_leads: any[]
     pending_orders: any[]
     pending_disputes: any[]
+    pending_quote_audits?: any[]
     audit_logs: any[]
     paid_orders?: any[]
     active_partners?: any[]
@@ -86,6 +88,21 @@ export type AdminDashboardData = {
  * avec un fallback applicatif résilient au cas où la migration 026
  * n'a pas encore été appliquée sur l'instance Supabase.
  */
+async function fetchPendingQuoteAuditsSafe(supabase: ReturnType<typeof createServiceRoleClient>) {
+  try {
+    const { data, count, error } = await supabase
+      .from("quote_audits")
+      .select("id, lead_id, segment, postal_code, city, province, email, phone, wants_counter_offer, file_name, status, created_at", { count: "exact" })
+      .eq("status", "pending_audit")
+      .order("created_at", { ascending: true })
+      .limit(15)
+    if (error) return { count: 0, items: [] as any[] }
+    return { count: count ?? data?.length ?? 0, items: data ?? [] }
+  } catch {
+    return { count: 0, items: [] as any[] }
+  }
+}
+
 async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
   const supabase = createServiceRoleClient()
 
@@ -93,6 +110,20 @@ async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
     const { data, error } = await supabase.rpc("get_admin_dashboard_kpis")
     if (!error && data) {
       const typedData = data as AdminDashboardData
+      if (
+        typeof typedData.badges?.pending_quote_audits !== "number" ||
+        !Array.isArray(typedData.lists?.pending_quote_audits)
+      ) {
+        const qa = await fetchPendingQuoteAuditsSafe(supabase)
+        typedData.badges = {
+          ...typedData.badges,
+          pending_quote_audits: qa.count,
+        }
+        typedData.lists = {
+          ...typedData.lists,
+          pending_quote_audits: qa.items,
+        }
+      }
       if (
         Array.isArray(typedData.lists?.paid_orders) &&
         Array.isArray(typedData.lists?.active_partners) &&
@@ -193,6 +224,7 @@ async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
     approvedMpDisputesRes,
     creditOrdersRes,
     disputesRes,
+    quoteAuditsRes,
     auditLogsRes,
   ] = await Promise.all([
     supabase.from("leads").select("id, created_at, segment, status, marketplace_status, credit_cost"),
@@ -208,6 +240,7 @@ async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
     supabase.from("lead_disputes").select("lead_id").eq("status", "approved"),
     supabase.from("credit_orders").select("id, partner_id, pack_name, credits, price_htva, price_ttc, transfer_reference, status, created_at, validated_at, partners(company_name)").order("created_at", { ascending: false }).limit(100),
     supabase.from("lead_disputes").select("id, purchase_id, lead_id, partner_id, reason, details, created_at, status, partners(company_name), leads!inner(first_name, last_name, company, segment)").eq("status", "pending").order("created_at", { ascending: true }).limit(10),
+    fetchPendingQuoteAuditsSafe(supabase),
     supabase.from("audit_log").select("id, admin_email, action, entity_type, entity_id, details, created_at").order("created_at", { ascending: false }).limit(10),
   ])
 
@@ -330,6 +363,7 @@ async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
       pending_installer_apps: installerAppsRes.count ?? 0,
       pending_media_apps: mediaAppsRes.count ?? 0,
       pending_disputes: (disputesRes.data ?? []).filter((d: any) => Boolean(d.leads)).length,
+      pending_quote_audits: quoteAuditsRes.count,
     },
     lists: {
       needs_review: leadsNeedsReviewRes.data ?? [],
@@ -345,6 +379,7 @@ async function fetchAdminKpisRaw(): Promise<AdminDashboardData> {
         lead_company: d.leads?.company,
         segment: d.leads?.segment,
       })),
+      pending_quote_audits: quoteAuditsRes.items,
       audit_logs: (auditLogsRes.data ?? []).map((l: any) => ({
         ...l,
         payload: l.details || l.payload || null,

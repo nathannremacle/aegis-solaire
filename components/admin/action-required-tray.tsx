@@ -14,7 +14,8 @@ import {
   Clock,
   Layers,
   Building2,
-  User
+  User,
+  FileCheck2
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -29,10 +30,12 @@ interface ActionRequiredTrayProps {
     pending_installer_apps: number
     pending_media_apps?: number
     pending_disputes: number
+    pending_quote_audits?: number
   }
   needsReviewLeads: any[]
   pendingOrders: any[]
   pendingDisputes: any[]
+  pendingQuoteAudits?: any[]
 }
 
 export function ActionRequiredTray({
@@ -40,10 +43,14 @@ export function ActionRequiredTray({
   needsReviewLeads,
   pendingOrders,
   pendingDisputes,
+  pendingQuoteAudits = [],
 }: ActionRequiredTrayProps) {
-  const [activeQueue, setActiveQueue] = useState<"orders" | "disputes" | "leads">(
+  const pendingAuditCount = badges.pending_quote_audits ?? pendingQuoteAudits.length
+  const [activeQueue, setActiveQueue] = useState<"orders" | "disputes" | "leads" | "audits">(
     badges.pending_disputes > 0
       ? "disputes"
+      : pendingAuditCount > 0
+      ? "audits"
       : badges.pending_credit_orders > 0
       ? "orders"
       : "leads"
@@ -55,7 +62,8 @@ export function ActionRequiredTray({
     badges.pending_credit_orders +
     badges.pending_disputes +
     badges.pending_review_leads +
-    badges.pending_installer_apps
+    badges.pending_installer_apps +
+    pendingAuditCount
 
   if (totalUrgent === 0) {
     return (
@@ -154,6 +162,25 @@ export function ActionRequiredTray({
               <span>
                 Leads à publier (
                 <span className="font-mono tabular-nums">{badges.pending_review_leads}</span>)
+              </span>
+            </button>
+          )}
+
+          {pendingAuditCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveQueue("audits")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                activeQueue === "audits"
+                  ? "bg-destructive text-destructive-foreground shadow-xs font-bold"
+                  : "bg-secondary text-muted-foreground hover:text-foreground hover:bg-secondary/80 border border-border"
+              )}
+            >
+              <FileCheck2 className="h-3.5 w-3.5" />
+              <span>
+                Audits devis (
+                <span className="font-mono tabular-nums">{pendingAuditCount}</span>)
               </span>
             </button>
           )}
@@ -379,6 +406,60 @@ export function ActionRequiredTray({
                 </div>
               )
             })
+          ))}
+        {/* 4. File AUDITS DEVIS (/verifier-mon-devis) */}
+        {activeQueue === "audits" &&
+          (pendingQuoteAudits.length === 0 ? (
+            <div className="p-8 text-center text-xs text-muted-foreground">
+              Aucun devis concurrent en attente d&apos;audit.
+            </div>
+          ) : (
+            pendingQuoteAudits.map((audit) => (
+              <div
+                key={audit.id}
+                className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 hover:bg-muted/40 transition-colors"
+              >
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-secondary border border-border px-2 py-0.5 text-[11px] font-mono tabular-nums font-bold text-foreground">
+                      {audit.segment || "B2C"} · {audit.postal_code}
+                    </span>
+                    <span className="text-sm font-semibold text-foreground">
+                      {audit.email}
+                    </span>
+                    {audit.wants_counter_offer && (
+                      <Badge variant="outline" className="text-[11px] border-accent/40 text-accent">
+                        Contre-offre demandée
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
+                    <span className="truncate max-w-xs">{audit.file_name}</span>
+                    <span>•</span>
+                    <span className="font-mono tabular-nums">
+                      {audit.created_at
+                        ? new Date(audit.created_at).toLocaleDateString("fr-BE", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "—"}
+                    </span>
+                    {audit.province && <span className="capitalize">({audit.province})</span>}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" asChild className="h-8 text-xs font-semibold gap-1.5 shadow-2xs">
+                    <Link href={`/admin/devis-audits?auditId=${encodeURIComponent(audit.id)}`}>
+                      <FileCheck2 className="h-3.5 w-3.5" />
+                      <span>Traiter l&apos;audit</span>
+                      <ArrowUpRight className="h-3 w-3" />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            ))
           ))}
       </div>
     </section>

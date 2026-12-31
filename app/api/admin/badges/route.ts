@@ -16,6 +16,19 @@ export async function GET() {
   try {
     const { data: rpcData, error: rpcErr } = await supabase.rpc("get_admin_dashboard_kpis")
     if (!rpcErr && rpcData?.badges) {
+      let pendingQuoteAudits =
+        typeof rpcData.badges.pending_quote_audits === "number"
+          ? Number(rpcData.badges.pending_quote_audits)
+          : null
+
+      if (pendingQuoteAudits === null) {
+        const qaRes = await supabase
+          .from("quote_audits")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending_audit")
+        pendingQuoteAudits = qaRes.error ? 0 : (qaRes.count ?? 0)
+      }
+
       return NextResponse.json(
         {
           pending_installer_apps: Number(rpcData.badges.pending_installer_apps ?? 0),
@@ -23,6 +36,7 @@ export async function GET() {
           pending_review_leads: Number(rpcData.badges.pending_review_leads ?? 0),
           pending_credit_orders: Number(rpcData.badges.pending_credit_orders ?? 0),
           pending_disputes: Number(rpcData.badges.pending_disputes ?? 0),
+          pending_quote_audits: pendingQuoteAudits,
         },
         {
           headers: {
@@ -42,6 +56,7 @@ export async function GET() {
     reviewLeadsRes,
     ordersRes,
     disputesRes,
+    quoteAuditsRes,
   ] = await Promise.all([
     supabase.from("installer_applications").select("*", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("media_partner_applications").select("*", { count: "exact", head: true }).eq("status", "pending"),
@@ -53,6 +68,7 @@ export async function GET() {
     supabase.from("credit_orders").select("*", { count: "exact", head: true }).eq("status", "pending"),
     // Garantir qu'un litige n'est comptabilisé que si son lead existe toujours
     supabase.from("lead_disputes").select("id, leads!inner(id)").eq("status", "pending"),
+    supabase.from("quote_audits").select("id", { count: "exact", head: true }).eq("status", "pending_audit"),
   ])
 
   return NextResponse.json(
@@ -62,6 +78,7 @@ export async function GET() {
       pending_review_leads: reviewLeadsRes.count ?? 0,
       pending_credit_orders: ordersRes.count ?? 0,
       pending_disputes: disputesRes.data?.length ?? 0,
+      pending_quote_audits: quoteAuditsRes.error ? 0 : (quoteAuditsRes.count ?? 0),
     },
     {
       headers: {
