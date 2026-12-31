@@ -664,7 +664,7 @@ export function MarketplaceFeedView({
         lead,
         data,
         effectiveSpent,
-        Boolean(data.exclusive || isExclusiveBuyout || isB2B)
+        Boolean(data.exclusive || isExclusiveBuyout || (isB2B && (lead.max_slots ?? 2) === 1))
       )
 
       if (selectedLeadForDrawer?.id === lead.id) {

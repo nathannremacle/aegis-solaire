@@ -338,7 +338,7 @@ async function main() {
       panelCount: Number.isFinite(panelCount) && panelCount > 0 ? panelCount : null,
       annualBillEur: Number(lead.annual_electricity_bill) || null,
       creditCost: lead.credit_cost ?? 3,
-      maxSlots: lead.max_slots ?? (lead.segment === "B2B" ? 1 : 3),
+      maxSlots: lead.max_slots ?? (lead.segment === "B2B" ? 2 : 3),
       phoneVerifiedBySms,
       phoneCarrier,
       emailVerified,

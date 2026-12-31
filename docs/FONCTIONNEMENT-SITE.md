@@ -17,7 +17,7 @@ Le projet repose sur la complémentarité entre :
 ### Missions clés :
 - **Attirer** décideurs B2B et particuliers via l'accueil (`/`), le segment résidentiel (`/particuliers`), le comparateur devis (`/devis-panneaux-solaires`), les simulateurs, le webinaire et la FAQ.
 - **Qualifier & Contrôler à la main** : Chaque demande fait l'objet d'un filtrage algorithmique (Zod, scoring, anti-bot) suivi obligatoirement d'une **vérification manuelle humaine par l'équipe (`pending_review`)** avant toute mise en vente (contrôle BCE/TVA, toiture Maps, cohérence du besoin).
-- **Distribuer avec friction concurrentielle réduite** : Distribution sélective sur la marketplace partenaire (**1 seul acheteur exclusif en B2B**, **maximum 3 installateurs en B2C**) via des packs de crédits prépayés (Mollie ou facture INIT42).
+- **Distribuer avec friction concurrentielle réduite** : Distribution sélective sur la marketplace partenaire (**maximum 2 bureaux d'études en B2B**, ou Exclusivité Totale en option ; **maximum 3 installateurs en B2C**) via des packs de crédits prépayés (Mollie ou facture INIT42).
 - **Accompagnement de chantier B2B** : Offre exclusive d'ingénierie et d'accompagnement client assurée par La Cellule Technique & Ingénierie Aegis Solaire pour épauler les installateurs partenaires sur les projets tertiaires et industriels d'envergure.
 
 ---
@@ -341,7 +341,7 @@ Pour fluidifier les acquisitions de dossiers et éliminer les risques d'impayés
    - **Recharge 20 crédits** : 230,00 € HTVA / 278,30 € TTC (TVA 21 %).
    - **Recharge 50 crédits** : 575,00 € HTVA / 695,75 € TTC (TVA 21 %).
    - **Déblocage B2C résidentiel** : 3 crédits = **34,50 € HTVA** (3 acheteurs max, recette max 103,50 € HTVA).
-   - **Déblocage B2B exclusif** : 9 crédits = **103,50 € HTVA** (1 acheteur unique, recette max 103,50 € HTVA).
+   - **Déblocage B2B (max 2 bureaux d'études ou Exclusivité Totale)** : appel d'offres restreint à 2 slots (8 / 13 / 20 crédits selon tranche) ou option Exclusivité Totale (15 / 24 / 40 crédits).
 2. **Flux de commande & règlement :**
    - L'installateur choisit sa recharge sur `/partenaires/dashboard/credits`.
    - Règlement direct par carte bancaire ou Bancontact via Mollie (`/api/partners/credits/checkout`).

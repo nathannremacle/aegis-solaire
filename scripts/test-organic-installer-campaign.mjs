@@ -121,7 +121,7 @@ function buildNetworkSelectionEmail(installer) {
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size: 13px; color: #1E293B; line-height: 1.6;">
                       <tr>
                         <td style="padding-bottom: 12px;">
-                          <strong style="color: #0F172A; font-weight: 800;">1. Pas de guerre des prix (Places limitées) :</strong> Nous limitons strictement l'attribution à 3 installateurs maximum par chantier résidentiel, et <strong style="color: #B45309; font-weight: 800;">1 seul installateur unique (exclusivité 100%)</strong> pour les dossiers B2B. Vos marges sont préservées.
+                          <strong style="color: #0F172A; font-weight: 800;">1. Pas de guerre des prix (Places limitées) :</strong> Nous limitons strictement l'attribution à 3 installateurs maximum par chantier résidentiel, et <strong style="color: #B45309; font-weight: 800;">2 bureaux d'études maximum (ou exclusivité en option)</strong> pour les dossiers B2B. Vos marges sont préservées.
                         </td>
                       </tr>
                       <tr>
@@ -199,7 +199,7 @@ function buildNetworkSelectionEmail(installer) {
    ANGLE 2 : L'Offensive B2B & Tertiaire (PME, Hangars, Déduction Fiscale DPI 40%)
    - HEADER BLANC PUR (#FFFFFF) AVEC LOGO CONTRASTÉ
    - CONTRASTE WCAG AAA
-   - 1 SEUL INSTALLATEUR EXCLUSIF (100%)
+   - MAX 2 INSTALLATEURS B2B (OU EXCLUSIF EN OPTION)
    ========================================================================== */
 function buildB2BExclusifEmail(installer) {
   const inviteUrl = `https://www.aegissolaire.com/partenaires/invitation?company=${encodeURIComponent(installer.companyName)}&name=${encodeURIComponent(installer.certifiedPerson)}&code=${encodeURIComponent(installer.postalCode)}&ref=B2B-TERTIAIRE`;
@@ -276,7 +276,7 @@ function buildB2BExclusifEmail(installer) {
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size: 13px; color: #1E293B; line-height: 1.6;">
                       <tr>
                         <td style="padding-bottom: 10px;">
-                          <strong style="color: #B45309; font-weight: 800;">• 1 seul installateur en B2B (100% exclusif) :</strong> Dès réservation, le dossier tertiaire est retiré définitivement de la plateforme. Aucune concurrence interne ne vient casser votre devis.
+                          <strong style="color: #B45309; font-weight: 800;">• Max 2 installateurs en B2B (ou exclusivité totale en option) :</strong> Chaque dossier tertiaire est strictement plafonné pour préserver vos marges et éviter la guerre des prix.
                         </td>
                       </tr>
                       <tr>

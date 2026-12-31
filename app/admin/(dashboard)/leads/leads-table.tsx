@@ -1044,7 +1044,12 @@ export function LeadsTable({
                         </span>
                         {(() => {
                           const purchases = lead.lead_purchases || []
-                          const maxSlots = lead.segment === "B2B" ? 1 : 3
+                          const maxSlots =
+                            typeof lead.max_slots === "number" && lead.max_slots > 0
+                              ? lead.max_slots
+                              : lead.segment === "B2B"
+                                ? 2
+                                : 3
                           if (purchases.length === 0) {
                             if (effectiveMarketplaceStatus === "available") {
                               return (

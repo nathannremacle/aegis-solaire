@@ -7,7 +7,7 @@
 
 ## 1. Objectif & Expérience Utilisateur (Installateurs Partenaires)
 La page `/partenaires` est le portail d'acquisition et d'information B2B d'Aegis Solaire à destination des installateurs photovoltaïques certifiés RESCERT en Wallonie.
-- **Mission :** Démontrer la supériorité du modèle Aegis Solaire face aux plateformes discount (Bobex, TrustUp) grâce à une transparence totale (B2B exclusif 1 seul acheteur, B2C limité à 3 places, qualification technique toiture & facture réseau).
+- **Mission :** Démontrer la supériorité du modèle Aegis Solaire face aux plateformes discount (Bobex, TrustUp) grâce à une transparence totale (B2B limité à 2 acheteurs max ou exclusivité optionnelle, B2C limité à 3 places, qualification technique toiture & facture réseau).
 - **Inspirations :** Trading desk financier, Qonto, Stripe Dashboard, Apple Bento Grid.
 
 ---
@@ -26,14 +26,14 @@ La page `/partenaires` est le portail d'acquisition et d'information B2B d'Aegis
 1. **Hero Institutionnel :**
    - Eyebrow : `RÉSEAU OFFICIEL · INSTALLATEURS CERTIFIÉS RESCERT WALLONIE`.
    - Titre `<h1>` unique : `La Marketplace Photovoltaïque des Professionnels en Wallonie`.
-   - Cartes comparatives de segment : B2B Exclusif (100% exclusivité dès 8 crédits) & B2C Comparatif (Max 3 installateurs dès 2 crédits).
+   - Cartes comparatives de segment : B2B (Max 2 bureaux d'études ou Exclusivité Totale dès 8 crédits) & B2C Comparatif (Max 3 installateurs dès 2 crédits).
    - Ticker de marché en direct : Nombre de chantiers disponibles, puissance totale, volume d'affaires estimé, audit toiture & TVA vérifiés.
 2. **Aperçu Interactif du Live Feed (`MarketplaceLivePreview`) :**
    - Barre d'outils avec filtres segment (Tous, B2B, B2C), province, recherche texte, tri par rentabilité, et toggle grille/tableau.
    - Cartes Bento avec badges clairs, puissance kWc, facture réseau, surface toiture, marge installateur estimée, et modal d'inspection complète.
 3. **Matrice Comparative (Aegis Solaire vs Courtiers Traditionnels) :**
    - Tableau contrasté sur 5 critères clés : Concurrence sur le lead, Modèle économique, Qualification technique, Garantie contact injoignable, Exigence RESCERT.
-   - 4 Cartes Bento des garanties : B2B Exclusif (1 seul acheteur), B2C Transparent (Max 3 places), Packs sans engagement, 100% Qualité & Remplacement.
+   - 4 Cartes Bento des garanties : B2B (Max 2 ou exclusif), B2C Transparent (Max 3 places), Packs sans engagement, 100% Qualité & Remplacement.
 4. **Simulateur de Rentabilité Métier (`InstallerRoiCalculator`) :**
    - Sliders interactifs : Segment (Mixte / B2C / B2B), volume de dossiers débloqués par mois (2 à 20), taux de transformation (20% à 50%).
    - Calcul en direct : Budget crédits requis, chantiers signés, C.A. prévisionnel, marge brute installateur et multiplicateur ROI (x15 à x25).

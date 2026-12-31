@@ -7,7 +7,7 @@
 
 ## 1. Objectif & Expérience Utilisateur (Installateurs Partenaires)
 La page `/partenaires` est le portail d'acquisition et d'information B2B d'Aegis Solaire à destination des installateurs photovoltaïques certifiés RESCERT en Wallonie.
-- **Mission :** Démontrer la supériorité du modèle Aegis Solaire face aux plateformes discount (Bobex, TrustUp) grâce à une transparence totale (B2B exclusif 1 seul acheteur, B2C limité à 3 places, qualification technique toiture & facture réseau).
+- **Mission :** Démontrer la supériorité du modèle Aegis Solaire face aux plateformes discount (Bobex, TrustUp) grâce à une transparence totale (B2B limité à 2 acheteurs max ou exclusivité optionnelle, B2C limité à 3 places, qualification technique toiture & facture réseau).
 - **Inspirations :** Trading desk financier, Qonto, Stripe Dashboard, Apple Bento Grid.
 
 ---
@@ -26,7 +26,7 @@ La page `/partenaires` est le portail d'acquisition et d'information B2B d'Aegis
 1. **Hero Institutionnel :**
    - Eyebrow : `RÉSEAU OFFICIEL · INSTALLATEURS CERTIFIÉS RESCERT WALLONIE`.
    - Titre `<h1>` unique : `La Marketplace Photovoltaïque des Professionnels en Wallonie`.
-   - Cartes comparatives de segment : B2B Exclusif (100% exclusivité dès 8 crédits) & B2C Comparatif (Max 3 installateurs dès 2 crédits).
+   - Cartes comparatives de segment : B2B (Max 2 bureaux d'études ou Exclusivité Totale dès 8 crédits) & B2C Comparatif (Max 3 installateurs dès 2 crédits).
    - Ticker de marché en direct : Nombre de chantiers disponibles, puissance totale, volume d'affaires estimé.
 2. **Garanties Anti-Cannibalisation :** 4 piliers d'ingénierie (Anti-cannibalisation, Qualification toiture réelle, Factures officielles déductibles, Garantie prospect injoignable).
 3. **Live Feed Interactif (`MarketplaceLivePreview`) :**

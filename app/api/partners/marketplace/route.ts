@@ -101,7 +101,7 @@ export async function GET() {
     const lp = purchases.filter((p) => p.lead_id === lead.id)
     const isB2C = lead.segment === "B2C"
     const maxSlots =
-      typeof lead.max_slots === "number" ? lead.max_slots : isB2C ? 3 : 1
+      typeof lead.max_slots === "number" ? lead.max_slots : isB2C ? 3 : 2
     const cost = lead.credit_cost ?? (isB2C ? 3 : 9)
 
     // Calculs de valorisation financière rigoureux et crédibles

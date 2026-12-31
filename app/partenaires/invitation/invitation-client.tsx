@@ -637,7 +637,7 @@ export function InvitationClient({
                 </div>
                 <h3 className="font-heading text-sm font-semibold text-foreground">2. Respect des Marges</h3>
                 <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed font-sans">
-                  Exclusivité totale en B2B et maximum <span className="font-mono tabular-nums">3</span> en B2C pour des négociations saines.
+                  Maximum <span className="font-mono tabular-nums">2</span> bureaux d&apos;études en B2B (ou exclusivité) et maximum <span className="font-mono tabular-nums">3</span> installateurs en B2C pour des négociations saines.
                 </p>
               </div>
 

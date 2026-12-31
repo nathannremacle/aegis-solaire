@@ -234,7 +234,7 @@ async function PartnerDashboardLoader({
       )
       .map((l: any) => {
         const maxSlots =
-          typeof l.max_slots === "number" ? l.max_slots : l.segment === "B2B" ? 1 : 3
+          typeof l.max_slots === "number" ? l.max_slots : l.segment === "B2B" ? 2 : 3
         const testEmailEnv = (process.env.TEST_PARTNER_EMAIL || "").toLowerCase().trim()
         const realPurchases = (Array.isArray(l.lead_purchases) ? l.lead_purchases : []).filter((p: any) => {
           const partnerObj = Array.isArray(p.partners) ? p.partners[0] : p.partners
@@ -297,7 +297,7 @@ async function PartnerDashboardLoader({
             typeof specificLead.max_slots === "number"
               ? specificLead.max_slots
               : specificLead.segment === "B2B"
-                ? 1
+                ? 2
                 : 3
           const testEmailEnv = (process.env.TEST_PARTNER_EMAIL || "").toLowerCase().trim()
           const realPurchases = (Array.isArray(specificLead.lead_purchases) ? specificLead.lead_purchases : []).filter((p: any) => {

@@ -41,7 +41,7 @@ La Marketplace comporte deux volets distincts :
   - **Double CTA stratégique** : 
     1. Bouton tactile 3D « Postuler au réseau (Gratuit) » renvoyant au formulaire.
     2. Bouton direct « Déjà partenaire ? Se connecter » menant à `/partenaires/login`.
-  - **Grille de modalités clarifiée** : Mise en avant de l'exclusivité B2B (1 seul acheteur dès 5 crédits) et du comparatif B2C équitable (max 3 installateurs dès 2 crédits).
+  - **Grille de modalités clarifiée** : Mise en avant du plafond B2B (max 2 bureaux d'études, ou Exclusivité Totale en option) et du comparatif B2C équitable (max 3 installateurs).
   - **Parcours en 3 étapes explicite** : Inscription & vérification RESCERT sous 48h → Recharge crédits sur facture → Live feed & alertes par e-mail.
   - **Formulaire d'inscription 4 étapes modernisé** : Validation des numéros BCE / KBO belges, certification RESCERT obligatoire, boutons tactiles 3D sans friction.
 

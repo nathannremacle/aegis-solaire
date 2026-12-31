@@ -30,7 +30,7 @@ Salut [Prénom],
 Je t'écris pour te recommander une plateforme wallonne avec laquelle nous collaborons : Aegis Solaire. C'est un réseau de confiance qui sélectionne uniquement des installateurs sérieux pour des projets photovoltaïques concrets, en résidentiel et en tertiaire (B2C & B2B).
 
 Leur fonctionnement tranche nettement avec les centrales d'appels habituelles :
-1. Maximum 3 artisans par projet en résidentiel (et exclusivité totale 100% à un seul installateur en B2B/tertiaire).
+1. Maximum 3 artisans par projet en résidentiel et maximum 2 bureaux d'études en B2B/tertiaire (ou exclusivité totale en option).
 2. Dossier technique complet avant diffusion : surface, pente, toiture, facture d'électricité réelle, photo satellite et coordonnées vérifiées avant publication.
 3. Zéro abonnement, zéro commission sur ton chiffre d'affaires : tu choisis uniquement les dossiers qui t'intéressent dans ta zone via un système simple de crédits.
 
@@ -63,7 +63,7 @@ Bonjour [Prénom] ([Entreprise]),
 Nous nous permettons de vous contacter pour vous présenter la plateforme wallonne Aegis Solaire. Il s'agit d'un réseau de confiance qui sélectionne des installateurs de référence pour des projets photovoltaïques concrets et vérifiés, en résidentiel et en tertiaire (B2C & B2B).
 
 Notre fonctionnement se distingue nettement des centrales d'appels habituelles :
-1. Maximum 3 installateurs par projet en résidentiel (et exclusivité totale 100% à un seul installateur en B2B/tertiaire).
+1. Maximum 3 installateurs par projet en résidentiel et maximum 2 bureaux d'études en B2B/tertiaire (ou exclusivité totale en option).
 2. Dossier technique complet avant diffusion : surface, pente, toiture, facture d'électricité réelle, photo satellite et coordonnées vérifiées avant publication.
 3. Zéro abonnement, zéro commission sur votre chiffre d'affaires : vous choisissez uniquement les dossiers qui vous intéressent dans votre zone via un système simple de crédits.
 

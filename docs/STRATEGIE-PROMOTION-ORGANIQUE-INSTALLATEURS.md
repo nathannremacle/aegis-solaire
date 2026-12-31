@@ -44,8 +44,8 @@ La base officielle [lib/data/rescert-wallonie-installateurs.json](file:///c:/Use
 
 ## 3. L'Argumentaire Décisif en 6 Piliers (Sans Crédits Offerts)
 
-1. **Leads B2B 100% Exclusifs (1 seul installateur unique) :**
-   Dès qu'un chantier tertiaire ou industriel (> 30 kWc, PME, hangar, ombrière) est débloqué, il est retiré immédiatement et définitivement de la plateforme. Aucune concurrence interne ne vient casser les devis.
+1. **Leads B2B plafonnés à 2 installateurs max (ou Exclusivité Totale en option) :**
+   Chaque chantier tertiaire ou industriel (> 30 kWc, PME, hangar, ombrière) est limité à 2 bureaux d'études maximum (ou retiré immédiatement en cas de rachat Exclusivité Totale 1:1). Aucune foire aux devis ne vient casser les marges.
 2. **Plafond Strict en Résidentiel (Max 3 installateurs) :**
    Finie la foire aux devis à 5 ou 7 installateurs comme chez Bobex. Le client ne reçoit que 3 propositions maximum, garantissant un taux de conversion commercial élevé (> 30 %).
 3. **Sas Humain Obligatoire & Audit Technique Réel :**
@@ -76,12 +76,12 @@ La base officielle [lib/data/rescert-wallonie-installateurs.json](file:///c:/Use
 ### Canal 3 : Script Téléphonique 90s "Tiers de Confiance" (Sans Promesse de Lead Fictif)
 > **« Bonjour Monsieur [Nom], je vous contacte de la part de la Direction des Partenariats d'Aegis Solaire à Liège.**  
 > **Je vous appelle très rapidement car nous constituons actuellement notre réseau de référence d'installateurs photovoltaïques certifiés RESCert sur la province de [Province].**  
-> **Comme nous refusons le modèle des centrales d'appels qui mettent 5 à 7 poseurs en concurrence sauvage, nous contingentons strictement l'attribution à 3 installateurs maximum par zone en résidentiel, et 1 seul installateur en exclusivité totale pour les projets d'entreprises B2B.**  
+> **Comme nous refusons le modèle des centrales d'appels qui mettent 5 à 7 poseurs en concurrence sauvage, nous contingentons strictement l'attribution à 3 installateurs maximum par zone en résidentiel, et 2 bureaux d'études maximum en B2B (avec option exclusivité totale).**  
 > **L'inscription et le référencement de votre structure [Nom Entreprise] sont entièrement gratuits : nous n'avons aucun abonnement mensuel ni engagement financier. Vous paramétrez simplement vos secteurs et recevez les alertes dès qu'un chantier audité correspond à vos critères.**  
 > **Souhaitez-vous faire partie des installateurs agréés référencés sur votre province pour 2026 ? »**
 
 ### Canal 4 : Trame WhatsApp / SMS Direct
-> *« Bonjour [Nom], la Direction des Partenariats Aegis Solaire vous contacte au sujet de la constitution de notre réseau d'installateurs photovoltaïques agréés RESCert sur [Province]. Contrairement aux courtiers traditionnels, nous limitons à max 3 installateurs en résidentiel (et exclusivité totale en B2B) avec zéro abonnement forcé. Votre entreprise [Entreprise] étant certifiée, vous pouvez activer votre accès réservé ici : [Lien_Invitation_PreRempli]. Restant à votre écoute ! »*
+> *« Bonjour [Nom], la Direction des Partenariats Aegis Solaire vous contacte au sujet de la constitution de notre réseau d'installateurs photovoltaïques agréés RESCert sur [Province]. Contrairement aux courtiers traditionnels, nous limitons à max 3 installateurs en résidentiel et max 2 en B2B (ou exclusivité totale en option), avec zéro abonnement forcé. Votre entreprise [Entreprise] étant certifiée, vous pouvez activer votre accès réservé ici : [Lien_Invitation_PreRempli]. Restant à votre écoute ! »*
 
 ---
 

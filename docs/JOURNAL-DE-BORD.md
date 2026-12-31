@@ -21,7 +21,7 @@ Chaque intervention technique, fonctionnelle ou stratégique y est consignée av
     - `emails/outreach/SUIVI-CAMPAGNE.md`, `batch-1/FICHE-ENVOI.md`, `batch-1-relance/FICHE-ENVOI-RELANCE.md` (archives ponctuelles d'avril 2026).
   - **Mise à jour majeure de [BUSINESS-PLAN.md](../BUSINESS-PLAN.md)** :
     - Intégration de la gouvernance : Direction Générale & Ingénierie Logicielle (INIT42) et La Cellule Technique & Ingénierie Aegis Solaire (plus de 25 ans d'expertise photovoltaïque en Wallonie).
-    - Intégration des barrières à l'entrée : promesse de vérification manuelle (« Chaque lead vérifié à la main »), pression concurrentielle allégée (exclusivité B2B, max 3 B2C), et offre d'assistance technique de chantier B2B par La Cellule Technique & Ingénierie Aegis Solaire.
+    - Intégration des barrières à l'entrée : promesse de vérification manuelle (« Chaque lead vérifié à la main »), pression concurrentielle allégée (max 2 B2B ou exclusif, max 3 B2C), et offre d'assistance technique de chantier B2B par La Cellule Technique & Ingénierie Aegis Solaire.
     - Prise en compte des risques opérationnels réels (trésorerie lean, micro-budgets de calibration publicitaire, exploitation automatisée).
   - **Mise à jour de [README.md](../README.md)** : Nettoyage de l'index des 10 documents actifs et ajout des identifiants INIT42 et de l'équipe Aegis Solaire.
   - **Mise à jour de [docs/FONCTIONNEMENT-SITE.md](./FONCTIONNEMENT-SITE.md)** : Ajout de la route `/devis-panneaux-solaires`, suppression définitive des références Revolut au profit du flux de commande de packs sur facture pro INIT42 (`BE84 0020 3534 7259`) et inventaire des migrations 001 à 028.

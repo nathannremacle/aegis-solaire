@@ -156,7 +156,7 @@ export const dynamic = "force-dynamic"
 export const metadata = {
   title: "Invitation Privée Installateur RESCERT | Aegis Solaire Wallonie",
   description:
-    "Vous êtes invité par la Direction des Partenariats à rejoindre le réseau d'installateurs photovoltaïques Aegis Solaire en Wallonie. Leads qualifiés, exclusivité B2B et transparence B2C.",
+    "Vous êtes invité par la Direction des Partenariats à rejoindre le réseau d'installateurs photovoltaïques Aegis Solaire en Wallonie. Leads qualifiés, max 2 bureaux d'études en B2B (ou exclusif) et max 3 en B2C.",
   alternates: {
     canonical: `${baseUrl}/partenaires/invitation`,
   },

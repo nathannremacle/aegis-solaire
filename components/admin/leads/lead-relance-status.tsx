@@ -100,7 +100,7 @@ export function LeadRelanceStatus({
   }
 
   const isB2B = segment === "B2B"
-  const maxSlots = data?.maxSlots ?? (isB2B ? 1 : 3)
+  const maxSlots = data?.maxSlots ?? (isB2B ? 2 : 3)
   const takenSlots = data?.takenSlots ?? 0
   const remainingSlots = Math.max(0, maxSlots - takenSlots)
   const isFullySold = takenSlots >= maxSlots || marketplaceStatus === "sold_out"

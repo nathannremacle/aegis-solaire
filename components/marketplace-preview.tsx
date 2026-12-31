@@ -313,10 +313,10 @@ const DEMO_LEADS: DemoLead[] = [
     roof_material: "bac_acier",
     annual_electricity_bill: 46000,
     estimated_power_kwc: 152,
-    credit_cost: 9,
-    max_slots: 1,
+    credit_cost: 13,
+    max_slots: 2,
     taken_slots: 0,
-    remaining_slots: 1,
+    remaining_slots: 2,
     ownership_status: "owner",
     timeframe: "immediat_3mois",
     project_timeline: "immediat_3mois",
@@ -365,7 +365,7 @@ function MarketplaceLeadCardPreview({
   onUnlock: (mode?: "credits" | "direct" | "exclusive") => void
 }) {
   const isB2B = lead.segment === "B2B"
-  const maxSlots = lead.max_slots ?? (isB2B ? 1 : 3)
+  const maxSlots = lead.max_slots ?? (isB2B ? 2 : 3)
   const remainingSlots = lead.remaining_slots ?? maxSlots
   const cost = lead.credit_cost ?? (isB2B ? 9 : 3)
   const directFinancials = calculateLeadDirectFinancials({
@@ -1186,7 +1186,7 @@ export function MarketplaceLivePreview() {
           <div className="flex flex-col gap-3 md:hidden">
             {filteredLeads.map((lead) => {
               const isB2B = lead.segment === "B2B"
-              const maxSlots = lead.max_slots ?? (isB2B ? 1 : 3)
+              const maxSlots = lead.max_slots ?? (isB2B ? 2 : 3)
               const remainingSlots = lead.remaining_slots ?? maxSlots
               const cost = lead.credit_cost ?? (isB2B ? 9 : 3)
               const financials = calculateMarketplaceFinancials({
@@ -1303,7 +1303,7 @@ export function MarketplaceLivePreview() {
               <tbody className="divide-y divide-border">
                 {filteredLeads.map((lead) => {
                   const isB2B = lead.segment === "B2B"
-                  const maxSlots = lead.max_slots ?? (isB2B ? 1 : 3)
+                  const maxSlots = lead.max_slots ?? (isB2B ? 2 : 3)
                   const remainingSlots = lead.remaining_slots ?? maxSlots
                   const cost = lead.credit_cost ?? (isB2B ? 9 : 3)
                   const financials = calculateMarketplaceFinancials({

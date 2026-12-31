@@ -191,7 +191,7 @@ Plateforme éditée par INIT42 (Nathan Remacle) · BCE BE 1039.899.980 · Liège
 
   // Mode marketplace_teaser : pour les installateurs notifiés qui n'ont pas encore débloqué
   const remainingSlots = Math.max(1, Number(lead.remainingSlots ?? 1))
-  const maxSlots = Math.max(remainingSlots, Number(lead.maxSlots ?? (isB2B ? 1 : 3)))
+  const maxSlots = Math.max(remainingSlots, Number(lead.maxSlots ?? (isB2B ? 2 : 3)))
   const expressUrls = buildPartnerExpressLeadUrls(baseUrl, partner.id, lead.id)
   const expressToken = createExpressBuyToken({
     leadId: lead.id,

@@ -1379,7 +1379,13 @@ export function AdminRelancesDashboard({
             {matrixLeads.map(({ lead, buyers, upcomingWaves, sentDispatches }) => {
               if (!lead) return null
               const isB2B = lead.segment === "B2B"
-              const maxSlots = isB2B ? 1 : 3
+              const maxSlots =
+                typeof (lead as { max_slots?: number | null }).max_slots === "number" &&
+                (lead as { max_slots?: number | null }).max_slots! > 0
+                  ? (lead as { max_slots: number }).max_slots
+                  : isB2B
+                    ? 2
+                    : 3
 
               // Calculate unique partner recipients for this lead
               const sentPartnersCount = new Set(sentDispatches.map((s) => s.partnerId)).size

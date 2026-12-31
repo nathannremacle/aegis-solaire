@@ -17,7 +17,7 @@ Chez les courtiers traditionnels, le modèle économique repose sur la vente de 
 
 ### 1.2 Le Modèle Aegis Solaire (Swiss Editorial & Trust)
 Aegis Solaire n'est pas un comparateur de masse ; c'est un **organe de sélection technique et financière** (agréé RESCERT, CWaPE, PACE 2030) :
-- **En B2B (Tertiaire / PME / Industrie) :** Exclusivité absolue garantie (**1 seul installateur unique**).
+- **En B2B (Tertiaire / PME / Industrie) :** Appel d'offres restreint à **2 installateurs maximum** (ou Exclusivité Totale 1:1 en option).
 - **En B2C (Résidentiel qualifié) :** Attribution strictement plafonnée à **3 installateurs certifiés maximum**.
 - **Audit préalable :** Aucun lead n'est poussé sans un pré-contrôle administratif (validité BCE/TVA, cadastre toiture Google Maps direct, cohérence facture électrique).
 - **Garantie d'injoignabilité :** Recrédit intégral sous 24h ouvrées en cas de numéro erroné via la table `lead_disputes`.

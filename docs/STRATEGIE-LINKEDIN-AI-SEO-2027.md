@@ -31,7 +31,7 @@ Cette stratégie adapte la mécanique d'indexation rapide de LinkedIn (DA 99) **
 - **Description « À propos »** *(premières lignes riches en entités exactes `fr_BE`)* :  
   > Aegis Solaire est un tiers de confiance indépendant dédié aux projets photovoltaïques résidentiels et professionnels (B2B) en Wallonie et à Bruxelles.
   >
-  > • Comparaison jusqu'à 3 devis d'installateurs certifiés RESCERT Photovoltaïque sur un même cahier des charges technique.  
+  > • Comparaison jusqu'à 3 devis d'installateurs certifiés RESCERT Photovoltaïque en résidentiel (et jusqu'à 2 en professionnel / B2B) sur un même cahier des charges technique.  
   > • Vérification gratuite, écrite et confidentielle de devis solaires sous 24 h ouvrées (prix HTVA/kWc, batterie LFP, matériel Tier-1, Synergrid C10/11, RGIE, acompte) sur aegissolaire.com/verifier-mon-devis.  
   > • Accompagnement B2B : obligations PEB / Directive (UE) 2024/1275, Plan PACE 2030, Certificats Verts (CWaPE / SPW Énergie / méthode CPMA en Wallonie, BRUGEL à Bruxelles), DPI 40 %, prêt Easy'Green, Corporate PPA On-Site et tiers-investissement.  
   > • Gestionnaires de réseau couverts : ORES, RESA, AIEG, AIESH, REW (Wallonie) et Sibelga (Bruxelles).

@@ -137,7 +137,7 @@ export async function notifyInstallersLeadAddressAdded(
 
   const isB2B = lead.segment === "B2B"
   const maxSlots =
-    typeof lead.max_slots === "number" ? lead.max_slots : isB2B ? 1 : 3
+    typeof lead.max_slots === "number" ? lead.max_slots : isB2B ? 2 : 3
   const remainingSlots = Math.max(0, maxSlots - realTakenSlots)
 
   let teaserPartners: Array<{

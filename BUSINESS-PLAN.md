@@ -162,7 +162,7 @@ L'activité d'Aegis Solaire s'appuie sur quatre moteurs législatifs obligatoire
 ### 4.1 Proposition de Valeur pour les Prospects (Entreprises & Particuliers)
 
 - **Tri manuel et rigoureux des installateurs partenaires :** Contrairement aux plateformes généralistes (Bobex, TrustUp) qui agrègent n'importe quel poseur sur simple déclaration, chaque installateur candidat sur Aegis Solaire est vérifié à la main (certification RESCERT Photovoltaïque valide, conformité BCE/TVA, historique de solvabilité, respect de la charte de qualité interne « Aegis Conform »).
-- **Zéro harcèlement & nombre de devis strictement maîtrisé :** Le prospect ne subit pas le mitraillage commercial habituel (10 appels en 24h). La mise en relation est strictement plafonnée : **1 seul installateur de référence en B2B** (exclusivité garantissant une prise en charge sur-mesure) et **maximum 3 à 4 installateurs certifiés en B2C**.
+- **Zéro harcèlement & nombre de devis strictement maîtrisé :** Le prospect ne subit pas le mitraillage commercial habituel (10 appels en 24h). La mise en relation est strictement plafonnée : **maximum 2 installateurs en B2B** (avec option Exclusivité Totale 1:1) et **maximum 3 installateurs certifiés en B2C**.
 - **Simulateur de précision basé sur la physique réelle :** Contrairement aux simulateurs « gadgets » du marché qui affichent des rentabilités fantaisistes (TRI bloqué à 3 ans, primes résidentielles supprimées en Wallonie encore promises), Aegis Solaire intègre les données certifiées (gisement wallon PVGIS de **930 kWh/kWc/an**, tarifs réels réseau de 0,20 €/kWh HT en B2B et 0,32 €/kWh TTC en B2C, dégradation linéaire 0,5 %/an).
 - **Conseil neutre et intégrité des données :** Le prospect obtient un rapport d'évaluation technique transparent. Ses données personnelles ne sont jamais revendues à des courtiers tiers ni à des régies publicitaires.
 
@@ -190,7 +190,7 @@ L'activité d'Aegis Solaire s'appuie sur quatre moteurs législatifs obligatoire
 |---|---|---|---|---|
 | **Cœur de cible** | B2C multi-travaux | Résidentiel standardisé | Grands comptes industriels | **PME/PMI, Tertiaire B2B & Résidentiel qualifié** |
 | **Vérification humaine des leads** | Non (100 % automatisé / déchet élevé) | Non | Manuelle | **Oui (Vérification manuelle systématique)** |
-| **Nombre d'installateurs par lead** | Jusqu'à 5 installateurs (guerre des prix) | Intégré (leurs sous-traitants) | 1 | **1 seul en B2B (Exclusif) / Max 3 en B2C** |
+| **Nombre d'installateurs par lead** | Jusqu'à 5 installateurs (guerre des prix) | Intégré (leurs sous-traitants) | 1 | **Max 2 en B2B (ou Exclusif) / Max 3 en B2C** |
 | **Assistance technique de chantier** | Aucune (purement logiciel) | Support standard | Payant au forfait | **Oui (Cellule Technique & Ingénierie Aegis Solaire)** |
 | **Modèle tarifaire** | Abonnement mensuel + lead | Marge sur matériel | 3 à 5 % commission | **Packs de crédits prépayés sur facture pro** |
 | **Sélection installateurs** | Déclarative (très peu de tri) | Réseau interne | Variable | **Certification RESCERT auditée + Charte Aegis** |

@@ -150,7 +150,7 @@ export async function sendAdminLeadSaleNotification(
 
   const { lead, partner } = params
   const isB2B = (lead.segment || "").toUpperCase() === "B2B"
-  const maxSlots = Math.max(1, params.maxSlots || (isB2B ? 1 : 3))
+  const maxSlots = Math.max(1, params.maxSlots || (isB2B ? 2 : 3))
   const takenSlots = Math.max(1, Math.min(maxSlots, params.takenSlots))
   const remainingSlots = Math.max(0, maxSlots - takenSlots)
 

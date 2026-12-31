@@ -38,8 +38,8 @@ export function AdminInviteGenerator() {
   const generatedUrl = `${origin}/partenaires/invitation${queryString ? `?${queryString}` : ""}`
 
   const prefilledMessage = firstName.trim()
-    ? `Bonjour ${firstName.trim()}, l'équipe Aegis Solaire vous invite à découvrir notre plateforme dédiée aux installateurs photovoltaïques en Wallonie (max 3 installateurs en résidentiel, exclusivité B2B, audit toiture & facture vérifiés, zéro commission). Voici votre lien d'accès privilégié avec votre 1er dossier B2C offert (3 crédits) : ${generatedUrl} . Contactez notre équipe partenaires à contact@aegissolaire.com pour toute question.`
-    : `Bonjour, l'équipe Aegis Solaire vous invite à découvrir notre marketplace photovoltaïque réservée aux installateurs en Wallonie (dossiers vérifiés, exclusivité B2B, 3 crédits offerts à l'inscription) : ${generatedUrl}`
+    ? `Bonjour ${firstName.trim()}, l'équipe Aegis Solaire vous invite à découvrir notre plateforme dédiée aux installateurs photovoltaïques en Wallonie (max 3 installateurs en résidentiel, max 2 en B2B ou exclusif, audit toiture & facture vérifiés, zéro commission). Voici votre lien d'accès privilégié avec votre 1er dossier B2C offert (3 crédits) : ${generatedUrl} . Contactez notre équipe partenaires à contact@aegissolaire.com pour toute question.`
+    : `Bonjour, l'équipe Aegis Solaire vous invite à découvrir notre marketplace photovoltaïque réservée aux installateurs en Wallonie (dossiers vérifiés, max 2 installateurs en B2B ou exclusif, 3 crédits offerts à l'inscription) : ${generatedUrl}`
 
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(prefilledMessage)}`
 

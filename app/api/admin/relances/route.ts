@@ -125,7 +125,12 @@ export async function POST(request: NextRequest) {
         (p: any) => !p.partners?.is_test && !p.partners?.company_name?.toLowerCase().includes("test")
       )
       const takenSlots = realPurchases.length
-      const maxSlots = lead.segment === "B2B" ? 1 : 3
+      const maxSlots =
+        typeof lead.max_slots === "number" && lead.max_slots > 0
+          ? lead.max_slots
+          : lead.segment === "B2B"
+            ? 2
+            : 3
       const creditCost = lead.credit_cost || calculateLeadCreditCost(lead)
       const financials = calculateMarketplaceFinancials({
         segment: lead.segment,
