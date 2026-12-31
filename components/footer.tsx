@@ -97,18 +97,26 @@ export function Footer() {
             <ul className="flex flex-col gap-2">
               <li>
                 <Link
-                  href="/#preuve"
+                  href="/guides"
                   className="text-sm text-muted-foreground hover:text-primary transition-colors"
                 >
-                  Études de cas chiffrées
+                  Guides photovoltaïques 2026
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/#expert"
+                  href="/verifier-mon-devis"
                   className="text-sm text-muted-foreground hover:text-primary transition-colors"
                 >
-                  Subventions & financement
+                  Vérifier mon devis (24 h)
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/partenaires/annuaire"
+                  className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                >
+                  Annuaire installateurs RESCert
                 </Link>
               </li>
               <li>
@@ -116,7 +124,7 @@ export function Footer() {
                   href="/webinaire"
                   className="text-sm text-muted-foreground hover:text-primary transition-colors"
                 >
-                  Webinaires & masterclass
+                  Webinaires &amp; masterclass
                 </Link>
               </li>
               <li>
@@ -178,6 +186,16 @@ export function Footer() {
             </h2>
             <ul className="flex flex-col gap-2 text-sm text-muted-foreground">
               <li className="break-all">contact@aegissolaire.com</li>
+              <li>
+                <a
+                  href="https://www.linkedin.com/company/aegis-solaire"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                >
+                  LinkedIn — Aegis Solaire
+                </a>
+              </li>
             </ul>
           </div>
         </div>

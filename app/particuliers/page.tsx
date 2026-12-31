@@ -3,6 +3,7 @@ import { Footer } from "@/components/footer"
 import { B2CSimulator } from "@/components/b2c-simulator"
 import { B2CTestimonials } from "@/components/b2c-testimonials"
 import { MobileStickyCta } from "@/components/mobile-sticky-cta"
+import { PageStructuredData } from "@/components/StructuredData"
 import {
   Shield,
   BatteryFull,
@@ -58,6 +59,31 @@ const checklist = [
 export default function ParticuliersPage() {
   return (
     <>
+      <PageStructuredData
+        path="/particuliers"
+        title="Panneaux solaires résidentiels en Wallonie"
+        description="Simulez gratuitement votre installation photovoltaïque résidentielle en Wallonie. Batterie domestique LFP, autoconsommation, conformité RESCERT & RGIE."
+        breadcrumbs={[
+          { name: "Accueil", path: "/" },
+          { name: "Particuliers", path: "/particuliers" },
+        ]}
+        softwareApp={{
+          name: "Simulateur solaire résidentiel Wallonie",
+          description:
+            "Estimation gratuite de production, autoconsommation et économies annuelles pour habitations en Wallonie (avec ou sans batterie LFP).",
+          path: "/particuliers",
+          applicationCategory: "FinanceApplication",
+        }}
+        service={{
+          name: "Devis photovoltaïque résidentiel RESCERT Wallonie",
+          description:
+            "Mise en relation avec des installateurs résidentiels certifiés RESCERT Photovoltaïque en Wallonie.",
+          serviceType: "Comparateur solaire résidentiel",
+          path: "/particuliers",
+          areaServed: ["Wallonie"],
+          isFree: true,
+        }}
+      />
       <main className="flex-1 overflow-x-hidden">
         <ParticuliersHero />
 

@@ -6,7 +6,7 @@ export const FAQ_TECHNIQUE_ITEMS: FaqItem[] = [
     question:
       "Comment les Certificats Verts (CWaPE) influencent-ils la rentabilité d'une centrale B2B en Wallonie ?",
     answer:
-      "Au-delà de 10 kW, le soutien wallon s'appuie sur le marché des Certificats Verts, sous supervision de la CWaPE. Le nombre de CV dépend de la production certifiée et de coefficients réglementaires (kECO, kCO2) ; le SPW Énergie gère des enveloppes avec réservation préalable. Les CV s'ajoutent aux économies sur prélèvements ; le cadre prévoit un filet de rachat par Elia à prix plancher pour les CV invendus, ce qui aide la bancabilité — sous réserve de dossier conforme (RGIE) et de calendrier de réservation.",
+      "Au-delà de 10 kW, le soutien wallon s'appuie sur le marché des Certificats Verts, sous supervision de la CWaPE. Pour les nouvelles réservations introduites depuis le 1er juin 2024, la Wallonie applique la méthodologie CPMA (Coût de Production Moyen Actualisé), qui remplace l'ancien calcul kECO (maintenu pour les dossiers antérieurs) ; le SPW Énergie gère des enveloppes avec réservation préalable. Les CV s'ajoutent aux économies sur prélèvements ; le cadre prévoit un filet de rachat par Elia au prix minimal garanti de 65 €/CV pour les CV invendus, ce qui aide la bancabilité — sous réserve de dossier conforme (RGIE) et de calendrier de réservation.",
   },
   {
     question: "Pourquoi un DAF doit-il anticiper la réservation auprès du SPW Énergie avant d'engager un investissement ?",

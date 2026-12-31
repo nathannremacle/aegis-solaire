@@ -7,16 +7,19 @@ import {
   Building2,
   Calculator,
   CheckCircle2,
+  FileSearch,
   MapPin,
   ShieldCheck,
   UserCheck,
 } from "lucide-react"
 import { Footer } from "@/components/footer"
+import { PageStructuredData } from "@/components/StructuredData"
 import { Button } from "@/components/ui/button"
 import {
   getAllRescertInstallers,
-  getNearbyRescertInstallers,
+  getNearbyRescertInstallersWithDistance,
   getPartnerVerificationStatusForInstaller,
+  getProvinceMeta,
   getRescertInstallerBySlug,
 } from "@/lib/rescert-directory"
 
@@ -58,12 +61,14 @@ export default async function RescertInstallerDetailPage({
   }
 
   const verification = await getPartnerVerificationStatusForInstaller(installer)
-  const nearbyInstallers = getNearbyRescertInstallers(installer, 6)
+  const provinceMeta = getProvinceMeta(installer.provinceKey)
+  const nearbyInstallers = getNearbyRescertInstallersWithDistance(installer, 6)
   const claimHref = `/partenaires?claim=${encodeURIComponent(installer.id)}#candidature`
+  const pagePath = `/partenaires/annuaire/${installer.slug}`
 
-  const jsonLd = {
-    "@context": "https://schema.org",
+  const localBusinessNode = {
     "@type": "LocalBusiness",
+    "@id": `${baseUrl}${pagePath}#business`,
     name: installer.companyName,
     description: `Installateur photovoltaïque certifié RESCert à ${installer.city} (${installer.provinceLabel}).`,
     address: {
@@ -73,16 +78,27 @@ export default async function RescertInstallerDetailPage({
       addressRegion: installer.provinceLabel,
       addressCountry: "BE",
     },
-    areaServed: installer.provinceLabel,
-    url: `${baseUrl}/partenaires/annuaire/${installer.slug}`,
+    areaServed: {
+      "@type": "AdministrativeArea",
+      name: installer.provinceLabel,
+    },
+    url: `${baseUrl}${pagePath}`,
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground font-sans">
       <main className="flex-1">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        <PageStructuredData
+          path={pagePath}
+          title={`${installer.companyName} — Installateur RESCert à ${installer.city}`}
+          description={`Fiche officielle RESCert Photovoltaïque de ${installer.companyName} à ${installer.postalCode} ${installer.city} (${installer.provinceLabel}).`}
+          breadcrumbs={[
+            { name: "Accueil", path: "/" },
+            { name: "Annuaire RESCert", path: "/partenaires/annuaire" },
+            { name: installer.provinceLabel, path: `/partenaires/annuaire/province/${installer.provinceKey}` },
+            { name: installer.companyName, path: pagePath },
+          ]}
+          extraNodes={[localBusinessNode]}
         />
 
         <section className="border-b border-border py-12 md:py-16 bg-card">
@@ -176,6 +192,26 @@ export default async function RescertInstallerDetailPage({
                     </span>
                     <span className="font-bold text-foreground">{installer.category}</span>
                   </div>
+                  {provinceMeta && (
+                    <>
+                      <div className="rounded-xl border border-border bg-secondary/40 p-4 flex flex-col gap-1">
+                        <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                          GRD de la zone
+                        </span>
+                        <span className="font-mono font-bold text-foreground">
+                          {provinceMeta.grds.join(" · ")}
+                        </span>
+                      </div>
+                      <div className="rounded-xl border border-border bg-secondary/40 p-4 flex flex-col gap-1">
+                        <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                          Régulateur Certificats Verts
+                        </span>
+                        <span className="font-mono font-bold text-foreground">
+                          {provinceMeta.regulator} ({provinceMeta.region})
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {verification.isVerifiedPartner ? (
@@ -233,22 +269,36 @@ export default async function RescertInstallerDetailPage({
                   Vous êtes propriétaire ou PME à {installer.city} ?
                 </h2>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Aegis Solaire met en concurrence jusqu&apos;à <span className="font-mono tabular-nums font-semibold text-foreground">3</span> installateurs certifiés RESCERT de {installer.provinceLabel} sur un cahier des charges Tier-1 strict pour vous obtenir le meilleur prix, sans aucun compromis sur la qualité.
+                  Comparez jusqu&apos;à <span className="font-mono tabular-nums font-semibold text-foreground">3</span> installateurs certifiés RESCERT de {installer.provinceLabel} sur un même cahier des charges (repère belge <span className="font-mono tabular-nums font-semibold text-foreground">1 150 – 1 350 €</span> HTVA/kWc), ou faites relire gratuitement un devis avant signature.
                 </p>
-                <Button asChild variant="default" className="w-full rounded-xl text-xs font-bold">
-                  <Link href="/devis-panneaux-solaires">
-                    Comparer des devis RESCERT (Gratuit)
-                  </Link>
-                </Button>
+                <div className="flex flex-col gap-2">
+                  <Button asChild variant="default" className="w-full rounded-xl text-xs font-bold">
+                    <Link href="/devis-panneaux-solaires">
+                      Comparer des devis RESCERT (Gratuit)
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full rounded-xl text-xs font-semibold gap-1.5">
+                    <Link href="/verifier-mon-devis">
+                      <FileSearch className="h-3.5 w-3.5 text-accent" />
+                      <span>Vérifier mon devis en 24 h</span>
+                    </Link>
+                  </Button>
+                </div>
                 <div className="border-t border-border pt-4 flex flex-col gap-2 text-xs text-muted-foreground">
                   <span className="font-semibold text-foreground">
-                    Pour les installateurs en {installer.provinceLabel} :
+                    Ressources locales &amp; guides :
                   </span>
                   <Link
                     href={`/partenaires/annuaire/province/${installer.provinceKey}`}
                     className="text-accent hover:underline font-medium"
                   >
-                    Voir tous les certifiés en {installer.provinceLabel} &rarr;
+                    Tous les certifiés en {installer.provinceLabel} &rarr;
+                  </Link>
+                  <Link
+                    href="/guides/verifier-devis-panneaux-solaires-checklist"
+                    className="text-accent hover:underline font-medium"
+                  >
+                    Checklist avant signature de devis &rarr;
                   </Link>
                 </div>
               </aside>
@@ -257,18 +307,25 @@ export default async function RescertInstallerDetailPage({
             {nearbyInstallers.length > 0 && (
               <div className="flex flex-col gap-4 pt-4 border-t border-border">
                 <h2 className="text-lg font-bold text-foreground font-heading">
-                  Autres installateurs RESCert en {installer.provinceLabel}
+                  Installateurs RESCert les plus proches de {installer.city}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {nearbyInstallers.map((peer) => (
+                  {nearbyInstallers.map(({ installer: peer, distanceKm }) => (
                     <Link
                       key={peer.id}
                       href={`/partenaires/annuaire/${peer.slug}`}
                       className="rounded-2xl border border-border bg-card p-4 hover:border-accent/40 transition-colors flex flex-col gap-1.5"
                     >
-                      <span className="font-bold text-sm text-foreground line-clamp-1">
-                        {peer.companyName}
-                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-foreground line-clamp-1">
+                          {peer.companyName}
+                        </span>
+                        {distanceKm !== null && (
+                          <span className="font-mono tabular-nums text-[11px] text-muted-foreground shrink-0">
+                            ~{Math.round(distanceKm)} km
+                          </span>
+                        )}
+                      </div>
                       <span className="text-xs text-muted-foreground flex items-center gap-1">
                         <Building2 className="h-3 w-3 shrink-0" />
                         <span>

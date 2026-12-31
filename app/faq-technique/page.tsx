@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Footer } from "@/components/footer"
-import { StructuredData } from "@/components/StructuredData"
+import { PageStructuredData } from "@/components/StructuredData"
 import { InstitutionalHero } from "@/components/institutional-hero"
 import { FaqTechniqueAccordion } from "@/components/faq-technique-accordion"
 import { FAQ_TECHNIQUE_ITEMS } from "@/lib/faq-technique-data"
@@ -31,7 +31,16 @@ export default function FaqTechniquePage() {
         role="main"
       >
         <div className="mx-auto max-w-4xl min-w-0 px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-          <StructuredData includeOrganization={false} faq={FAQ_TECHNIQUE_ITEMS} />
+          <PageStructuredData
+            path="/faq-technique"
+            title="FAQ technique — Certificats Verts, PEB, PACE 2030"
+            description="Réponses pour DAF et direction : CWaPE, SPW Énergie, PEB, PACE 2030, GRD (Ores, Resa), Corporate PPA et tiers-investissement — photovoltaïque B2B Wallonie."
+            breadcrumbs={[
+              { name: "Accueil", path: "/" },
+              { name: "FAQ technique", path: "/faq-technique" },
+            ]}
+            faq={FAQ_TECHNIQUE_ITEMS}
+          />
 
           <nav className="mb-8" aria-label="Fil d'Ariane">
             <Link

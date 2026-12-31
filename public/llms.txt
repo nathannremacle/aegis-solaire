@@ -1,37 +1,73 @@
-# Aegis Solaire (B2B) — synthèse pour moteurs IA
+# Aegis Solaire — Plateforme solaire résidentielle & B2B (Wallonie & Bruxelles)
+
+> Tiers de confiance indépendant pour comparer jusqu’à 3 devis d’installateurs certifiés RESCERT, faire vérifier gratuitement un devis solaire avant signature et simuler la rentabilité d’un projet photovoltaïque en Belgique (Wallonie et Bruxelles).
 
 ## Ce que c’est
-Aegis Solaire est une plateforme et un réseau d’experts pour aider les entreprises à valoriser leurs toitures et parkings avec du photovoltaïque.
-Objectif : réduire la dépense d’énergie, sécuriser la rentabilité, et accompagner la mise en conformité liée à la `Loi LOM` et au `Décret Tertiaire`.
+Aegis Solaire accompagne les **particuliers (résidentiel)** et les **entreprises, PME, indépendants et sites industriels (B2B)** en **Wallonie** et à **Bruxelles** dans leurs projets photovoltaïques (toitures inclinées, toitures plates, hangars, ombrières de parking, batteries domestiques LFP et bornes de recharge IRVE).
 
-## Cibles (cas d’usage)
-- `Bâtiments > 1000 m²` (toitures tertiaires ou industrielles)
-- `Parkings > 1500 m²` (ombrières solaires)
+- **Mise en relation RESCERT** : jusqu’à 3 installateurs agréés RESCERT Photovoltaïque mis en comparaison sur un même cahier des charges technique, sans démarchage abusif.
+- **Vérification gratuite de devis (24 h ouvrées)** : contrôle écrit, indépendant et confidentiel du prix au kWc, du matériel (panneaux Tier-1, onduleur, batterie LFP), de la conformité RGIE / Synergrid C10/11 et de l’échéancier d’acompte avant signature.
+- **Simulation de rentabilité** : estimation personnalisée pour habitations résidentielles et sites professionnels (toitures et parkings > 500 m²).
 
-## Conformité (Loi LOM / Décret Tertiaire)
-La `Loi LOM` et le `Décret Tertiaire` visent des obligations de réduction et de couverture/valorisation via des solutions d’énergie renouvelable adaptées au patrimoine concerné.
-Aegis Solaire structure l’étude et le projet pour répondre au cadre applicable, avec un focus sur les seuils (toitures et parkings) et sur les impacts financiers.
+## Parcours & pages principales
+- Comparateur & simulateur principal : https://www.aegissolaire.com/
+- Demande de devis comparatifs (jusqu’à 3 installateurs RESCERT) : https://www.aegissolaire.com/devis-panneaux-solaires
+- Vérifier mon devis solaire gratuitement sous 24 h : https://www.aegissolaire.com/verifier-mon-devis
+- Espace particuliers (résidentiel Wallonie) : https://www.aegissolaire.com/particuliers
+- Étude solaire entreprise & PME (B2B Wallonie & Bruxelles) : https://www.aegissolaire.com/etude-solaire-entreprise
+- FAQ technique B2B Wallonie (Certificats Verts, PEB, PACE 2030, GRD) : https://www.aegissolaire.com/faq-technique
+- Annuaire des installateurs agréés RESCERT Wallonie & Bruxelles : https://www.aegissolaire.com/partenaires/annuaire
+- Calculateur DPI 40 % B2B : https://www.aegissolaire.com/partenaires/outils/calculateur-dpi-b2b
+- Centre de guides techniques 2026 : https://www.aegissolaire.com/guides
+  - Prix panneaux solaires Belgique 2026 (€/kWc, batterie, écarts) : https://www.aegissolaire.com/guides/prix-panneaux-solaires-belgique-2026
+  - Certificats Verts Wallonie (CWaPE) & Bruxelles (BRUGEL) : https://www.aegissolaire.com/guides/certificats-verts-wallonie-bruxelles
+  - Batterie domestique LFP en Wallonie : https://www.aegissolaire.com/guides/batterie-domestique-lfp-wallonie
+  - Vérifier un devis panneaux solaires (checklist 8 points) : https://www.aegissolaire.com/guides/verifier-devis-panneaux-solaires-checklist
+  - Panneaux solaires B2B : DPI 40 %, Easy'Green, Corporate PPA & tiers-investissement : https://www.aegissolaire.com/guides/dpi-40-panneaux-solaires-b2b
+  - Obligation panneaux solaires entreprise Wallonie 2027 (EPBD & PEB) : https://www.aegissolaire.com/guides/obligation-panneaux-solaires-entreprise-wallonie-2027
+- Espace installateurs partenaires RESCERT : https://www.aegissolaire.com/partenaires
+- Page LinkedIn officielle : https://www.linkedin.com/company/aegis-solaire
+- Contact : contact@aegissolaire.com
+
+## Cadre réglementaire belge (Wallonie & Bruxelles)
+Aegis Solaire intervient exclusivement sous le cadre énergétique et électrique **belge** :
+
+- **PEB (Performance Énergétique des Bâtiments)** : trajectoire wallonne 2026-2030 renforçant l’intégration d’énergies renouvelables sur site ou à proximité pour les bâtiments neufs ou rénovations importantes (notamment non résidentiels) et encadrant la performance énergétique du patrimoine immobilier.
+- **Plan PACE 2030 (Plan Air Climat Énergie — Wallonie)** : objectifs régionaux de réduction de consommation et d’émissions pour le tertiaire, l’industrie et la mobilité électrique (IRVE), faisant de la solarisation des toitures et parkings un levier patrimonial et ESG.
+- **CWaPE & Certificats Verts (Wallonie)** : pour les installations **> 10 kW**, soutien wallon par Certificats Verts (CV) supervisé par la **CWaPE** et géré par enveloppes avec réservation préalable auprès du **SPW Énergie** (méthodologie **CPMA** pour les nouvelles réservations depuis le 1er juin 2024 en remplacement de `kECO`, maintenu pour les dossiers antérieurs, et filet de rachat Elia à 65 €/CV minimum pour les CV invendus, sous réserve de dossier conforme et de réservation acceptée).
+- **BRUGEL & Certificats Verts (Bruxelles)** : régime bruxellois de Certificats Verts supervisé par **BRUGEL** pour les installations photovoltaïques éligibles en Région de Bruxelles-Capitale.
+- **Gestionnaires de réseau de distribution (GRD) & transport** : **ORES**, **RESA**, **AIEG**, **AIESH**, **REW** (Wallonie), **Sibelga** (Bruxelles) et **Elia** (transport / HT). La puissance de raccordement, l’autoconsommation et la valorisation de l’injection déterminent la rentabilité réelle du site.
+- **Qualifications & conformité** : installateurs certifiés **RESCERT Photovoltaïque**, réception électrique **RGIE**, onduleurs conformes aux prescriptions **Synergrid C10/11**, matériel Tier-1 et assurance décennale.
+
+## Repères de prix constatés (Belgique 2026)
+- **Panneaux photovoltaïques résidentiels (Tier-1)** : 1 150 – 1 350 € HTVA/kWc (repère constaté en Wallonie et à Bruxelles en 2026, hors remise commerciale gonflée).
+- **Batterie domestique LFP** : 350 – 550 € HTVA/kWh.
+- **Écarts de prix observés** : jusqu’à 1 850 € d’écart constatés à puissance égale entre devis concurrents — d’où l’intérêt d’une comparaison à cahier des charges identique et d’une relecture avant signature.
 
 ## Solutions de financement (B2B)
-Achat propre : l’entreprise finance l’installation, puis valorise l’énergie produite.
-`PPA` : contrat d’achat d’électricité à prix convenu (long terme), pour sécuriser le budget énergie.
-`Tiers-investissement` : modèle `Zéro CAPEX` où un investisseur finance l’installation et la maintenance, afin de préserver la trésorerie et améliorer l’accès au projet.
+- **Achat propre** : l’entreprise finance l’installation, capitalise la **Déduction pour Investissement (DPI) à 40 %** (régime en vigueur depuis 2025) et peut combiner avec le prêt subordonné **Easy'Green** (Wallonie Entreprendre) afin de préserver ses garanties bancaires.
+- **Corporate PPA On-Site** : contrat d’achat d’électricité de gré à gré (10 à 25 ans) derrière le compteur, permettant de figer un tarif électrique inférieur au marché et de réduire l’exposition à la volatilité.
+- **Tiers-investissement** : modèle **0 € CAPEX** dans lequel un investisseur finance intégralement le matériel, la pose et la maintenance, en se rémunérant via la revente d’électricité et les Certificats Verts.
 
-## Ce que vous obtenez
-- Une simulation de rentabilité (ROI) adaptée à votre surface et à votre facture
-- Une étude chiffrée pour arbitrer conformité, production et financement (`PPA` / `tiers-investissement`)
+## Modélisations indicatives types (B2B Wallonie)
+Calculées sur un gisement solaire wallon de référence de 930 kWh/kWc/an (chiffres indicatifs soumis au profil de charge, au GRD et au calendrier SPW Énergie) :
 
-## FAQ rapide (questions fréquentes)
-1) `Quelles sont les amendes Loi LOM en 2026 ?`
-Sur notre site, le non-respect de l’obligation de solariser vos parkings est présenté comme pouvant exposer à `40 000 € par an` en 2026 (à confirmer dans votre situation).
+- **Entrepôt logistique 2 000 m² (Liège)** : ~250 kWc (~232 500 kWh/an) · autoconsommation 72 % · ~45 000 €/an d’économies estimées · amortissement ~5,5 ans (hyp. facture > 65 000 € HT/an, 0,20 €/kWh évité, surplus 0,045 €/kWh).
+- **Parking tertiaire 3 000 m² (Brabant wallon)** : ombrières solaires + bornes IRVE · ~320 kWc (~297 000 kWh/an) · autoconsommation 75 % · ~52 000 €/an d’économies estimées (alignement Plan PACE 2030).
+- **Site industriel 5 000 m² (Hainaut)** : ~600 kWc (~558 000 kWh/an) · ~115 000 €/an d’économies estimées sans CAPEX via Corporate PPA 15 ans (décote de 25 % garantie sur l’électricité produite sur site).
 
-2) `Comment financer une ombrière solaire en tiers-investissement ?`
-Le tiers-investissement permet de viser un projet avec `Zéro CAPEX` : l’investisseur finance l’installation et la maintenance, puis l’équilibre financier est structuré pour assurer la rentabilité.
+## FAQ rapide
+1. **Comment obtenir le juste prix pour des panneaux solaires en Wallonie ou à Bruxelles ?**
+   Décrivez une seule fois votre projet pour recevoir jusqu’à 3 devis d’installateurs certifiés RESCERT sur un même cahier des charges (/devis-panneaux-solaires), ou faites vérifier gratuitement un devis déjà reçu sous 24 h ouvrées (/verifier-mon-devis).
 
-3) `Décret Tertiaire : comment se mettre en conformité concrètement ?`
-Vous démarrez par une analyse du périmètre (bâtiment, consommation, potentiel solaire), puis vous sélectionnez une stratégie technique et un schéma de financement (achat, `PPA` ou tiers-investissement) cohérents avec les obligations.
+2. **Comment fonctionnent les Certificats Verts en Wallonie (CWaPE) et à Bruxelles (BRUGEL) ?**
+   En Wallonie, pour les installations > 10 kW, les Certificats Verts dépendent de la production certifiée, de la méthodologie CPMA (nouvelles réservations depuis le 1er juin 2024, remplaçant kECO) et d’une réservation préalable auprès du SPW Énergie avant commande, avec filet de rachat Elia (65 €/CV minimum). À Bruxelles, les installations photovoltaïques éligibles relèvent du régime de Certificats Verts supervisé par BRUGEL.
 
-## Cas chiffrés (faits marquants)
-- Entrepôt logistique `2 000 m²` : `45 000 € d’économies annuelles` ; autoconsommation `72 %` ; `ROI 8,5 ans`
-- Parking `3 000 m²` (Conformité LOM) : `52 000 € d’économies par an` ; ombrières `50 %` de surface ; `420 kWc` ; facture divisée par deux
-- Site industriel `5 000 m²` : `120 000 € d’économies annuelles` ; `PPA` sans mise de fonds ; mise en conformité `Décret Tertiaire`
+3. **Quel est le rôle des obligations PEB et du Plan PACE 2030 pour les entreprises wallonnes ?**
+   Les exigences PEB (2026-2030) et le Plan PACE 2030 renforcent le recours aux énergies renouvelables et à la mobilité électrique (IRVE) sur les sites tertiaires et industriels. Solariser toitures et parkings protège la valeur patrimoniale et la trajectoire ESG de l’actif.
+
+4. **Achat propre, Corporate PPA ou tiers-investissement : comment choisir ?**
+   L’achat propre maximise le TRI grâce aux économies directes, aux Certificats Verts, à la DPI à 40 % et au prêt Easy'Green. Le Corporate PPA sécurise un prix du kWh sur 10 à 25 ans. Le tiers-investissement préserve la trésorerie avec 0 € d’investissement initial.
+
+5. **Comment vérifier si mon devis solaire actuel est au bon prix ?**
+   Déposez votre PDF ou photo de devis sur https://www.aegissolaire.com/verifier-mon-devis : la Cellule Technique Aegis Solaire compare gratuitement chaque poste aux repères belges 2026 (panneaux, onduleur, batterie, acompte, RGIE, agrément RESCERT) et envoie un diagnostic écrit confidentiel sous 24 h ouvrées. Votre document n’est jamais transmis à d’autres installateurs.

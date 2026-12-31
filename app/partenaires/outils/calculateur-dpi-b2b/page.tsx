@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { ArrowLeft, Calculator } from "lucide-react"
 import { Footer } from "@/components/footer"
+import { PageStructuredData } from "@/components/StructuredData"
 import { getPartner } from "@/lib/partner-auth"
 import { DpiCalculatorClient } from "@/components/partners/dpi-calculator-client"
 
@@ -30,6 +31,23 @@ export default async function CalculateurDpiB2BPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground font-sans">
+      <PageStructuredData
+        path="/partenaires/outils/calculateur-dpi-b2b"
+        title="Calculateur DPI 40 % & Note Financière B2B Wallonie 2026"
+        description="Simulez gratuitement la Déduction Fiscale pour Investissement majorée à 40 % (DPI), le bouclier ISoc, le temps de retour net et l'éligibilité Easy'Green pour vos devis photovoltaïques B2B en Wallonie."
+        breadcrumbs={[
+          { name: "Accueil", path: "/" },
+          { name: "Partenaires", path: "/partenaires" },
+          { name: "Calculateur DPI 40 % B2B", path: "/partenaires/outils/calculateur-dpi-b2b" },
+        ]}
+        softwareApp={{
+          name: "Calculateur DPI 40 % & Note Financière CFO B2B",
+          description:
+            "Outil gratuit de calcul ISoc, CAPEX net après DPI majorée à 40 % et durée d'amortissement pour projets photovoltaïques B2B en Belgique.",
+          path: "/partenaires/outils/calculateur-dpi-b2b",
+          applicationCategory: "BusinessApplication",
+        }}
+      />
       <main className="flex-1">
         <section className="border-b border-border py-12 md:py-16 bg-card print:hidden">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 flex flex-col gap-4">

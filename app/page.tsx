@@ -7,10 +7,31 @@ import { WebinairePromo } from "@/components/webinaire-promo"
 import { FaqHomeTeaser } from "@/components/faq-home-teaser"
 import { Footer } from "@/components/footer"
 import { MobileStickyCta } from "@/components/mobile-sticky-cta"
+import { PageStructuredData } from "@/components/StructuredData"
 
 export default function Home() {
   return (
     <div className="flex min-h-screen min-w-0 flex-col overflow-x-hidden">
+      <PageStructuredData
+        path="/"
+        title="Aegis Solaire | Comparateur de devis solaires résidentiels & B2B — Wallonie & Bruxelles"
+        description="Comparez gratuitement jusqu'à 3 devis d'installateurs certifiés RESCERT en Wallonie et à Bruxelles, faites vérifier votre devis en 24 h et simulez la rentabilité de votre projet photovoltaïque."
+        softwareApp={{
+          name: "Simulateur ROI photovoltaïque Aegis Solaire",
+          description:
+            "Estimation gratuite de production, autoconsommation, économies annuelles et temps de retour pour toitures et parkings en Wallonie et à Bruxelles.",
+          path: "/",
+          applicationCategory: "FinanceApplication",
+        }}
+        service={{
+          name: "Comparateur & audit indépendant de devis solaires RESCERT",
+          description:
+            "Mise en relation avec jusqu'à 3 installateurs agréés RESCERT sur un cahier des charges identique et vérification gratuite de devis sous 24 h ouvrées.",
+          serviceType: "Comparateur et audit technique photovoltaïque",
+          path: "/devis-panneaux-solaires",
+          isFree: true,
+        }}
+      />
       <main id="main-content" className="min-w-0 flex-1 [padding-bottom:env(safe-area-inset-bottom)]" role="main">
         {/* 1. Proposition de valeur institutionnelle */}
         <Hero />
