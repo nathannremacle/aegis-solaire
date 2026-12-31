@@ -19,8 +19,8 @@ Ce document recense les abonnements récurrents et les coordonnées de facturati
 | :--- | :--- | :--- | :--- | :--- |
 | **Odoo Facturation** | **One App Free** (`0 €/mois` — Gratuit à vie) | — | Actif | Point d'accès Peppol gratuit & illimité (`0208:1039899980`). **Ne jamais installer de 2e app ni activer l'OCR IA** pour conserver la gratuité. |
 | **Vercel** | **Vercel Pro** (+ AI Gateway & Domains) | Carte pro Hello bank! (`****8453`) | Actif | Hébergement web, fonctions serverless, AI Gateway & domaines. `BE1039899980` encodé le `07/12/2026` *(facture nov. `I2606266535` à 24,20 $ en charge IPP ; passage à 0 % autoliquidation Hors-UE dès décembre)*. |
-| **Resend** | **Resend Pro** (envoi + Inbound `factures@inbound.aegissolaire.com`) | **Carte personnelle Revolut** *(à basculer sur `****8453`)* | Actif | Routeur e-mail transactionnel (`18,18 €` / `20,00 $` le `12/11/2026`, autoliquidation Hors-UE `[82]`/`[87]`/`[56]`/`[59]`). Basculer sur carte pro Hello bank! + encoder `BE1039899980`. |
-| **Twilio** | **Verify OTP & Lookup v2** (prépayé `USD`) | **Hors banque pro** *(à vérifier : Revolut / Fortis / PayPal)* | **Actif (Full)** | Compte créé le `18/11/2026` avec **`20,00 USD`** de solde prépayé (`0,00 USD` consommés à ce jour). **Non encore comptabilisé dans Supabase** : récupérer le reçu/facture PDF dans Twilio Console, vérifier si l'entité facturante est **Twilio Ireland Ltd (`IE3212425EH`, UE)** ou **Twilio Inc. (USA, Hors-UE)**, et encoder `BE1039899980`. |
+| **Resend** | **Resend Pro** (envoi + Inbound `factures@inbound.aegissolaire.com`) | Carte pro Hello bank! (`****8453`) | Actif | Routeur e-mail transactionnel (`18,18 €` nov. + `18,48 €` déc. `8PPHC0MB-0002`, `BE1039899980` encodé, autoliquidation Hors-UE `[82]`/`[87]`/`[56]`/`[59]`). |
+| **Twilio** | **Verify OTP & Lookup v2** (prépayé `USD`) | **Mastercard `****8453`** *(auto-recharge)* + **`Visa ****6319`** enregistrée | **Actif (Full)** | Compte créé le `18/11/2026` · Solde **`18,60 USD`** (`1,40 USD` conso déc. 2026, facture nov. `0,00 USD`). **À vérifier :** onglet *Payment history* dans Twilio Console pour confirmer la source des `20,00 USD` initiaux (`Visa ****6319` vs crédit promo) et l'entité PDF (**Twilio Ireland Ltd `IE3212425EH`** vs **Twilio Inc.**). |
 | **Meta Ads** | **Publicités Meta** (Facturation au seuil / mensuelle) | Carte pro Hello bank! (`****8453`) | Actif | `Meta Platforms Ireland Ltd` (`IE9692928F`) — autoliquidation UE (`[82]`/`[88]`/`[55]`/`[59]`). Archiver le relevé PDF mensuel consolidé. |
 | **Mollie B.V.** | **Passerelle de paiement** (Bancontact / Payconiq / Cartes) | Retenu sur règlements (`mollie_balance`) | Actif | `Mollie B.V.` (`NL815839091B01`) — autoliquidation UE (`[82]`/`[88]`/`[55]`/`[59]`). Synchronisable en 1 clic via `MOLLIE_ORG_ACCESS_TOKEN`. |
 | **Infomaniak** | **Hébergement / Mail** (Suisse) | Carte personnelle Revolut | Actif | `Infomaniak Network SA` (Suisse = **Hors-UE strict** → grilles `[82]`/`[87]`/`[56]`/`[59]`, jamais `[88]`). |
@@ -33,4 +33,4 @@ Ce document recense les abonnements récurrents et les coordonnées de facturati
 
 ---
 
-*Dernière mise à jour : 10/12/2026*
+*Dernière mise à jour : 16/12/2026*
