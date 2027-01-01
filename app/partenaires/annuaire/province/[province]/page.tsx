@@ -39,11 +39,38 @@ export async function generateMetadata({
   if (!meta) return {}
 
   const count = getRescertInstallersByProvince(meta.key).length
+  const url = `${baseUrl}/partenaires/annuaire/province/${meta.key}`
+  const seoTitle = `Installateurs panneaux solaires RESCert ${meta.shortLabel} (${count}) | Aegis Solaire`
+  const seoDesc = `${meta.description} (${count} entreprises agréées RESCert en ${meta.shortLabel}.)`
   return {
-    title: `${meta.title} (${count} entreprises) | Aegis Solaire`,
-    description: `${meta.description} Consultez les ${count} installateurs photovoltaïques certifiés RESCert en ${meta.shortLabel}.`,
+    title: {
+      absolute: seoTitle,
+    },
+    description: seoDesc,
     alternates: {
-      canonical: `${baseUrl}/partenaires/annuaire/province/${meta.key}`,
+      canonical: url,
+    },
+    openGraph: {
+      type: "website",
+      locale: "fr_BE",
+      url,
+      siteName: "Aegis Solaire",
+      title: seoTitle,
+      description: seoDesc,
+      images: [
+        {
+          url: "/og/featured_01_comparer_1200x627.png",
+          width: 1200,
+          height: 627,
+          alt: meta.title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: seoTitle,
+      description: seoDesc,
+      images: ["/og/featured_01_comparer_1200x627.png"],
     },
   }
 }

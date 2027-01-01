@@ -143,9 +143,9 @@ export const PROVINCE_SEO_META: Record<string, ProvinceSeoMeta> = {
     grds: ["ORES", "REW"],
     grdSummary: "ORES sur la quasi-totalité du Brabant wallon et REW (Réseau Électricité Wavre) sur Wavre.",
     referenceYieldKwh: 930,
-    title: "Installateurs Photovoltaïques Certifiés RESCert en Brabant wallon",
+    title: "Installateurs de panneaux photovoltaïques agréés RESCert en Brabant wallon",
     description:
-      "Liste officielle des installateurs solaires agréés RESCert en Brabant wallon (Wavre, Ottignies-Louvain-la-Neuve, Nivelles, Waterloo, Braine-l'Alleud). GRD ORES/REW et devis vérifiés.",
+      "Liste des installateurs de panneaux photovoltaïques agréés RESCert en Brabant wallon (Wavre, Ottignies-Louvain-la-Neuve, Nivelles, Waterloo, Braine-l'Alleud). GRD ORES/REW et devis vérifiés.",
     localContext:
       "Le Brabant wallon est couvert par ORES et, spécifiquement sur la ville de Wavre, par REW (Réseau Électricité Wavre). La forte concentration de parcs tertiaires et de toitures résidentielles orientées plein sud rend le pilotage de l'autoconsommation (batterie LFP et bornes IRVE) particulièrement pertinent.",
     mainCities: ["Wavre", "Nivelles", "Ottignies-LLN", "Waterloo", "Braine-l'Alleud", "Jodoigne"],

@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { Hero } from "@/components/hero"
 import { Testimonials } from "@/components/testimonials"
 import { ROISimulator } from "@/components/roi-simulator"
@@ -9,13 +10,57 @@ import { Footer } from "@/components/footer"
 import { MobileStickyCta } from "@/components/mobile-sticky-cta"
 import { PageStructuredData } from "@/components/StructuredData"
 
+const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.aegissolaire.com").replace(/\/$/, "")
+
+export const metadata: Metadata = {
+  title: {
+    absolute: "Panneaux solaires B2B & devis RESCERT — Wallonie & Bruxelles | Aegis Solaire",
+  },
+  description:
+    "Panneaux solaires B2B et résidentiels en Wallonie & Bruxelles : simulez votre ROI (DPI 40 %, Easy'Green, Corporate PPA, Certificats Verts CWaPE/BRUGEL), comparez jusqu'à 2 offres B2B ou 3 offres résidentielles RESCERT et vérifiez votre devis en 24 h.",
+  keywords: [
+    "panneaux solaires b2b",
+    "panneaux solaires b2b belgique",
+    "panneaux solaires entreprise wallonie",
+    "comparateur devis solaire RESCERT",
+    "vérifier devis solaire Belgique",
+    "DPI 40 % photovoltaïque",
+    "Certificats Verts CWaPE",
+  ],
+  alternates: { canonical: baseUrl },
+  openGraph: {
+    type: "website",
+    locale: "fr_BE",
+    url: baseUrl,
+    siteName: "Aegis Solaire",
+    title: "Panneaux solaires B2B & devis RESCERT — Wallonie & Bruxelles | Aegis Solaire",
+    description:
+      "Simulez la rentabilité de vos panneaux solaires B2B en Wallonie & Bruxelles (DPI 40 %, PEB, PACE 2030, Certificats Verts) ou comparez des installateurs agréés RESCERT.",
+    images: [
+      {
+        url: "/og/featured_01_comparer_1200x627.png",
+        width: 1200,
+        height: 627,
+        alt: "Panneaux solaires B2B et résidentiels en Wallonie et à Bruxelles — Aegis Solaire",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Panneaux solaires B2B & devis RESCERT — Wallonie & Bruxelles | Aegis Solaire",
+    description:
+      "Simulez votre ROI photovoltaïque B2B (DPI 40 %, PPA, Certificats Verts) et comparez des installateurs certifiés RESCERT en Wallonie et à Bruxelles.",
+    images: ["/og/featured_01_comparer_1200x627.png"],
+  },
+}
+
 export default function Home() {
   return (
     <div className="flex min-h-screen min-w-0 flex-col overflow-x-hidden">
       <PageStructuredData
         path="/"
-        title="Aegis Solaire | Comparateur de devis solaires résidentiels & B2B — Wallonie & Bruxelles"
-        description="Comparez gratuitement jusqu'à 3 devis d'installateurs certifiés RESCERT en Wallonie et à Bruxelles, faites vérifier votre devis en 24 h et simulez la rentabilité de votre projet photovoltaïque."
+        title="Panneaux solaires B2B & devis RESCERT — Wallonie & Bruxelles | Aegis Solaire"
+        description="Panneaux solaires B2B et résidentiels en Wallonie et à Bruxelles : simulez votre ROI (DPI 40 %, Easy'Green, Corporate PPA, Certificats Verts CWaPE/BRUGEL), comparez jusqu'à 2 offres B2B ou 3 offres résidentielles RESCERT et vérifiez votre devis en 24 h."
         softwareApp={{
           name: "Simulateur ROI photovoltaïque Aegis Solaire",
           description:

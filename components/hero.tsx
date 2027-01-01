@@ -66,7 +66,7 @@ export function Hero() {
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-4 py-1.5 shadow-xs backdrop-blur-md">
               <ShieldCheck className="h-4 w-4 shrink-0 text-blue-400" />
               <span className="text-xs font-semibold tracking-wide text-white sm:text-sm">
-                Tiers de confiance photovoltaïque industriel en Wallonie • Certifié RESCERT
+                Panneaux solaires B2B &amp; industriels en Wallonie • Réseau RESCERT
               </span>
             </div>
           </motion.div>
